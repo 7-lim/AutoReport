@@ -2,6 +2,15 @@
 
 Durée cible : ~8 min. Public : manager + (idéalement) un membre de l'équipe Power BI.
 
+## 0. Preuve que tout tourne (30 s, optionnel)
+
+```bash
+python scripts/verifier.py --online
+```
+
+Tableau OK/NON : suite de tests, extraction (hors-ligne + Gemini réel),
+génération PBIR, conformité aux schémas Microsoft. Bon écran d'ouverture.
+
 ## 1. Le problème (1 min)
 
 La première ébauche d'un rapport Power BI (choisir KPIs, axes d'analyse, poser 2-3

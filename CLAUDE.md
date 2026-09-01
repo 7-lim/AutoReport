@@ -248,10 +248,11 @@ docs/                      # cadrage.md, demo_script.md, powerbi_setup.md
 | Réconciliation concept ↔ colonne réelle (`nlu/binding.py`) | fait |
 | Génération PBIR : `templates/` + `generator/`, CLI `python -m generator` | fait |
 | — conforme aux schémas Microsoft (`scripts/valider_pbir.py`) | vérifié |
-| — ouverture sans erreur dans Power BI Desktop | **à valider (manuel)** |
+| — ouverture dans Power BI Desktop (fixture 1, 2 visuels, vraies valeurs) | vérifié le 2026-09-01 |
 | Bout-en-bout réel (besoin inédit → Gemini → PBIR valide) | vérifié |
 | Score de pertinence sur les 10 fixtures (J8) | mesuré — `docs/score_extraction.md` |
-| Modèle sémantique de démo (Telco, PBIP) construit à la main | à faire (voir `docs/powerbi_setup.md`) |
+| Modèle sémantique de démo (Teleco.pbip) : table + 4 mesures de base | fait (voir `docs/premier_rapport_pas_a_pas.md`) |
+| — 5 mesures + 2 colonnes calculées restantes (pour les 10 fixtures) | en cours (`docs/powerbi_setup.md`) |
 | Filtres écrits en PBIR ; multi-pages | hors périmètre v1 (filtres listés dans la trace) |
 
 ## Jeu de test initial (tests/fixtures/)

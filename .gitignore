@@ -20,6 +20,14 @@ out/
 *.pbix
 *.pbip
 
+# Projets Power BI locaux (modele de demo, rapports generes, cache binaire)
+# Voir docs/premier_rapport_pas_a_pas.md et docs/powerbi_setup.md pour reconstruire.
+demo-autoReport/
+*.Report/
+*.SemanticModel/
+.pbi/
+*.trace.md
+
 # OS / editeurs
 .DS_Store
 Thumbs.db

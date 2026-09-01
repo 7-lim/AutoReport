@@ -17,7 +17,8 @@ Voir [CLAUDE.md](CLAUDE.md) pour le cadrage complet et [docs/cadrage.md](docs/ca
 | Réconciliation concept ↔ nom de colonne réel (`nlu/binding.py`) | fait |
 | Templates PBIR + génération du dossier `<Nom>.Report/` (`generator/`) | fait |
 | Conformité aux schémas PBIR Microsoft (`scripts/valider_pbir.py`) | vérifiée |
-| Ouverture sans erreur dans Power BI Desktop | à valider (manuel) |
+| Ouverture dans Power BI Desktop (fixture 1, 2 visuels, vraies valeurs) | vérifiée le 2026-09-01 |
+| Modèle sémantique de démo complet (9 mesures + 2 colonnes calculées) | en cours |
 
 ## Installation
 
@@ -47,6 +48,15 @@ python -m nlu --fixture 1 --champs-modele "type_contrat,churn_rate,arpu_mensuel"
 
 Sortie : trace lisible (KPIs / dimensions / filtres / visuels), spec JSON,
 réconciliation éventuelle, rapport de validation.
+
+### Tout vérifier en une commande
+
+```bash
+python scripts/verifier.py            # tout hors-ligne (tests + extraction + génération + schémas PBIR)
+python scripts/verifier.py --online   # + 1 appel réel à Gemini
+```
+
+Imprime un tableau OK/NON par étape et un verdict global.
 
 ### Générer le rapport PBIR
 
