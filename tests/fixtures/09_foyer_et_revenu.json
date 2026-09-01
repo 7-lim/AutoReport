@@ -1,0 +1,16 @@
+{
+  "id": 9,
+  "nom": "foyer_et_revenu",
+  "description_metier": "Repartition des clients avec personnes a charge ou partenaire, et leur revenu mensuel moyen.",
+  "spec_attendu": {
+    "titre_rapport": "Composition du foyer et revenu mensuel moyen",
+    "reformulation": "Repartir les clients selon la presence de personnes a charge et d'un partenaire, et comparer leur revenu mensuel moyen.",
+    "kpis": ["nb_clients", "arpu"],
+    "dimensions": ["personnes_a_charge", "partenaire"],
+    "filtres": [],
+    "visualisations": [
+      {"type": "bar_chart", "titre": "Repartition des clients selon personnes a charge et partenaire", "mesures": ["nb_clients"], "axe": "personnes_a_charge", "legende": "partenaire"},
+      {"type": "bar_chart", "titre": "Revenu mensuel moyen selon personnes a charge et partenaire", "mesures": ["arpu"], "axe": "personnes_a_charge", "legende": "partenaire"}
+    ]
+  }
+}

@@ -1,0 +1,420 @@
+{
+  "version": "2.0.0",
+  "langue_libelles": "fr",
+  "langue_donnees": "fr",
+  "modele_semantique": {
+    "nom": "Telco Customer Churn (IBM) - francise",
+    "table": "Clients",
+    "grain": "Un client (id_client unique).",
+    "description": "Environ 7043 clients d'une entreprise telecom fictive. Une ligne = un client, avec ses services souscrits, son contrat, sa facturation, son anciennete et s'il a resilie.",
+    "source_poc": "data/telco_churn_fr.csv (genere par scripts/franciser_dataset.py a partir du CSV Kaggle)",
+    "sources_reelles": "En production, le modele est ouvert manuellement dans Power BI Desktop depuis les sources de l'equipe (SharePoint, dossiers partages, base Oracle, lakehouse). Le pipeline ne telecharge aucune donnee et ne gere aucune connexion : il ne produit que la couche rapport.",
+    "notes_qualite": [
+      "id_client est un identifiant technique : jamais utilise comme dimension d'analyse.",
+      "charges_totales contient des valeurs vides pour les clients dont anciennete_mois = 0 : a traiter (0 ou exclusion) au chargement.",
+      "Les colonnes de services valent 'Pas d'acces internet' ou 'Pas de service telephonique' quand l'offre correspondante est absente : a considerer comme 'Non' pour les calculs d'adoption."
+    ]
+  },
+  "note_alias": "Le nom technique d'un meme concept change d'une table / d'un dataset a l'autre (ex. 'charges_mensuelles' vs 'prix' vs 'prix_eur'). Chaque entree liste ses 'alias' connus. La reconciliation (nlu/binding.py) rapproche les colonnes reelles du modele ouvert de ces concepts (exact -> normalise -> approche).",
+  "dimensions": [
+    {
+      "champ": "genre",
+      "libelle": "Genre",
+      "description": "Genre declare du client.",
+      "type": "categoriel",
+      "derive": false,
+      "alias": ["genre", "sexe", "gender", "civilite"],
+      "synonymes": ["sexe", "homme", "femme"],
+      "valeurs": [
+        {"source": "Homme", "libelle": "Homme"},
+        {"source": "Femme", "libelle": "Femme"}
+      ]
+    },
+    {
+      "champ": "senior",
+      "libelle": "Client senior",
+      "description": "Indique si le client a 65 ans ou plus.",
+      "type": "booleen",
+      "derive": false,
+      "alias": ["senior", "client_senior", "est_senior", "seniorcitizen", "citoyen_senior"],
+      "synonymes": ["personne agee", "troisieme age", "retraite"],
+      "valeurs": [
+        {"source": "Oui", "libelle": "Oui"},
+        {"source": "Non", "libelle": "Non"}
+      ]
+    },
+    {
+      "champ": "partenaire",
+      "libelle": "A un partenaire",
+      "description": "Indique si le client vit avec un partenaire (conjoint).",
+      "type": "booleen",
+      "derive": false,
+      "alias": ["partenaire", "en_couple", "conjoint", "partner", "vit_en_couple"],
+      "synonymes": ["conjoint", "marie", "en couple"],
+      "valeurs": [
+        {"source": "Oui", "libelle": "Oui"},
+        {"source": "Non", "libelle": "Non"}
+      ]
+    },
+    {
+      "champ": "personnes_a_charge",
+      "libelle": "A des personnes a charge",
+      "description": "Indique si le client a des personnes a charge (enfants, parents...).",
+      "type": "booleen",
+      "derive": false,
+      "alias": ["personnes_a_charge", "pers_a_charge", "a_charge", "dependents", "nb_pers_charge", "enfants_a_charge"],
+      "synonymes": ["enfants", "foyer", "famille"],
+      "valeurs": [
+        {"source": "Oui", "libelle": "Oui"},
+        {"source": "Non", "libelle": "Non"}
+      ]
+    },
+    {
+      "champ": "anciennete_mois",
+      "libelle": "Anciennete (mois)",
+      "description": "Nombre de mois depuis lesquels le client est abonne. Variable continue : axe d'un line_chart, ou via 'tranche_anciennete' pour un bar_chart.",
+      "type": "numerique_continu",
+      "derive": false,
+      "unite": "mois",
+      "alias": ["anciennete_mois", "anciennete", "anciennete_client", "tenure", "duree_abonnement", "nb_mois_client"],
+      "synonymes": ["anciennete", "duree d'abonnement", "fidelite", "nombre de mois"],
+      "valeurs": []
+    },
+    {
+      "champ": "charges_mensuelles",
+      "libelle": "Charges mensuelles",
+      "description": "Montant facture au client chaque mois. Variable continue : utile en filtre (seuils) ou comme source de mesures.",
+      "type": "numerique_continu",
+      "derive": false,
+      "unite": "EUR",
+      "alias": ["charges_mensuelles", "charge_mensuelle", "montant_mensuel", "prix_mensuel", "prix", "prix_eur", "monthlycharges", "facture_mensuelle", "mrc"],
+      "synonymes": ["facture mensuelle", "montant mensuel", "prix mensuel", "abonnement mensuel"],
+      "valeurs": []
+    },
+    {
+      "champ": "charges_totales",
+      "libelle": "Charges totales",
+      "description": "Montant total facture au client depuis le debut de l'abonnement. Variable continue.",
+      "type": "numerique_continu",
+      "derive": false,
+      "unite": "EUR",
+      "alias": ["charges_totales", "montant_total", "prix_total", "total_facture", "totalcharges", "cumul_factures", "ca_client"],
+      "synonymes": ["montant total", "total facture", "cumul des factures"],
+      "valeurs": []
+    },
+    {
+      "champ": "service_telephonique",
+      "libelle": "Service telephonique",
+      "description": "Indique si le client a souscrit un service telephonique.",
+      "type": "booleen",
+      "derive": false,
+      "alias": ["service_telephonique", "telephonie", "tel_fixe", "phoneservice", "offre_telephonie", "a_le_telephone"],
+      "synonymes": ["telephone", "ligne fixe"],
+      "valeurs": [
+        {"source": "Oui", "libelle": "Oui"},
+        {"source": "Non", "libelle": "Non"}
+      ]
+    },
+    {
+      "champ": "lignes_multiples",
+      "libelle": "Lignes multiples",
+      "description": "Indique si le client a plusieurs lignes telephoniques.",
+      "type": "categoriel",
+      "derive": false,
+      "alias": ["lignes_multiples", "multi_lignes", "plusieurs_lignes", "multiplelines", "nb_lignes"],
+      "synonymes": ["plusieurs lignes", "multi-lignes"],
+      "valeurs": [
+        {"source": "Oui", "libelle": "Oui"},
+        {"source": "Non", "libelle": "Non"},
+        {"source": "Pas de service telephonique", "libelle": "Pas de service telephonique"}
+      ]
+    },
+    {
+      "champ": "service_internet",
+      "libelle": "Type de connexion internet",
+      "description": "Technologie de la connexion internet du client.",
+      "type": "categoriel",
+      "derive": false,
+      "alias": ["service_internet", "type_internet", "type_connexion", "internetservice", "offre_internet", "techno_acces", "acces_internet"],
+      "synonymes": ["internet", "connexion", "fibre", "adsl", "dsl"],
+      "valeurs": [
+        {"source": "DSL", "libelle": "DSL"},
+        {"source": "Fibre optique", "libelle": "Fibre optique"},
+        {"source": "Aucun", "libelle": "Aucun"}
+      ]
+    },
+    {
+      "champ": "securite_en_ligne",
+      "libelle": "Securite en ligne",
+      "description": "Indique si le client a souscrit l'option de securite en ligne.",
+      "type": "categoriel",
+      "derive": false,
+      "alias": ["securite_en_ligne", "securite_online", "option_securite", "onlinesecurity", "antivirus"],
+      "synonymes": ["antivirus", "protection en ligne"],
+      "valeurs": [
+        {"source": "Oui", "libelle": "Oui"},
+        {"source": "Non", "libelle": "Non"},
+        {"source": "Pas d'acces internet", "libelle": "Pas d'acces internet"}
+      ]
+    },
+    {
+      "champ": "sauvegarde_en_ligne",
+      "libelle": "Sauvegarde en ligne",
+      "description": "Indique si le client a souscrit l'option de sauvegarde en ligne.",
+      "type": "categoriel",
+      "derive": false,
+      "alias": ["sauvegarde_en_ligne", "backup_en_ligne", "option_sauvegarde", "onlinebackup", "sauvegarde_cloud"],
+      "synonymes": ["backup", "sauvegarde cloud"],
+      "valeurs": [
+        {"source": "Oui", "libelle": "Oui"},
+        {"source": "Non", "libelle": "Non"},
+        {"source": "Pas d'acces internet", "libelle": "Pas d'acces internet"}
+      ]
+    },
+    {
+      "champ": "protection_appareil",
+      "libelle": "Protection de l'appareil",
+      "description": "Indique si le client a souscrit l'option de protection de l'appareil.",
+      "type": "categoriel",
+      "derive": false,
+      "alias": ["protection_appareil", "assurance_appareil", "option_protection", "deviceprotection", "garantie_materiel"],
+      "synonymes": ["assurance materiel", "protection equipement"],
+      "valeurs": [
+        {"source": "Oui", "libelle": "Oui"},
+        {"source": "Non", "libelle": "Non"},
+        {"source": "Pas d'acces internet", "libelle": "Pas d'acces internet"}
+      ]
+    },
+    {
+      "champ": "support_technique",
+      "libelle": "Support technique",
+      "description": "Indique si le client a souscrit l'option de support technique dedie.",
+      "type": "categoriel",
+      "derive": false,
+      "alias": ["support_technique", "assistance_technique", "hotline", "techsupport", "option_assistance"],
+      "synonymes": ["assistance", "hotline", "support"],
+      "valeurs": [
+        {"source": "Oui", "libelle": "Oui"},
+        {"source": "Non", "libelle": "Non"},
+        {"source": "Pas d'acces internet", "libelle": "Pas d'acces internet"}
+      ]
+    },
+    {
+      "champ": "streaming_tv",
+      "libelle": "Streaming TV",
+      "description": "Indique si le client a souscrit l'option de streaming TV.",
+      "type": "categoriel",
+      "derive": false,
+      "alias": ["streaming_tv", "option_tv", "tele", "streamingtv", "tv_streaming"],
+      "synonymes": ["television", "tv"],
+      "valeurs": [
+        {"source": "Oui", "libelle": "Oui"},
+        {"source": "Non", "libelle": "Non"},
+        {"source": "Pas d'acces internet", "libelle": "Pas d'acces internet"}
+      ]
+    },
+    {
+      "champ": "streaming_films",
+      "libelle": "Streaming films",
+      "description": "Indique si le client a souscrit l'option de streaming de films.",
+      "type": "categoriel",
+      "derive": false,
+      "alias": ["streaming_films", "option_films", "cinema_streaming", "streamingmovies", "films_streaming"],
+      "synonymes": ["films", "cinema", "video a la demande"],
+      "valeurs": [
+        {"source": "Oui", "libelle": "Oui"},
+        {"source": "Non", "libelle": "Non"},
+        {"source": "Pas d'acces internet", "libelle": "Pas d'acces internet"}
+      ]
+    },
+    {
+      "champ": "contrat",
+      "libelle": "Type de contrat",
+      "description": "Duree d'engagement du contrat du client.",
+      "type": "categoriel",
+      "derive": false,
+      "alias": ["contrat", "type_contrat", "type_de_contrat", "contract", "engagement", "formule_contrat"],
+      "synonymes": ["engagement", "duree de contrat", "abonnement"],
+      "valeurs": [
+        {"source": "Mensuel", "libelle": "Mensuel"},
+        {"source": "Un an", "libelle": "Un an"},
+        {"source": "Deux ans", "libelle": "Deux ans"}
+      ]
+    },
+    {
+      "champ": "facturation_dematerialisee",
+      "libelle": "Facturation dematerialisee",
+      "description": "Indique si le client recoit ses factures au format dematerialise (sans papier).",
+      "type": "booleen",
+      "derive": false,
+      "alias": ["facturation_dematerialisee", "facture_demat", "factu_demat", "paperlessbilling", "sans_papier", "ebilling"],
+      "synonymes": ["facture electronique", "sans papier", "facturation papier", "e-facture"],
+      "valeurs": [
+        {"source": "Oui", "libelle": "Oui"},
+        {"source": "Non", "libelle": "Non"}
+      ]
+    },
+    {
+      "champ": "mode_paiement",
+      "libelle": "Mode de paiement",
+      "description": "Moyen de paiement utilise par le client pour regler ses factures.",
+      "type": "categoriel",
+      "derive": false,
+      "alias": ["mode_paiement", "moyen_paiement", "type_paiement", "paymentmethod", "mode_reglement", "canal_paiement"],
+      "synonymes": ["moyen de paiement", "reglement", "prelevement"],
+      "valeurs": [
+        {"source": "Cheque electronique", "libelle": "Cheque electronique"},
+        {"source": "Cheque par courrier", "libelle": "Cheque par courrier"},
+        {"source": "Virement bancaire (automatique)", "libelle": "Virement bancaire (automatique)"},
+        {"source": "Carte de credit (automatique)", "libelle": "Carte de credit (automatique)"}
+      ]
+    },
+    {
+      "champ": "resiliation",
+      "libelle": "A resilie",
+      "description": "Indique si le client a resilie son abonnement sur la periode observee. Variable cible ; le taux associe est la mesure 'taux_resiliation'.",
+      "type": "booleen",
+      "derive": false,
+      "alias": ["resiliation", "churn", "desabonnement", "attrition", "a_resilie", "statut_resiliation", "depart_client"],
+      "synonymes": ["churn", "resiliation", "desabonnement", "attrition", "depart", "perte de client"],
+      "valeurs": [
+        {"source": "Oui", "libelle": "Oui"},
+        {"source": "Non", "libelle": "Non"}
+      ]
+    },
+    {
+      "champ": "tranche_anciennete",
+      "libelle": "Tranche d'anciennete",
+      "description": "Regroupement de l'anciennete (anciennete_mois) en 4 tranches, pour une lecture par paliers.",
+      "type": "categoriel",
+      "derive": true,
+      "colonnes_sources": ["anciennete_mois"],
+      "ordre": ["0-12 mois", "13-24 mois", "25-48 mois", "49-72 mois"],
+      "definition_dax": "SWITCH(TRUE(), 'Clients'[anciennete_mois] <= 12, \"0-12 mois\", 'Clients'[anciennete_mois] <= 24, \"13-24 mois\", 'Clients'[anciennete_mois] <= 48, \"25-48 mois\", \"49-72 mois\")",
+      "alias": ["tranche_anciennete", "tranche_anciennete_mois", "segment_anciennete", "groupe_anciennete", "bucket_anciennete"],
+      "synonymes": ["palier d'anciennete", "groupe d'anciennete", "anciennete par tranche"],
+      "valeurs": [
+        {"source": "0-12 mois", "libelle": "0-12 mois"},
+        {"source": "13-24 mois", "libelle": "13-24 mois"},
+        {"source": "25-48 mois", "libelle": "25-48 mois"},
+        {"source": "49-72 mois", "libelle": "49-72 mois"}
+      ]
+    },
+    {
+      "champ": "nombre_services",
+      "libelle": "Nombre de services souscrits",
+      "description": "Nombre de services souscrits par le client (0 a 9) : telephonie, lignes multiples, internet, securite en ligne, sauvegarde, protection de l'appareil, support technique, streaming TV, streaming films. Entier ordonne : axe de line_chart ou bar_chart.",
+      "type": "numerique_discret",
+      "derive": true,
+      "colonnes_sources": ["service_telephonique", "lignes_multiples", "service_internet", "securite_en_ligne", "sauvegarde_en_ligne", "protection_appareil", "support_technique", "streaming_tv", "streaming_films"],
+      "definition_dax": "VAR Tel = IF('Clients'[service_telephonique] = \"Oui\", 1, 0) VAR Multi = IF('Clients'[lignes_multiples] = \"Oui\", 1, 0) VAR Net = IF('Clients'[service_internet] <> \"Aucun\", 1, 0) VAR Sec = IF('Clients'[securite_en_ligne] = \"Oui\", 1, 0) VAR Back = IF('Clients'[sauvegarde_en_ligne] = \"Oui\", 1, 0) VAR Prot = IF('Clients'[protection_appareil] = \"Oui\", 1, 0) VAR Supp = IF('Clients'[support_technique] = \"Oui\", 1, 0) VAR TV = IF('Clients'[streaming_tv] = \"Oui\", 1, 0) VAR Film = IF('Clients'[streaming_films] = \"Oui\", 1, 0) RETURN Tel + Multi + Net + Sec + Back + Prot + Supp + TV + Film",
+      "alias": ["nombre_services", "nb_services", "nombre_services_souscrits", "total_services", "panier_services", "count_services"],
+      "synonymes": ["nombre de services", "services souscrits", "panier de services", "nombre d'options"],
+      "valeurs": []
+    }
+  ],
+  "mesures": [
+    {
+      "cle": "nb_clients",
+      "nom": "Nombre de clients",
+      "description": "Comptage total de clients (lignes de la table Clients).",
+      "type": "entier",
+      "format": "#,0",
+      "colonnes_sources": ["id_client"],
+      "definition_dax": "COUNTROWS('Clients')",
+      "alias": ["nb_clients", "nombre_clients", "total_clients", "count_clients", "effectif_clients"],
+      "synonymes": ["nombre total de clients", "effectif", "base clients", "volume de clients"]
+    },
+    {
+      "cle": "nb_clients_resilies",
+      "nom": "Nombre de clients resilies",
+      "description": "Nombre de clients ayant resilie (resiliation = Oui).",
+      "type": "entier",
+      "format": "#,0",
+      "colonnes_sources": ["resiliation"],
+      "definition_dax": "CALCULATE(COUNTROWS('Clients'), 'Clients'[resiliation] = \"Oui\")",
+      "alias": ["nb_clients_resilies", "nombre_clients_resilies", "clients_resilies", "nb_resiliations", "count_churn"],
+      "synonymes": ["clients partis", "clients perdus", "resiliations"]
+    },
+    {
+      "cle": "taux_resiliation",
+      "nom": "Taux de resiliation",
+      "description": "Part des clients ayant resilie : clients resilies / nombre de clients.",
+      "type": "pourcentage",
+      "format": "0.0%",
+      "colonnes_sources": ["resiliation"],
+      "definition_dax": "DIVIDE([Nombre de clients resilies], [Nombre de clients])",
+      "alias": ["taux_resiliation", "taux_churn", "taux_desabonnement", "taux_attrition", "churn_rate", "pct_resiliation"],
+      "synonymes": ["taux de churn", "taux de desabonnement", "taux d'attrition", "churn rate", "taux de perte"]
+    },
+    {
+      "cle": "arpu",
+      "nom": "Revenu mensuel moyen",
+      "description": "Moyenne des charges mensuelles par client (ARPU - Average Revenue Per User).",
+      "type": "monetaire",
+      "format": "#,0.00 EUR",
+      "unite": "EUR",
+      "colonnes_sources": ["charges_mensuelles"],
+      "definition_dax": "AVERAGE('Clients'[charges_mensuelles])",
+      "alias": ["arpu", "revenu_moyen_par_client", "revenu_mensuel_moyen", "arpu_mensuel", "avg_monthly_revenue", "charge_mensuelle_moyenne"],
+      "synonymes": ["arpu", "revenu moyen par client", "charge mensuelle moyenne", "facture mensuelle moyenne", "charges mensuelles moyennes"]
+    },
+    {
+      "cle": "revenu_total",
+      "nom": "Revenu total",
+      "description": "Somme des charges totales facturees a l'ensemble des clients (proxy du revenu cumule).",
+      "type": "monetaire",
+      "format": "#,0 EUR",
+      "unite": "EUR",
+      "colonnes_sources": ["charges_totales"],
+      "definition_dax": "SUM('Clients'[charges_totales])",
+      "alias": ["revenu_total", "chiffre_affaires", "ca_total", "revenu_cumule", "montant_total_facture", "total_revenu"],
+      "synonymes": ["revenu total", "chiffre d'affaires", "ca cumule", "total facture"]
+    },
+    {
+      "cle": "anciennete_moyenne",
+      "nom": "Anciennete moyenne",
+      "description": "Anciennete moyenne des clients, en mois (moyenne de anciennete_mois).",
+      "type": "decimal",
+      "format": "#,0.0",
+      "unite": "mois",
+      "colonnes_sources": ["anciennete_mois"],
+      "definition_dax": "AVERAGE('Clients'[anciennete_mois])",
+      "alias": ["anciennete_moyenne", "anciennete_moyenne_mois", "duree_moyenne_abonnement", "avg_tenure", "tenure_moyen"],
+      "synonymes": ["duree d'abonnement moyenne", "anciennete moyenne des clients", "fidelite moyenne"]
+    },
+    {
+      "cle": "nb_moyen_services",
+      "nom": "Nombre moyen de services souscrits",
+      "description": "Moyenne du nombre de services souscrits par client (colonne derivee nombre_services).",
+      "type": "decimal",
+      "format": "#,0.0",
+      "colonnes_sources": ["nombre_services"],
+      "definition_dax": "AVERAGE('Clients'[nombre_services])",
+      "alias": ["nb_moyen_services", "nombre_moyen_services", "panier_moyen_services", "avg_services", "moyenne_services"],
+      "synonymes": ["services moyens", "panier moyen de services", "nombre moyen d'options"]
+    },
+    {
+      "cle": "taux_securite_en_ligne",
+      "nom": "Taux d'abonnes a la securite en ligne",
+      "description": "Part des clients ayant souscrit l'option de securite en ligne (securite_en_ligne = Oui).",
+      "type": "pourcentage",
+      "format": "0.0%",
+      "colonnes_sources": ["securite_en_ligne"],
+      "definition_dax": "DIVIDE(CALCULATE(COUNTROWS('Clients'), 'Clients'[securite_en_ligne] = \"Oui\"), COUNTROWS('Clients'))",
+      "alias": ["taux_securite_en_ligne", "taux_adoption_securite", "pct_securite_en_ligne", "adoption_securite_en_ligne", "taux_abonnes_securite"],
+      "synonymes": ["taux d'adoption de la securite en ligne", "adoption securite en ligne", "penetration securite en ligne"]
+    },
+    {
+      "cle": "taux_sauvegarde_en_ligne",
+      "nom": "Taux d'abonnes a la sauvegarde en ligne",
+      "description": "Part des clients ayant souscrit l'option de sauvegarde en ligne (sauvegarde_en_ligne = Oui).",
+      "type": "pourcentage",
+      "format": "0.0%",
+      "colonnes_sources": ["sauvegarde_en_ligne"],
+      "definition_dax": "DIVIDE(CALCULATE(COUNTROWS('Clients'), 'Clients'[sauvegarde_en_ligne] = \"Oui\"), COUNTROWS('Clients'))",
+      "alias": ["taux_sauvegarde_en_ligne", "taux_adoption_sauvegarde", "pct_sauvegarde_en_ligne", "adoption_sauvegarde_en_ligne", "taux_abonnes_sauvegarde"],
+      "synonymes": ["taux d'adoption de la sauvegarde en ligne", "adoption sauvegarde en ligne", "penetration sauvegarde"]
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "id": 5,
+  "nom": "adoption_services_par_contrat",
+  "description_metier": "Taux d'adoption des services de securite en ligne et de sauvegarde, par type de contrat.",
+  "spec_attendu": {
+    "titre_rapport": "Adoption de la securite et de la sauvegarde en ligne par contrat",
+    "reformulation": "Comparer le taux d'abonnes a la securite en ligne et a la sauvegarde en ligne selon le type de contrat.",
+    "kpis": ["taux_securite_en_ligne", "taux_sauvegarde_en_ligne"],
+    "dimensions": ["contrat"],
+    "filtres": [],
+    "visualisations": [
+      {"type": "bar_chart", "titre": "Taux d'abonnes a la securite en ligne par type de contrat", "mesures": ["taux_securite_en_ligne"], "axe": "contrat", "legende": null},
+      {"type": "bar_chart", "titre": "Taux d'abonnes a la sauvegarde en ligne par type de contrat", "mesures": ["taux_sauvegarde_en_ligne"], "axe": "contrat", "legende": null}
+    ]
+  }
+}

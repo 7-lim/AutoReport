@@ -1,0 +1,22 @@
+"""Generation de la couche rapport PBIR (dossier <Nom>.Report/) a partir d'une
+RapportSpec validee.
+
+    from generator import generer_depuis_besoin
+    res = generer_depuis_besoin("Taux de resiliation par type de contrat", sortie="out/")
+    print(res.dossier, res.trace)
+"""
+
+from generator.errors import GenerationError, GenerationVisuelError
+from generator.build import (
+    RapportGenere,
+    generer_depuis_besoin,
+    generer_rapport,
+)
+
+__all__ = [
+    "GenerationError",
+    "GenerationVisuelError",
+    "RapportGenere",
+    "generer_rapport",
+    "generer_depuis_besoin",
+]

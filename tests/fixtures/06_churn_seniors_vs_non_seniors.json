@@ -1,0 +1,15 @@
+{
+  "id": 6,
+  "nom": "churn_seniors_vs_non_seniors",
+  "description_metier": "Comparaison du taux de resiliation entre clients seniors et non-seniors.",
+  "spec_attendu": {
+    "titre_rapport": "Resiliation : clients seniors vs non-seniors",
+    "reformulation": "Comparer le taux de resiliation des clients seniors et des clients non-seniors.",
+    "kpis": ["taux_resiliation"],
+    "dimensions": ["senior"],
+    "filtres": [],
+    "visualisations": [
+      {"type": "bar_chart", "titre": "Taux de resiliation : clients seniors vs non-seniors", "mesures": ["taux_resiliation"], "axe": "senior", "legende": null}
+    ]
+  }
+}

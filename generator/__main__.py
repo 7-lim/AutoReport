@@ -1,0 +1,81 @@
+"""CLI de generation du rapport PBIR.
+
+Exemples :
+    python -m generator --fixture 1 --sortie out/
+    python -m generator "Taux de resiliation par type de contrat" --sortie out/ --nom "Churn contrat"
+    python -m generator --fixture 2 --sortie out/ --modele Telco --champs-modele data/telco_churn_fr.csv
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+
+from nlu.binding import champs_depuis_source
+from nlu.config import FIXTURES_DIR
+
+from generator.build import GenerationError, generer_depuis_besoin
+
+for _flux in (sys.stdout, sys.stderr):
+    try:
+        _flux.reconfigure(encoding="utf-8")  # type: ignore[attr-defined]
+    except (AttributeError, ValueError):  # pragma: no cover
+        pass
+
+
+def _fixture(numero: int) -> str:
+    for chemin in sorted(FIXTURES_DIR.glob("*.json")):
+        d = json.loads(chemin.read_text(encoding="utf-8"))
+        if d.get("id") == numero:
+            return d["description_metier"]
+    raise SystemExit(f"Aucune fixture d'id {numero}")
+
+
+def main(argv: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser(prog="python -m generator", description=__doc__)
+    p.add_argument("description", nargs="?", help="Besoin metier en francais.")
+    p.add_argument("--fixture", type=int, metavar="N", help="Utiliser la fixture d'id N.")
+    p.add_argument("--sortie", required=True, metavar="DOSSIER", help="Dossier de sortie.")
+    p.add_argument("--nom", help="Nom du rapport (defaut : titre extrait).")
+    p.add_argument("--modele", default="Telco", help="Nom du modele semantique cible (defaut : Telco).")
+    p.add_argument("--champs-modele", metavar="SOURCE", help="Champs reels du modele (.csv / .txt / liste).")
+    p.add_argument("--offline", action="store_true", help="Forcer le mode hors-ligne.")
+    p.add_argument("--online", action="store_true", help="Forcer l'appel Gemini.")
+    args = p.parse_args(argv)
+
+    if args.fixture is not None:
+        description = _fixture(args.fixture)
+    elif args.description:
+        description = args.description
+    else:
+        p.error("fournir une description ou --fixture N")
+
+    offline = True if args.offline else (False if args.online else None)
+    champs = champs_depuis_source(args.champs_modele) if args.champs_modele else None
+
+    try:
+        res = generer_depuis_besoin(
+            description,
+            sortie=args.sortie,
+            nom_rapport=args.nom,
+            modele_nom=args.modele,
+            champs_modele=champs,
+            offline=offline,
+        )
+    except GenerationError as exc:
+        print(f"ERREUR : {exc}", file=sys.stderr)
+        return 2
+
+    print(f"Rapport genere : {res.dossier}")
+    print(f"Trace          : {res.trace}")
+    print(f"Fichiers       : {len(res.fichiers)}")
+    if res.binding is not None and not res.binding.ok:
+        print("Attention : certains champs n'ont pas ete rapproches du modele (voir la trace).")
+    print()
+    print(res.trace.read_text(encoding="utf-8"))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

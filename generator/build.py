@@ -1,0 +1,277 @@
+"""Assemblage du dossier <Nom>.Report/ (couche rapport PBIR) a partir d'une spec.
+
+Le generateur ne produit QUE la couche rapport. Le modele semantique est ouvert
+manuellement dans Power BI Desktop ; `definition.pbir` y fait reference par chemin
+relatif (`../<modele>.SemanticModel`).
+"""
+
+from __future__ import annotations
+
+import json
+import shutil
+from dataclasses import dataclass, field
+from datetime import date
+from pathlib import Path
+
+from nlu.binding import Binding, reconcilier
+from nlu.dictionary import DataDictionary, load_dictionary
+from nlu.extractor import extraire_et_valider
+from nlu.schema import RapportSpec
+from nlu.validation import valider_spec
+
+from generator.errors import GenerationError, GenerationVisuelError
+from generator.fields import entite, nom_reel_dimension, nom_reel_mesure
+from generator.layout import calculer_positions
+from generator.names import Nommeur, est_nom_valide, slugifier
+from generator.report_files import (
+    definition_pbir,
+    page_json,
+    pages_json,
+    platform_json,
+    report_json,
+    version_json,
+)
+from generator.schemas import BASE_THEME_FILE
+from generator.visuals import construire_visuel
+
+ASSETS_DIR = Path(__file__).resolve().parent / "assets"
+
+__all__ = ["GenerationError", "GenerationVisuelError", "RapportGenere",
+           "generer_rapport", "generer_depuis_besoin"]
+
+
+@dataclass
+class RapportGenere:
+    dossier: Path
+    trace: Path
+    fichiers: list[Path] = field(default_factory=list)
+    binding: Binding | None = None
+    spec: RapportSpec | None = None
+
+
+def _val(x) -> str:
+    return x.value if hasattr(x, "value") else str(x)
+
+
+def _ecrire_json(chemin: Path, donnees: dict) -> Path:
+    chemin.parent.mkdir(parents=True, exist_ok=True)
+    chemin.write_text(
+        json.dumps(donnees, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
+    return chemin
+
+
+def _preparer_dossier(dossier: Path) -> None:
+    """Vide le dossier cible s'il ressemble a un rapport deja genere."""
+    if not dossier.exists():
+        return
+    if not dossier.is_dir():
+        raise GenerationError(f"La cible existe et n'est pas un dossier : {dossier}")
+    contenu = {p.name for p in dossier.iterdir()}
+    if contenu and not (contenu <= {"definition.pbir", ".platform", "definition", "StaticResources"}):
+        raise GenerationError(
+            f"Le dossier {dossier} contient des fichiers inattendus ; suppression refusee. "
+            "Choisis un --sortie vide ou supprime-le manuellement."
+        )
+    shutil.rmtree(dossier)
+
+
+def _concepts_dimension(spec: RapportSpec) -> set[str]:
+    cles = set(spec.dimensions)
+    for v in spec.visualisations:
+        if v.axe:
+            cles.add(v.axe)
+        if v.legende:
+            cles.add(v.legende)
+    for f in spec.filtres:
+        cles.add(f.champ)
+    return cles
+
+
+def generer_rapport(
+    spec: RapportSpec,
+    *,
+    dico: DataDictionary | None = None,
+    sortie: str | Path,
+    nom_rapport: str = "Rapport",
+    modele_nom: str = "Telco",
+    champs_modele: list[str] | None = None,
+    nettoyer: bool = True,
+) -> RapportGenere:
+    """Ecrit <sortie>/<slug>.Report/ pour une RapportSpec deja validee."""
+    dico = dico or load_dictionary()
+
+    resultat = valider_spec(spec, dico)
+    if not resultat.ok:
+        details = "; ".join(str(p) for p in resultat.erreurs)
+        raise GenerationError(f"Spec invalide, generation annulee : {details}")
+    if not spec.visualisations:
+        raise GenerationError("Spec sans visualisation : rien a generer.")
+
+    binding: Binding | None = None
+    if champs_modele:
+        binding = reconcilier(dico, champs_modele, concepts=_concepts_dimension(spec))
+
+    sortie = Path(sortie)
+    dossier = sortie / f"{slugifier(nom_rapport, defaut='rapport')}.Report"
+    if nettoyer:
+        _preparer_dossier(dossier)
+    dossier.mkdir(parents=True, exist_ok=True)
+
+    fichiers: list[Path] = []
+
+    # -- theme embarque ------------------------------------------------
+    theme_src = ASSETS_DIR / BASE_THEME_FILE
+    theme_dst = dossier / "StaticResources" / "SharedResources" / "BaseThemes" / BASE_THEME_FILE
+    theme_dst.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(theme_src, theme_dst)
+    fichiers.append(theme_dst)
+
+    # -- fichiers de niveau rapport ---------------------------------
+    fichiers.append(_ecrire_json(dossier / "definition.pbir", definition_pbir(modele_nom)))
+    fichiers.append(_ecrire_json(dossier / ".platform", platform_json(nom_rapport)))
+    fichiers.append(_ecrire_json(dossier / "definition" / "version.json", version_json()))
+    fichiers.append(_ecrire_json(dossier / "definition" / "report.json", report_json()))
+
+    # -- page unique + visuels ------------------------------------
+    page_name = slugifier(nom_rapport, defaut="page")
+    if not est_nom_valide(page_name):
+        page_name = "page1"
+    page_dir = dossier / "definition" / "pages" / page_name
+    fichiers.append(_ecrire_json(dossier / "definition" / "pages" / "pages.json", pages_json(page_name)))
+    fichiers.append(_ecrire_json(page_dir / "page.json", page_json(page_name, nom_rapport)))
+
+    positions = calculer_positions(list(spec.visualisations))
+    nommeur = Nommeur()
+    visuels_info: list[tuple[str, str]] = []  # (nom, chemin relatif)
+    for i, (v, pos) in enumerate(zip(spec.visualisations, positions), start=1):
+        base = f"v{i:02d}_{slugifier(v.titre, defaut='visuel', max_len=32)}"
+        name = nommeur.unique(base if est_nom_valide(base) else f"v{i:02d}")
+        visuel = construire_visuel(v, dico=dico, name=name, position=pos, binding=binding)
+        chemin = page_dir / "visuals" / name / "visual.json"
+        _ecrire_json(chemin, visuel)
+        fichiers.append(chemin)
+        visuels_info.append((name, str(chemin.relative_to(dossier)).replace("\\", "/")))
+
+    # -- trace lisible ------------------------------------------------
+    trace = dossier.parent / f"{dossier.stem}.trace.md"
+    trace.write_text(
+        _rendre_trace(spec, dico, nom_rapport, modele_nom, binding, visuels_info, fichiers, dossier),
+        encoding="utf-8",
+    )
+
+    return RapportGenere(dossier=dossier, trace=trace, fichiers=fichiers, binding=binding, spec=spec)
+
+
+def generer_depuis_besoin(
+    description: str,
+    *,
+    sortie: str | Path,
+    nom_rapport: str | None = None,
+    modele_nom: str = "Telco",
+    champs_modele: list[str] | None = None,
+    offline: bool | None = None,
+    dico: DataDictionary | None = None,
+) -> RapportGenere:
+    """Chaine complete : besoin metier FR -> extraction -> validation -> rapport PBIR."""
+    dico = dico or load_dictionary()
+    spec, resultat = extraire_et_valider(description, dico=dico, offline=offline)
+    if not resultat.ok:
+        details = "; ".join(str(p) for p in resultat.erreurs)
+        raise GenerationError(f"Extraction invalide : {details}")
+    return generer_rapport(
+        spec,
+        dico=dico,
+        sortie=sortie,
+        nom_rapport=nom_rapport or spec.titre_rapport,
+        modele_nom=modele_nom,
+        champs_modele=champs_modele,
+    )
+
+
+def _rendre_trace(
+    spec: RapportSpec,
+    dico: DataDictionary,
+    nom_rapport: str,
+    modele_nom: str,
+    binding: Binding | None,
+    visuels_info: list[tuple[str, str]],
+    fichiers: list[Path],
+    dossier: Path,
+) -> str:
+    entity = entite(dico)
+    L: list[str] = []
+    L.append(f"# Trace de generation - {nom_rapport}")
+    L.append("")
+    L.append(f"- Genere le : {date.today().isoformat()}")
+    L.append(f"- Besoin reformule : {spec.reformulation}")
+    L.append(f"- Modele cible : {modele_nom}.SemanticModel  (table `{entity}`)")
+    L.append(f"- Dossier : `{dossier.name}/`")
+    L.append("")
+
+    L.append("## KPIs (mesures)")
+    for cle in spec.kpis:
+        m = dico.get_mesure(cle)
+        reel = nom_reel_mesure(cle, dico, binding)
+        L.append(f"- {cle}  ->  mesure `{reel}`" + (f"  -- {m.description}" if m else "  -- INCONNUE"))
+    L.append("")
+
+    L.append("## Dimensions")
+    for champ in spec.dimensions:
+        d = dico.get_dimension(champ)
+        reel = nom_reel_dimension(champ, binding)
+        methode = ""
+        if binding and champ in binding.correspondances:
+            c = binding.correspondances[champ]
+            methode = f"  [{c.methode}{'' if c.resolue else ' - NON TROUVE'}]"
+        libelle = d.libelle if d else "INCONNUE"
+        L.append(f"- {libelle} [{champ}]  ->  colonne `{reel}`{methode}")
+    L.append("")
+
+    L.append("## Filtres (a ajouter manuellement dans Power BI Desktop)")
+    if not spec.filtres:
+        L.append("- (aucun)")
+    for f in spec.filtres:
+        d = dico.get_dimension(f.champ)
+        op = _val(f.operateur)
+        L.append(f"- {(d.libelle if d else f.champ)}  {op}  {', '.join(f.valeurs) or '(sans valeur)'}")
+    L.append("")
+
+    L.append("## Visualisations")
+    for (name, rel), v in zip(visuels_info, spec.visualisations):
+        L.append(f"- {_val(v.type)} - \"{v.titre}\"")
+        L.append(f"    - fichier : `{rel}`")
+        noms = [nom_reel_mesure(m, dico, binding) for m in v.mesures]
+        L.append(f"    - mesure(s) : {', '.join(noms) or '(aucune)'}")
+        if v.axe:
+            L.append(f"    - axe : {nom_reel_dimension(v.axe, binding)}")
+        if v.legende:
+            L.append(f"    - legende : {nom_reel_dimension(v.legende, binding)}")
+    L.append("")
+
+    if binding is not None:
+        non_res = [c.cle for c in binding.non_resolues()]
+        amb = [f"{c.cle} (candidats : {', '.join(c.candidats)})" for c in binding.ambigues()]
+        L.append("## Reconciliation")
+        L.append(f"- champs du modele fournis : {', '.join(binding.champs_reels)}")
+        L.append(f"- non rapproches : {', '.join(non_res) if non_res else '(aucun)'}")
+        L.append(f"- ambigus : {', '.join(amb) if amb else '(aucun)'}")
+        if binding.collisions:
+            L.append(f"- COLLISIONS : {binding.collisions}")
+        L.append("")
+
+    L.append("## Fichiers generes")
+    for p in fichiers:
+        L.append(f"- `{p.relative_to(dossier.parent)}`".replace("\\", "/"))
+    L.append("")
+    L.append("## Etape suivante")
+    L.append(
+        f"1. Placer `{dossier.name}/` a cote du dossier `{modele_nom}.SemanticModel/` "
+        f"(reference relative `../{modele_nom}.SemanticModel` dans definition.pbir)."
+    )
+    L.append(
+        f"2. Dans Power BI Desktop : Fichier > Ouvrir un rapport > "
+        f"`{dossier.name}/definition.pbir`. Le modele est charge automatiquement."
+    )
+    L.append("3. Verifier l'ouverture sans erreur, relire, puis Enregistrer sous / publier.")
+    return "\n".join(L) + "\n"

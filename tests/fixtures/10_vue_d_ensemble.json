@@ -1,0 +1,18 @@
+{
+  "id": 10,
+  "nom": "vue_d_ensemble",
+  "description_metier": "Vue d'ensemble : nombre total de clients, taux de churn global, revenu mensuel moyen et anciennete moyenne.",
+  "spec_attendu": {
+    "titre_rapport": "Vue d'ensemble de la base clients",
+    "reformulation": "Afficher les indicateurs cles de la base clients : effectif, taux de resiliation, revenu mensuel moyen et anciennete moyenne.",
+    "kpis": ["nb_clients", "taux_resiliation", "arpu", "anciennete_moyenne"],
+    "dimensions": [],
+    "filtres": [],
+    "visualisations": [
+      {"type": "carte_kpi", "titre": "Nombre total de clients", "mesures": ["nb_clients"], "axe": null, "legende": null},
+      {"type": "carte_kpi", "titre": "Taux de resiliation global", "mesures": ["taux_resiliation"], "axe": null, "legende": null},
+      {"type": "carte_kpi", "titre": "Revenu mensuel moyen", "mesures": ["arpu"], "axe": null, "legende": null},
+      {"type": "carte_kpi", "titre": "Anciennete moyenne (mois)", "mesures": ["anciennete_moyenne"], "axe": null, "legende": null}
+    ]
+  }
+}

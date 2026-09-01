@@ -1,0 +1,16 @@
+{
+  "id": 8,
+  "nom": "facturation_dematerialisee_et_churn",
+  "description_metier": "Suivi des clients en facturation dematerialisee versus facturation papier, et leur taux de resiliation.",
+  "spec_attendu": {
+    "titre_rapport": "Facturation dematerialisee vs papier et resiliation",
+    "reformulation": "Comparer le nombre de clients et le taux de resiliation selon le mode de facturation (dematerialisee ou papier).",
+    "kpis": ["nb_clients", "taux_resiliation"],
+    "dimensions": ["facturation_dematerialisee"],
+    "filtres": [],
+    "visualisations": [
+      {"type": "bar_chart", "titre": "Nombre de clients par mode de facturation", "mesures": ["nb_clients"], "axe": "facturation_dematerialisee", "legende": null},
+      {"type": "bar_chart", "titre": "Taux de resiliation par mode de facturation", "mesures": ["taux_resiliation"], "axe": "facturation_dematerialisee", "legende": null}
+    ]
+  }
+}

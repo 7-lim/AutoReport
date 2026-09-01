@@ -1,0 +1,16 @@
+{
+  "id": 4,
+  "nom": "revenu_par_type_internet",
+  "description_metier": "Revenu total et charges mensuelles moyennes par type de connexion internet.",
+  "spec_attendu": {
+    "titre_rapport": "Revenu par type de connexion internet",
+    "reformulation": "Comparer le revenu total et les charges mensuelles moyennes selon le type de connexion internet.",
+    "kpis": ["revenu_total", "arpu"],
+    "dimensions": ["service_internet"],
+    "filtres": [],
+    "visualisations": [
+      {"type": "bar_chart", "titre": "Revenu total par type de connexion internet", "mesures": ["revenu_total"], "axe": "service_internet", "legende": null},
+      {"type": "bar_chart", "titre": "Charges mensuelles moyennes par type de connexion internet", "mesures": ["arpu"], "axe": "service_internet", "legende": null}
+    ]
+  }
+}

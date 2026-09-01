@@ -1,0 +1,219 @@
+"""Generation de la couche rapport PBIR."""
+
+from __future__ import annotations
+
+import json
+import re
+
+import pytest
+
+from tests.conftest import spec_depuis_fixture
+from nlu.schema import RapportSpec, TypeVisuel, Visualisation
+from generator import GenerationError, generer_rapport
+from generator.schemas import SCHEMA_VISUAL_CONTAINER
+from generator.visuals import VISUAL_TYPES_PBIR
+
+RE_NOM = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_-]*$")
+
+
+def _generer(fixture: dict, tmp_path, **kw):
+    spec = spec_depuis_fixture(fixture)
+    return spec, generer_rapport(spec, sortie=tmp_path, nom_rapport="Test", **kw)
+
+
+def _visuels(res) -> list[dict]:
+    dossier = res.dossier / "definition" / "pages"
+    return [json.loads(p.read_text(encoding="utf-8"))
+            for p in sorted(dossier.glob("*/visuals/*/visual.json"))]
+
+
+# --------------------------------------------------------------------------- #
+def test_structure_de_fichiers(fixtures_metier, tmp_path, dico):
+    _, res = _generer(fixtures_metier[0], tmp_path, dico=dico)
+    d = res.dossier
+    for rel in [
+        "definition.pbir",
+        ".platform",
+        "definition/version.json",
+        "definition/report.json",
+        "definition/pages/pages.json",
+        "StaticResources/SharedResources/BaseThemes/CY24SU10.json",
+    ]:
+        chemin = d / rel
+        assert chemin.is_file(), rel
+        json.loads(chemin.read_text(encoding="utf-8"))  # JSON valide
+    assert (d / "definition" / "pages").is_dir()
+
+
+def test_un_visuel_par_visualisation(fixture_metier, tmp_path, dico):
+    spec, res = _generer(fixture_metier, tmp_path, dico=dico)
+    visuels = _visuels(res)
+    assert len(visuels) == len(spec.visualisations)
+
+
+def test_visual_json_conforme(fixture_metier, tmp_path, dico):
+    _, res = _generer(fixture_metier, tmp_path, dico=dico)
+    page_dir = res.dossier / "definition" / "pages"
+    for vjson in sorted(page_dir.glob("*/visuals/*/visual.json")):
+        v = json.loads(vjson.read_text(encoding="utf-8"))
+        assert v["$schema"] == SCHEMA_VISUAL_CONTAINER
+        assert RE_NOM.match(v["name"])
+        assert v["name"] == vjson.parent.name  # nom == nom du dossier
+        assert set(v["position"]) >= {"x", "y", "z", "width", "height", "tabOrder"}
+        assert v["visual"]["visualType"] in VISUAL_TYPES_PBIR
+        assert v["visual"]["drillFilterOtherVisuals"] is True
+
+
+def test_noms_de_visuels_uniques(fixture_metier, tmp_path, dico):
+    _, res = _generer(fixture_metier, tmp_path, dico=dico)
+    noms = [v["name"] for v in _visuels(res)]
+    assert len(noms) == len(set(noms))
+
+
+def test_projections_bar_chart(fixtures_metier, tmp_path, dico):
+    # fixture 1 : bar_chart taux_resiliation / arpu par contrat
+    _, res = _generer(fixtures_metier[0], tmp_path, dico=dico)
+    v0 = _visuels(res)[0]["visual"]
+    assert v0["visualType"] == "barChart"
+    cat = v0["query"]["queryState"]["Category"]["projections"][0]
+    assert cat["field"]["Column"]["Property"] == "contrat"
+    assert cat["field"]["Column"]["Expression"]["SourceRef"]["Entity"] == "Clients"
+    assert cat["queryRef"] == "Clients.contrat"
+    assert cat["nativeQueryRef"] == "contrat"
+    assert cat.get("active") is True
+    ys = v0["query"]["queryState"]["Y"]["projections"]
+    assert ys[0]["field"]["Measure"]["Property"] == "Taux de resiliation"
+    assert ys[0]["queryRef"] == "Clients.Taux de resiliation"
+
+
+def test_carte_kpi_role_values(fixtures_metier, tmp_path, dico):
+    # fixture 10 : 4 cartes KPI
+    _, res = _generer(fixtures_metier[9], tmp_path, dico=dico)
+    visuels = _visuels(res)
+    assert all(v["visual"]["visualType"] == "card" for v in visuels)
+    for v in visuels:
+        proj = v["visual"]["query"]["queryState"]["Values"]["projections"]
+        assert len(proj) == 1
+        assert "Measure" in proj[0]["field"]
+        assert "Category" not in v["visual"]["query"]["queryState"]
+
+
+def test_titre_avec_apostrophe_echappe(fixtures_metier, tmp_path, dico):
+    # fixture 5 : titres "Taux d'abonnes ..."
+    _, res = _generer(fixtures_metier[4], tmp_path, dico=dico)
+    v0 = _visuels(res)[0]
+    litteral = v0["visual"]["visualContainerObjects"]["title"][0]["properties"]["text"]["expr"]["Literal"]["Value"]
+    assert litteral.startswith("'") and litteral.endswith("'")
+    assert "d''abonnes" in litteral  # quote simple doublee
+
+
+def test_pages_json_coherent(fixture_metier, tmp_path, dico):
+    _, res = _generer(fixture_metier, tmp_path, dico=dico)
+    pages = json.loads((res.dossier / "definition/pages/pages.json").read_text(encoding="utf-8"))
+    assert len(pages["pageOrder"]) == 1
+    page_name = pages["pageOrder"][0]
+    assert pages["activePageName"] == page_name
+    assert (res.dossier / "definition" / "pages" / page_name / "page.json").is_file()
+
+
+def test_definition_pbir(fixtures_metier, tmp_path, dico):
+    _, res = _generer(fixtures_metier[0], tmp_path, dico=dico, modele_nom="MonModele")
+    pbir = json.loads((res.dossier / "definition.pbir").read_text(encoding="utf-8"))
+    assert pbir["version"] == "4.0"
+    assert pbir["datasetReference"]["byPath"]["path"] == "../MonModele.SemanticModel"
+
+
+def test_report_json_theme(fixtures_metier, tmp_path, dico):
+    _, res = _generer(fixtures_metier[0], tmp_path, dico=dico)
+    rj = json.loads((res.dossier / "definition/report.json").read_text(encoding="utf-8"))
+    assert rj["themeCollection"]["baseTheme"]["name"] == "CY24SU10"
+    assert "filterConfig" in rj
+    theme = res.dossier / "StaticResources/SharedResources/BaseThemes/CY24SU10.json"
+    assert json.loads(theme.read_text(encoding="utf-8"))["name"] == "CY24SU10"
+
+
+def test_reconciliation_applique_noms_reels(fixtures_metier, tmp_path, dico):
+    _, res = _generer(
+        fixtures_metier[0], tmp_path, dico=dico,
+        champs_modele=["type_contrat", "resiliation", "id_client"],
+    )
+    v0 = _visuels(res)[0]["visual"]
+    assert v0["query"]["queryState"]["Category"]["projections"][0]["field"]["Column"]["Property"] == "type_contrat"
+
+
+def test_nettoyage_supprime_les_visuels_obsoletes(fixtures_metier, tmp_path, dico):
+    _generer(fixtures_metier[9], tmp_path, dico=dico)  # 4 cartes
+    _, res = _generer(fixtures_metier[5], tmp_path, dico=dico)  # 1 bar
+    assert len(_visuels(res)) == 1
+
+
+def test_table_role_values_colonnes_puis_mesures(tmp_path, dico):
+    spec = RapportSpec(
+        titre_rapport="T", reformulation="R",
+        kpis=["taux_resiliation", "nb_clients"], dimensions=["contrat", "mode_paiement"],
+        visualisations=[Visualisation(
+            type="table", titre="Detail", mesures=["taux_resiliation", "nb_clients"],
+            axe="contrat", legende="mode_paiement",
+        )],
+    )
+    res = generer_rapport(spec, sortie=tmp_path, nom_rapport="Tab", dico=dico)
+    v = _visuels(res)[0]["visual"]
+    assert v["visualType"] == "tableEx"
+    props = [
+        p["field"].get("Column", p["field"].get("Measure"))["Property"]
+        for p in v["query"]["queryState"]["Values"]["projections"]
+    ]
+    assert props == ["contrat", "mode_paiement", "Taux de resiliation", "Nombre de clients"]
+    assert "Category" not in v["query"]["queryState"]
+
+
+def test_tous_les_types_de_la_spec_sont_generables():
+    """Garde-fou : tout TypeVisuel que le LLM peut produire doit avoir un template.
+
+    Regression : Gemini a renvoye un visuel 'table' non gere -> traceback brut.
+    """
+    from generator.visuals import _MAPPING
+
+    assert {t.value for t in TypeVisuel} == set(_MAPPING)
+
+
+def test_template_manquant_leve_generation_error(tmp_path, dico, monkeypatch):
+    from generator import visuals
+
+    monkeypatch.setitem(visuals._MAPPING, "carte_kpi", ("absent.json", "card"))
+    visuals.charger_template.cache_clear()
+    spec = RapportSpec(
+        titre_rapport="T", reformulation="R", kpis=["nb_clients"], dimensions=[],
+        visualisations=[Visualisation(type="carte_kpi", titre="C", mesures=["nb_clients"])],
+    )
+    try:
+        with pytest.raises(GenerationError):  # GenerationVisuelError en derive
+            generer_rapport(spec, sortie=tmp_path, nom_rapport="X", dico=dico)
+    finally:
+        visuals.charger_template.cache_clear()
+
+
+def test_refuse_spec_invalide(tmp_path, dico):
+    spec = RapportSpec(
+        titre_rapport="X", reformulation="X",
+        kpis=["mesure_bidon"], dimensions=[],
+        visualisations=[Visualisation(type="carte_kpi", titre="X", mesures=["mesure_bidon"])],
+    )
+    with pytest.raises(GenerationError):
+        generer_rapport(spec, sortie=tmp_path, dico=dico)
+
+
+def test_trace_generee(fixtures_metier, tmp_path, dico):
+    spec, res = _generer(fixtures_metier[0], tmp_path, dico=dico)
+    txt = res.trace.read_text(encoding="utf-8")
+    for v in spec.visualisations:
+        assert v.titre in txt
+    assert "Etape suivante" in txt
+
+
+def test_cli(tmp_path):
+    from generator.__main__ import main
+
+    code = main(["--fixture", "3", "--sortie", str(tmp_path), "--offline", "--nom", "CliTest"])
+    assert code == 0
+    assert (tmp_path / "CliTest.Report" / "definition.pbir").is_file()

@@ -1,0 +1,94 @@
+# AutoReport (POC)
+
+Transformer un **besoin métier écrit en français** en une **première ébauche de
+rapport Power BI** (couche PBIR), relue ensuite par l'équipe Power BI.
+
+Voir [CLAUDE.md](CLAUDE.md) pour le cadrage complet et [docs/cadrage.md](docs/cadrage.md).
+
+## État d'avancement
+
+| Brique | État |
+| --- | --- |
+| Dataset Telco francisé (`scripts/franciser_dataset.py` → `data/telco_churn_fr.csv`) | fait |
+| Dictionnaire de données FR : concepts + `alias` + `synonymes` + DAX (`data_dictionary/`) | fait |
+| Jeu de test : 10 besoins métier + specs attendues (`tests/fixtures/`) | fait |
+| Compréhension IA : prompt FR + schéma strict + validation (`nlu/`) | fait |
+| Extraction Gemini (Google AI Studio) + mode hors-ligne | fait |
+| Réconciliation concept ↔ nom de colonne réel (`nlu/binding.py`) | fait |
+| Templates PBIR + génération du dossier `<Nom>.Report/` (`generator/`) | fait |
+| Conformité aux schémas PBIR Microsoft (`scripts/valider_pbir.py`) | vérifiée |
+| Ouverture sans erreur dans Power BI Desktop | à valider (manuel) |
+
+## Installation
+
+```bash
+python -m venv .venv
+.venv\Scripts\Activate.ps1        # Windows PowerShell
+pip install -r requirements.txt
+copy .env.example .env            # puis coller la clé GEMINI_API_KEY
+python scripts/franciser_dataset.py   # génère data/telco_churn_fr.csv
+```
+
+Clé Gemini : https://aistudio.google.com/apikey
+
+## Utilisation
+
+```bash
+# Mode hors-ligne (rejoue les besoins de référence, aucun réseau) :
+python -m nlu --offline --fixture 1
+
+# Appel réel à Gemini (nécessite GEMINI_API_KEY dans .env) :
+python -m nlu "Taux de résiliation par type de contrat, avec le revenu mensuel moyen."
+
+# Réconciliation avec les vrais noms de colonnes du modèle ouvert :
+python -m nlu --fixture 1 --champs-modele data/telco_churn_fr.csv
+python -m nlu --fixture 1 --champs-modele "type_contrat,churn_rate,arpu_mensuel"
+```
+
+Sortie : trace lisible (KPIs / dimensions / filtres / visuels), spec JSON,
+réconciliation éventuelle, rapport de validation.
+
+### Générer le rapport PBIR
+
+```bash
+python -m generator --fixture 1 --sortie out/
+python -m generator "Taux de résiliation par type de contrat" --sortie out/ --nom "Churn contrat"
+```
+
+Produit `out/<Nom>.Report/` (couche rapport PBIR) + `out/<Nom>.trace.md`. Placer ce
+dossier à côté de `<modèle>.SemanticModel/`, puis ouvrir
+`out/<Nom>.Report/definition.pbir` dans Power BI Desktop.
+
+Vérifier la conformité aux schémas Microsoft (optionnel, réseau + `jsonschema`) :
+
+```bash
+python scripts/valider_pbir.py out/<Nom>.Report
+```
+
+## Tests
+
+```bash
+pytest                 # suite hors-ligne (déterministe, pas de clé requise)
+pytest -m live         # score de pertinence sur un vrai appel Gemini (clé requise)
+PBIR_SCHEMA_VALIDATION=1 pytest -m pbir_schema   # conformité PBIR (réseau + jsonschema)
+
+python scripts/score_extraction.py            # score détaillé (10 requêtes Gemini)
+python scripts/score_extraction.py --offline   # contrôle sans réseau
+```
+
+Résultats mesurés et pièges de l'API Gemini (modèles retirés, 503, quota gratuit de
+**20 requêtes/jour et par modèle**) : [docs/score_extraction.md](docs/score_extraction.md).
+
+## Principe de conception
+
+Le **dictionnaire de données** (`data_dictionary/telco_dictionary.json`) est le
+seul artefact couplé au dataset. Changer de dataset = remplacer ce fichier.
+
+- Le LLM raisonne sur des **clés canoniques** et ne peut produire que des champs du
+  dictionnaire (garde-fou anti-hallucination).
+- Les **noms techniques réels varient** d'une table à l'autre (`prix` vs `prix_eur`…).
+  Chaque concept liste ses `alias` ; `nlu/binding.py` rapproche les colonnes du
+  modèle ouvert des concepts (exact → normalisé → approché) et signale les
+  non-trouvés, ambiguïtés et collisions.
+- Le pipeline **ne télécharge aucune donnée** et **ne gère aucune connexion** : le
+  modèle sémantique est ouvert manuellement dans Power BI Desktop.

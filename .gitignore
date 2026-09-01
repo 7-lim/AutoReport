@@ -1,0 +1,27 @@
+# Secrets / config locale
+.env
+.env.local
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Donnees (le CSV se telecharge depuis Kaggle, hors du depot)
+data/*.csv
+
+# Sorties generees
+out/
+*.pbix
+*.pbip
+
+# OS / editeurs
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

@@ -1,0 +1,16 @@
+{
+  "id": 3,
+  "nom": "churn_par_mode_de_paiement",
+  "description_metier": "Analyse du churn selon le mode de paiement utilise.",
+  "spec_attendu": {
+    "titre_rapport": "Resiliation par mode de paiement",
+    "reformulation": "Analyser le taux de resiliation et le nombre de clients selon le mode de paiement.",
+    "kpis": ["taux_resiliation", "nb_clients"],
+    "dimensions": ["mode_paiement"],
+    "filtres": [],
+    "visualisations": [
+      {"type": "bar_chart", "titre": "Taux de resiliation par mode de paiement", "mesures": ["taux_resiliation"], "axe": "mode_paiement", "legende": null},
+      {"type": "bar_chart", "titre": "Nombre de clients par mode de paiement", "mesures": ["nb_clients"], "axe": "mode_paiement", "legende": null}
+    ]
+  }
+}
