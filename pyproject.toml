@@ -22,4 +22,4 @@ markers = [
 ]
 
 [tool.setuptools]
-packages = ["nlu", "generator"]
+packages = ["nlu", "generator", "dictionary_builder"]

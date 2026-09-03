@@ -1,0 +1,345 @@
+"""Agent lecteur de modele : TMDL sur disque -> inventaire structure.
+
+Deterministe, sans reseau. Lit un dossier `<Nom>.SemanticModel/` (format PBIP) :
+tables, colonnes (avec type et colonnes calculees), mesures (nom + DAX + format),
+relations. C'est la matiere premiere que le linguiste habille de libelles FR.
+
+Parseur TMDL volontairement tolerant et cible sur ce dont on a besoin : il ignore
+`partition`, `hierarchy`, `lineageTag`, `annotation`, etc. Reference du format :
+https://learn.microsoft.com/power-bi/developer/projects/projects-dataset
+"""
+
+from __future__ import annotations
+
+import csv
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+
+_CLOTURE = "```"
+
+
+@dataclass
+class ColonneModele:
+    table: str
+    nom: str
+    type_donnee: str | None = None      # string / int64 / double / dateTime / ...
+    resume_par: str | None = None       # summarizeBy
+    colonne_source: str | None = None
+    calculee: bool = False
+    expression: str | None = None       # DAX si calculee
+    format: str | None = None
+
+
+@dataclass
+class MesureModele:
+    table: str
+    nom: str
+    expression: str
+    format: str | None = None
+
+
+@dataclass
+class RelationModele:
+    table_de: str
+    colonne_de: str
+    table_vers: str
+    colonne_vers: str
+    cardinalite: str = "plusieurs-vers-un"
+    direction: str = "simple"
+    active: bool = True
+
+
+@dataclass
+class TableModele:
+    nom: str
+    colonnes: list[ColonneModele] = field(default_factory=list)
+    mesures: list[MesureModele] = field(default_factory=list)
+
+    def col(self, nom: str) -> ColonneModele | None:
+        return next((c for c in self.colonnes if c.nom == nom), None)
+
+
+@dataclass
+class InventaireModele:
+    tables: list[TableModele] = field(default_factory=list)
+    relations: list[RelationModele] = field(default_factory=list)
+    culture: str | None = None
+    source: str = ""  # "tmdl" | "csv"
+
+    def table(self, nom: str) -> TableModele | None:
+        return next((t for t in self.tables if t.nom == nom), None)
+
+    def noms_tables(self) -> list[str]:
+        return [t.nom for t in self.tables]
+
+
+# --------------------------------------------------------------------------- #
+# Utilitaires bas niveau
+# --------------------------------------------------------------------------- #
+def _indent(ligne: str) -> int:
+    n = 0
+    for ch in ligne:
+        if ch == "\t":
+            n += 1
+        elif ch == " ":
+            n += 1
+        else:
+            break
+    return n
+
+
+def _deguillemet(nom: str) -> str:
+    nom = nom.strip()
+    if len(nom) >= 2 and nom[0] == "'" and nom[-1] == "'":
+        return nom[1:-1].replace("''", "'")
+    return nom
+
+
+def _scinder_ref(ref: str) -> tuple[str, str]:
+    """'Table'.'Colonne' ou Table.Colonne -> (Table, Colonne)."""
+    ref = ref.strip()
+    if ref.startswith("'"):
+        fin = ref.index("'", 1)
+        table = ref[1 : fin].replace("''", "'")
+        reste = ref[fin + 1 :].lstrip(".")
+    else:
+        table, _, reste = ref.partition(".")
+    return table.strip(), _deguillemet(reste)
+
+
+def _lire_expression(lignes: list[str], i: int, apres_egal: str) -> tuple[str, int]:
+    """Lit une expression DAX a partir de la ligne i (contenu deja apres '=').
+
+    Renvoie (expression, index de la ligne suivante a traiter).
+    Gere le bloc multi-ligne encadre par ``` .
+    """
+    apres = apres_egal.strip()
+    if apres.startswith(_CLOTURE):
+        corps: list[str] = []
+        j = i + 1
+        while j < len(lignes) and lignes[j].strip() != _CLOTURE:
+            corps.append(lignes[j])
+            j += 1
+        # dedent commun
+        non_vides = [l for l in corps if l.strip()]
+        base = min((_indent(l) for l in non_vides), default=0)
+        texte = "\n".join(l[base:].rstrip() for l in corps).strip()
+        return texte, j + 1
+
+    if apres == "":
+        # bloc ``` sur la ligne suivante ?
+        j = i + 1
+        while j < len(lignes) and lignes[j].strip() == "":
+            j += 1
+        if j < len(lignes) and lignes[j].strip() == _CLOTURE:
+            return _lire_expression(lignes, j, _CLOTURE)
+        return "", i + 1
+
+    # expression sur une seule ligne (+ eventuelles continuations plus indentees)
+    morceaux = [apres]
+    base = _indent(lignes[i])
+    j = i + 1
+    while j < len(lignes):
+        l = lignes[j]
+        if l.strip() == "":
+            j += 1
+            continue
+        if _indent(l) <= base:
+            break
+        if re.match(r"\s*(column|measure|partition|hierarchy|annotation|changedProperty)\b", l):
+            break
+        if re.match(r"\s*[A-Za-z_]+:\s", l):  # propriete (formatString:, lineageTag:, ...)
+            break
+        morceaux.append(l.strip())
+        j += 1
+    return " ".join(morceaux).strip(), j
+
+
+# --------------------------------------------------------------------------- #
+# Parsing d'un fichier table
+# --------------------------------------------------------------------------- #
+def _parser_table(texte: str) -> TableModele | None:
+    lignes = texte.replace("﻿", "").split("\n")
+    nom_table: str | None = None
+    for l in lignes:
+        m = re.match(r"table\s+(.+)$", l.strip())
+        if m and _indent(l) == 0:
+            nom_table = _deguillemet(m.group(1))
+            break
+    if nom_table is None:
+        return None
+
+    tm = TableModele(nom=nom_table)
+    i = 0
+    while i < len(lignes):
+        l = lignes[i]
+        strip = l.strip()
+        m = re.match(r"(column|measure)\s+(.+)$", strip)
+        if not m:
+            i += 1
+            continue
+
+        genre = m.group(1)
+        reste = m.group(2)
+        base = _indent(l)
+
+        if "=" in reste:
+            nom_brut, _, apres = reste.partition("=")
+            nom = _deguillemet(nom_brut)
+            expr, i = _lire_expression(lignes, i, apres)
+        else:
+            nom = _deguillemet(reste)
+            expr = None
+            i += 1
+
+        # proprietes enfant (indent > base)
+        props: dict[str, str] = {}
+        while i < len(lignes):
+            e = lignes[i]
+            if e.strip() == "":
+                i += 1
+                continue
+            if _indent(e) <= base:
+                break
+            pm = re.match(r"([A-Za-z_]+):\s*(.*)$", e.strip())
+            if pm:
+                props[pm.group(1)] = pm.group(2).strip()
+            i += 1
+
+        if genre == "measure":
+            tm.mesures.append(
+                MesureModele(
+                    table=nom_table,
+                    nom=nom,
+                    expression=expr or "",
+                    format=props.get("formatString"),
+                )
+            )
+        else:
+            tm.colonnes.append(
+                ColonneModele(
+                    table=nom_table,
+                    nom=nom,
+                    type_donnee=props.get("dataType"),
+                    resume_par=props.get("summarizeBy"),
+                    colonne_source=props.get("sourceColumn", nom if expr is None else None),
+                    calculee=expr is not None,
+                    expression=expr,
+                    format=props.get("formatString"),
+                )
+            )
+    return tm
+
+
+# --------------------------------------------------------------------------- #
+# Parsing des relations (dans n'importe quel .tmdl)
+# --------------------------------------------------------------------------- #
+def _parser_relations(texte: str) -> list[RelationModele]:
+    lignes = texte.replace("﻿", "").split("\n")
+    relations: list[RelationModele] = []
+    i = 0
+    while i < len(lignes):
+        if not re.match(r"relationship\s+\S+", lignes[i].strip()) or _indent(lignes[i]) != 0:
+            i += 1
+            continue
+        props: dict[str, str] = {}
+        i += 1
+        while i < len(lignes):
+            l = lignes[i]
+            if l.strip() == "":
+                i += 1
+                continue
+            if _indent(l) == 0:
+                break
+            pm = re.match(r"([A-Za-z]+):\s*(.*)$", l.strip())
+            if pm:
+                props[pm.group(1)] = pm.group(2).strip()
+            i += 1
+
+        if "fromColumn" not in props or "toColumn" not in props:
+            continue
+        t_de, c_de = _scinder_ref(props["fromColumn"])
+        t_vers, c_vers = _scinder_ref(props["toColumn"])
+        to_card = props.get("toCardinality", "one").lower()
+        from_card = props.get("fromCardinality", "many").lower()
+        if to_card == "one":
+            cardinalite = "plusieurs-vers-un"
+        elif from_card == "one":
+            cardinalite = "un-vers-plusieurs"
+        else:
+            cardinalite = "plusieurs-vers-un"
+        if to_card == "one" and from_card == "one":
+            cardinalite = "un-vers-un"
+        direction = (
+            "bidirectionnelle"
+            if props.get("crossFilteringBehavior", "").lower() == "bothdirections"
+            else "simple"
+        )
+        active = props.get("isActive", "true").lower() != "false"
+        relations.append(
+            RelationModele(
+                table_de=t_de,
+                colonne_de=c_de,
+                table_vers=t_vers,
+                colonne_vers=c_vers,
+                cardinalite=cardinalite,
+                direction=direction,
+                active=active,
+            )
+        )
+    return relations
+
+
+# --------------------------------------------------------------------------- #
+# API
+# --------------------------------------------------------------------------- #
+def _dossier_definition(chemin: Path) -> Path:
+    chemin = Path(chemin)
+    if chemin.name.endswith(".SemanticModel"):
+        return chemin / "definition"
+    if chemin.name == "definition":
+        return chemin
+    if (chemin / "definition").is_dir():
+        return chemin / "definition"
+    return chemin
+
+
+def lire_modele(chemin: str | Path) -> InventaireModele:
+    definition = _dossier_definition(Path(chemin))
+    if not definition.is_dir():
+        raise FileNotFoundError(f"Dossier definition introuvable : {definition}")
+
+    inv = InventaireModele(source="tmdl")
+
+    dossier_tables = definition / "tables"
+    fichiers_tables = sorted(dossier_tables.glob("*.tmdl")) if dossier_tables.is_dir() else []
+    for f in fichiers_tables:
+        tm = _parser_table(f.read_text(encoding="utf-8"))
+        if tm:
+            inv.tables.append(tm)
+
+    for f in sorted(definition.rglob("*.tmdl")):
+        inv.relations.extend(_parser_relations(f.read_text(encoding="utf-8")))
+
+    modele = definition / "model.tmdl"
+    if modele.is_file():
+        m = re.search(r"^\s*culture:\s*(\S+)", modele.read_text(encoding="utf-8"), re.MULTILINE)
+        if m:
+            inv.culture = m.group(1)
+
+    return inv
+
+
+def inventaire_depuis_csv(mapping: dict[str, str | Path], *, encoding: str = "utf-8") -> InventaireModele:
+    """Inventaire minimal quand il n'y a pas (encore) de modele : tables = CSV,
+    colonnes = entetes, aucune mesure, aucune relation."""
+    inv = InventaireModele(source="csv")
+    for nom, chemin in mapping.items():
+        with Path(chemin).open(encoding=encoding, newline="") as fh:
+            entetes = next(csv.reader(fh))
+        tm = TableModele(nom=nom)
+        for col in entetes:
+            tm.colonnes.append(ColonneModele(table=nom, nom=col, colonne_source=col))
+        inv.tables.append(tm)
+    return inv

@@ -1,0 +1,444 @@
+================================================================================
+AUTOREPORT - POC
+De la description metier en francais a une ebauche de rapport Power BI generee
+automatiquement
+================================================================================
+Document de synthese - a jour du 2026-09-01
+Auteur : 7layemm@gmail.com
+Contexte : projet de fin d'etudes / mission entreprise (secteur telecom, contexte
+Orange France). Demonstration au manager prevue a 2 semaines du demarrage.
+
+
+--------------------------------------------------------------------------------
+1. RESUME EXECUTIF (a lire en premier)
+--------------------------------------------------------------------------------
+
+Probleme : l'equipe Power BI passe un temps important a transformer une demande
+metier ("je veux voir le churn par type de contrat avec le revenu moyen") en une
+premiere maquette de rapport - choisir les indicateurs, les axes d'analyse, les
+types de graphiques, poser les visuels.
+
+Ce que fait le POC : on ecrit le besoin en francais, en une ou deux phrases. Un
+programme identifie automatiquement les KPIs, les dimensions, les filtres et les
+graphiques pertinents, puis genere les fichiers d'un rapport Power BI ouvrable
+directement dans Power BI Desktop, avec des titres et libelles en francais.
+
+Ce que ce n'est PAS : un remplacement de Power BI. C'est un accelerateur de la
+toute premiere ebauche. Le rapport genere est ensuite relu, corrige et publie
+par l'equipe Power BI, comme aujourd'hui.
+
+Etat : la chaine complete fonctionne de bout en bout. L'extraction IA a ete
+mesuree sur 10 besoins types (aucune invention de champ, ~7,5 s par besoin). Un
+rapport genere a ete ouvert dans Power BI Desktop avec les vraies valeurs du jeu
+de donnees. 171 tests automatises passent.
+
+Gain attendu : faire passer la premiere ebauche d'un rapport de "quelques heures
+de travail manuel" a "une phrase + quelques minutes de relecture".
+
+
+--------------------------------------------------------------------------------
+2. LE BESOIN METIER
+--------------------------------------------------------------------------------
+
+L'entreprise travaille principalement sur des donnees telecom. Les datasets
+reels de l'equipe Power BI sont en francais (noms de colonnes ET valeurs), et
+les rapports produits sont en francais.
+
+Cycle actuel d'un rapport :
+  1. un metier exprime un besoin d'analyse en langage courant ;
+  2. un membre de l'equipe Power BI traduit ce besoin en indicateurs, axes,
+     filtres, choix de visuels ;
+  3. il construit la maquette dans Power BI Desktop ;
+  4. relecture, ajustements, publication.
+
+Les etapes 2 et 3 sont repetitives et consommatrices de temps. C'est la cible
+du POC.
+
+
+--------------------------------------------------------------------------------
+3. CE QUE FAIT LE POC (LA SOLUTION)
+--------------------------------------------------------------------------------
+
+Entree : une phrase en francais.
+  Exemple : "Taux de resiliation par type de contrat, avec le revenu mensuel
+  moyen associe."
+
+Traitement automatique :
+  - identification des KPIs        -> taux de resiliation, revenu mensuel moyen
+  - identification des dimensions  -> type de contrat
+  - identification des filtres     -> (aucun ici)
+  - choix des visuels              -> 2 histogrammes (un par KPI), axe = contrat
+  - redaction des titres FR        -> "Resiliation et revenu par type de contrat"
+
+Sortie :
+  - un dossier <Nom>.Report/ au format PBIR (le format "fichiers" de Power BI),
+    ouvrable dans Power BI Desktop ;
+  - un fichier <Nom>.trace.md : la trace lisible de ce qui a ete identifie
+    (KPIs, dimensions, filtres, visuels, fichiers generes) - pour que l'equipe
+    Power BI verifie en un coup d'oeil ce que la machine a decide.
+
+Ce que le POC NE fait PAS (choix assumes) :
+  - il ne se connecte a aucune source de donnees et ne telecharge aucune donnee ;
+  - il ne construit pas le modele semantique (tables, mesures, connexions
+    SharePoint / Oracle / lakehouse) : ce modele est ouvert manuellement dans
+    Power BI Desktop par l'equipe Power BI, comme aujourd'hui ;
+  - il ne publie pas automatiquement vers Power BI Service (bloque par la licence,
+    voir section 10).
+
+Le POC produit UNIQUEMENT la "couche rapport" (les pages et les visuels), qui
+vient se brancher sur un modele existant.
+
+
+--------------------------------------------------------------------------------
+4. LA PARTIE IA - EN DETAIL
+--------------------------------------------------------------------------------
+
+4.1 Modele utilise
+  - Gemini, via Google AI Studio (SDK Python "google-genai").
+  - Modele par defaut : gemini-3.5-flash, "reflexion" (thinking) desactivee.
+  - Chaine de repli automatique si un modele est indisponible ou surcharge :
+    gemini-3.6-flash -> gemini-flash-latest -> gemini-3.7-flash.
+  - Choix mesure : gemini-3.5-flash sans reflexion est ~12x plus rapide que
+    3.6-flash pour une qualite egale ou meilleure sur cette tache (l'extraction
+    est guidee par un schema strict : la reflexion n'apporte rien).
+
+  Note : le POC a d'abord ete envisage avec l'API Anthropic, puis bascule sur
+  Gemini (palier gratuit Google AI Studio). Le code ne depend pas d'un
+  fournisseur precis dans son principe - c'est un appel LLM a sortie structuree.
+
+4.2 Sortie structuree (et pourquoi c'est important)
+  On ne demande pas au LLM d'ecrire du JSON Power BI libre (trop fragile). On lui
+  impose un schema JSON strict (dérivé de modeles Pydantic) : titre_rapport,
+  reformulation, kpis[], dimensions[], filtres[], visualisations[]. Chaque visuel
+  a un type (carte_kpi / bar_chart / line_chart / table), un titre FR, des
+  mesures, un axe, une legende optionnelle.
+
+  Le LLM raisonne sur des CLES CANONIQUES (ex. "taux_resiliation", "contrat"),
+  pas sur des noms de colonnes techniques.
+
+4.3 Garde-fou anti-hallucination
+  Toute cle produite par le LLM est verifiee contre le "dictionnaire de donnees"
+  (section 5). Si le LLM reference un champ qui n'existe pas dans le dictionnaire,
+  c'est signale comme erreur - le rapport n'est pas genere sur une base inventee.
+
+  Resultat mesure (2026-08-31, 10 besoins types) : le garde-fou n'a JAMAIS eu a
+  rejeter une spec. Le modele reste dans le dictionnaire. C'est le resultat le
+  plus important du POC.
+
+4.4 Scores de pertinence mesures (2026-08-31)
+  Methode : rejouer les 10 besoins types, comparer la spec obtenue a une spec
+  attendue ecrite a la main (indice de Jaccard = recouvrement des ensembles).
+
+    Configuration : gemini-3.5-flash, reflexion desactivee
+      - KPIs identifies ............... 0,97
+      - Dimensions identifiees ........ 0,90
+      - Types de visuel .............. 0,68  (le modele AJOUTE parfois une carte
+                                             de synthese ou une table de detail ;
+                                             pas toujours une erreur)
+      - Specs problematiques ......... 0 / 10
+      - Latence ..................... ~7,5 s / besoin
+
+4.5 Mode hors-ligne (filet de securite pour la demo)
+  Sans cle API, le pipeline rejoue des "fixtures" (10 besoins de reference + leur
+  spec) de facon instantanee et deterministe. Une demo peut donc tourner meme
+  sans reseau ou quota epuise.
+
+4.6 Contrainte d'exploitation : quotas du palier gratuit
+  - Palier gratuit Google AI Studio : 20 requetes / jour / modele.
+  - Le quota etant PAR modele, la chaine de repli donne ~80 requetes/jour.
+  - Au-dela : une erreur explicite (QuotaEpuiseError) est levee, le pipeline
+    n'insiste pas sur un modele deja a sec.
+  - Pieges rencontres et documentes : Google retire des modeles sans preavis
+    (gemini-2.5-flash renvoie 404) ; erreurs 503 frequentes en charge. D'ou :
+    ne jamais coder un seul modele en dur.
+
+
+--------------------------------------------------------------------------------
+5. LE PRINCIPE DE CONCEPTION CLE : LE DICTIONNAIRE DE DONNEES
+--------------------------------------------------------------------------------
+
+Le dictionnaire de donnees (data_dictionary/telco_dictionary.json) est le SEUL
+fichier couple au jeu de donnees. Tout le reste du code (comprehension IA,
+templates, generateur) est generique.
+
+Consequence pratique : pour brancher le pipeline sur un VRAI dataset de
+l'entreprise, on remplace ce seul fichier. On ne reecrit pas la logique.
+
+Contenu du dictionnaire, par concept :
+  - nom canonique (ce que produit l'IA, ce que valide le garde-fou) ;
+  - libelle metier FR + description ;
+  - type (categoriel, pourcentage, montant, duree...) ;
+  - alias : les noms techniques reels possibles pour ce concept
+    (ex. charges_mensuelles / prix / prix_eur) - utilises par la reconciliation,
+    JAMAIS envoyes au LLM ;
+  - synonymes : termes en langage naturel qui aident l'extraction ;
+  - pour les mesures : le DAX de reference ;
+  - pour les colonnes derivees (ex. tranche d'anciennete, nombre de services) :
+    la definition DAX a creer dans le modele.
+
+Pourquoi les alias : un meme concept metier n'a pas le meme nom technique d'une
+table a l'autre. Une couche de "reconciliation" (nlu/binding.py) rapproche les
+colonnes reelles du modele ouvert des concepts canoniques (exact -> normalise ->
+approche) et signale : concepts non trouves, rapprochements approches,
+ambiguites, collisions.
+
+
+--------------------------------------------------------------------------------
+6. ARCHITECTURE DU PIPELINE (6 ETAPES)
+--------------------------------------------------------------------------------
+
+  [1] Dictionnaire de donnees (JSON)
+      Decrit la "surface interrogeable" d'un modele : mesures + dimensions, en
+      francais. Seul fichier a remplacer pour changer de dataset.
+
+  [2] Modele semantique Power BI  <-- PREREQUIS, pas une sortie du pipeline
+      Tables, mesures, connexions aux sources. Ouvert MANUELLEMENT dans Power BI
+      Desktop. Pour la demo : petit modele Telco construit une fois a la main.
+      En reel : le modele de l'equipe, ouvert tel quel.
+
+  [3] Comprehension IA (Gemini, sortie structuree)
+      Besoin FR + dictionnaire -> spec JSON (KPIs, dimensions, filtres, visuels).
+      Garde-fou : tout champ doit exister dans le dictionnaire.
+
+  [4] Reconciliation (nlu/binding.py)
+      Rapproche les cles canoniques de la spec des vrais noms de colonnes /
+      mesures du modele ouvert. La spec est re-exprimee avec les noms reels.
+
+  [5] Generation du rapport (templates PBIR parametres)
+      Selection et parametrage de 2-3 templates (carte KPI, histogramme, courbe,
+      + table), assemblage du dossier <Nom>.Report/, textes FR, definition.pbir
+      pointant vers le modele ouvert.
+
+  [6] Ouverture locale
+      Le .Report genere est place a cote du modele et ouvert dans Power BI
+      Desktop. C'est la demo.
+
+  (Publication via API REST Power BI / Fabric : evolution future, hors perimetre
+  tant qu'il n'y a pas de licence Pro/Fabric.)
+
+
+--------------------------------------------------------------------------------
+7. JEU DE DONNEES DE LA DEMO
+--------------------------------------------------------------------------------
+
+  - Source : "Telco Customer Churn" (IBM), dataset public Kaggle.
+    ~7043 clients d'une entreprise telecom fictive, 21 colonnes.
+  - Secteur proche du metier reel (telecom) -> KPIs realistes : taux de churn,
+    revenu moyen par client (ARPU), repartition par type de contrat, adoption
+    des services.
+  - Le CSV Kaggle est en anglais. Il est francise une fois pour toutes
+    (colonnes + valeurs) par scripts/franciser_dataset.py, qui ecrit
+    data/telco_churn_fr.csv. C'est ce fichier francise qui sert de dataset.
+  - Colonnes francisees : id_client, genre, senior, partenaire,
+    personnes_a_charge, anciennete_mois, service_telephonique, lignes_multiples,
+    service_internet, securite_en_ligne, sauvegarde_en_ligne, protection_appareil,
+    support_technique, streaming_tv, streaming_films, contrat,
+    facturation_dematerialisee, mode_paiement, charges_mensuelles,
+    charges_totales, resiliation.
+
+Modele semantique de demo (Teleco.pbip, construit a la main dans Power BI
+Desktop) :
+  - 1 table "Clients" (import du CSV francise) ;
+  - 9 mesures DAX : Nombre de clients, Nombre de clients resilies, Taux de
+    resiliation, Revenu mensuel moyen, Revenu total, Anciennete moyenne, Nombre
+    moyen de services souscrits, Taux d'abonnes a la securite en ligne, Taux
+    d'abonnes a la sauvegarde en ligne ;
+  - 2 colonnes calculees : tranche_anciennete, nombre_services.
+
+
+--------------------------------------------------------------------------------
+8. ETAT D'AVANCEMENT
+--------------------------------------------------------------------------------
+
+  FAIT / VERIFIE
+  [x] Dataset francise + dictionnaire FR (concepts + alias + synonymes + DAX)
+  [x] 10 besoins types + spec attendue (tests/fixtures/)
+  [x] Comprehension IA : prompt FR, schema JSON strict, validation, CLI
+      (python -m nlu)
+  [x] Extraction Gemini + mode hors-ligne (rejeu des fixtures)
+  [x] Reconciliation concept <-> colonne reelle (nlu/binding.py)
+  [x] Generation PBIR : templates + generateur, CLI (python -m generator)
+  [x] Conformite aux schemas PBIR officiels de Microsoft
+      (scripts/valider_pbir.py + tests dedies)
+  [x] Ouverture dans Power BI Desktop : rapport "churn par type de contrat"
+      ouvert avec les VRAIES valeurs (churn Mensuel ~43%, Un an ~11%,
+      Deux ans ~3%) - verifie le 2026-09-01
+  [x] Bout-en-bout sur un besoin inedit (besoin -> Gemini -> PBIR valide)
+  [x] Score de pertinence mesure sur les 10 besoins (voir section 4.4)
+  [x] 171 tests automatises verts (hors-ligne, deterministes)
+  [x] Modele de demo complet : 9 mesures + 2 colonnes calculees chargees sans
+      erreur dans Power BI Desktop
+
+  EN COURS
+  [~] Controle visuel final des rapports generes pour les 10 besoins (les
+      rapports 1, 2 et 10 sont ouverts dans Power BI Desktop)
+
+  HORS PERIMETRE v1 (assume)
+  [ ] Ecriture des filtres directement dans le PBIR (pour l'instant : listes
+      dans la trace, a poser a la main)
+  [ ] Rapports multi-pages
+  [ ] Publication automatique vers Power BI Service
+
+
+--------------------------------------------------------------------------------
+9. CE QUI RESTE (SEMAINE 2)
+--------------------------------------------------------------------------------
+
+  - Integration bout-en-bout finalisee : description en entree, PBIP en sortie,
+    ouverture et verification systematique dans Power BI Desktop sur les 10 cas.
+  - Passe de tests / score de pertinence, corrections des ecarts.
+  - Polish : script ou petite interface de demo, trace lisible soignee.
+  - Preparation de la demo : repetition + note d'une page sur les limites
+    actuelles et les prochaines etapes.
+
+
+--------------------------------------------------------------------------------
+10. LIMITES CONNUES ET CONTRAINTES
+--------------------------------------------------------------------------------
+
+  LICENCE
+  - Compte Power BI Desktop gratuit (pas de Pro / PPU / Fabric).
+  - Donc pas de publication automatique vers un workspace Power BI Service via
+    API (necessite Pro au minimum). Le pipeline s'arrete a la generation d'un
+    fichier local ouvert manuellement dans Power BI Desktop.
+
+  EXECUTION
+  - Locale uniquement pour l'instant. Hebergement serveur envisageable si le
+    manager valide.
+
+  PERIMETRE FONCTIONNEL
+  - Ne remplace pas Power BI : ni ses connecteurs, ni sa gouvernance, ni la
+    securite au niveau ligne (RLS).
+  - Pas de generation JSON PBIR totalement libre par le LLM (trop fragile) :
+    on part d'une bibliotheque de 3-4 templates parametrables.
+  - Le modele semantique et les connexions aux sources restent a la charge de
+    l'equipe Power BI (par conception).
+
+  IA
+  - Quota gratuit : 20 requetes / jour / modele (~80/jour avec la chaine de
+    repli). Au-dela : erreur explicite, filet hors-ligne disponible.
+  - Google peut retirer un modele sans preavis -> chaine de repli obligatoire.
+
+  TECHNO
+  - PBIR est le format par defaut des nouveaux rapports dans le service Power BI
+    depuis janvier 2026, et dans Power BI Desktop depuis mars 2026 ; GA prevue
+    autour du T3 2026. Format encore en evolution : les numeros de version de
+    schema sont "epingles" dans le code et Microsoft les fait evoluer ~tous les
+    mois.
+  - Piege local rencontre : Windows en francais + CSV a decimales avec point ->
+    colonnes numeriques importees comme texte. Corrige dans le modele (conversion
+    de type avec culture en-US) et dans le script de francisation (normalisation
+    des valeurs vides).
+
+
+--------------------------------------------------------------------------------
+11. PERSPECTIVES (HORS PERIMETRE DES 2 SEMAINES - A DISCUTER AVEC LE MANAGER)
+--------------------------------------------------------------------------------
+
+  - Publication automatique vers un workspace Power BI Service via API REST
+    Power BI / Fabric (necessite une licence Pro / PPU / Fabric).
+  - Test sur un VRAI dataset de l'entreprise par un membre de l'equipe Power BI.
+    Ne devrait necessiter que le remplacement du dictionnaire de donnees.
+  - Hebergement du pipeline sur un serveur de l'entreprise si le POC est valide.
+  - Ecriture des filtres et du multi-pages directement dans le PBIR.
+  - Interface web legere pour saisir le besoin et recuperer le rapport.
+
+
+--------------------------------------------------------------------------------
+12. COMMENT LANCER / VERIFIER
+--------------------------------------------------------------------------------
+
+  Installation :
+    python -m venv .venv
+    .venv\Scripts\Activate.ps1
+    pip install -r requirements.txt
+    copy .env.example .env            (puis coller la cle GEMINI_API_KEY)
+    python scripts/franciser_dataset.py   (genere data/telco_churn_fr.csv)
+
+  Comprehension IA seule :
+    python -m nlu --offline --fixture 1        (rejeu, sans reseau)
+    python -m nlu "Taux de resiliation par type de contrat"   (appel Gemini reel)
+
+  Generation du rapport PBIR :
+    python -m generator --fixture 1 --sortie out/ --nom "Churn contrat"
+    python -m generator "mon besoin en francais" --sortie out/ --nom "Mon rapport"
+    -> produit out/<Nom>.Report/ + out/<Nom>.trace.md
+    -> placer le dossier a cote de <modele>.SemanticModel/ puis ouvrir
+       out/<Nom>.Report/definition.pbir dans Power BI Desktop.
+
+  Tout verifier en une commande :
+    python scripts/verifier.py            (tests + extraction + generation +
+                                           conformite schemas, tout hors-ligne)
+    python scripts/verifier.py --online   (+ 1 appel reel a Gemini)
+
+  Tests :
+    pytest                                (suite hors-ligne, 171 tests)
+    python scripts/score_extraction.py    (score detaille, 10 requetes Gemini)
+
+
+--------------------------------------------------------------------------------
+13. STRUCTURE DU DEPOT
+--------------------------------------------------------------------------------
+
+  data/
+    WA_Fn-UseC_-Telco-Customer-Churn.csv   CSV Kaggle (non versionne)
+    telco_churn_fr.csv                     genere (non versionne)
+  data_dictionary/
+    telco_dictionary.json   SEUL fichier a remplacer pour changer de dataset
+  scripts/
+    franciser_dataset.py    CSV EN -> CSV FR (colonnes + valeurs)
+    valider_pbir.py         valide un .Report contre les schemas PBIR Microsoft
+    verifier.py             verification bout-en-bout en une commande
+    score_extraction.py     score de pertinence de l'extraction IA
+  nlu/                      extraction IA : prompt, schema, validation, CLI
+    binding.py              reconciliation concept canonique <-> colonne reelle
+  templates/                templates PBIR (carte_kpi / bar_chart / line_chart /
+                            table)
+  generator/                assemblage du dossier <Nom>.Report/ (couche rapport)
+  tests/fixtures/           10 besoins types + spec attendue
+  docs/                     cadrage, script de demo, montage Power BI pas a pas
+  demo-autoReport/          modele de demo Teleco.pbip + rapports generes
+                            (non versionne)
+  CLAUDE.md                 cadrage complet du projet
+  .env                      GEMINI_API_KEY (non versionne, JAMAIS commite)
+
+
+--------------------------------------------------------------------------------
+14. GLOSSAIRE
+--------------------------------------------------------------------------------
+
+  KPI / mesure   Indicateur chiffre agrege (ex. taux de resiliation, revenu
+                 moyen). Cote Power BI : une "mesure" DAX.
+  Dimension      Axe d'analyse pour decouper un KPI (ex. type de contrat, mode
+                 de paiement, tranche d'anciennete).
+  Filtre         Restriction du perimetre (ex. seniors uniquement).
+  Churn /        Taux de resiliation : part des clients qui ont quitte le
+  resiliation    service sur la periode.
+  ARPU           Average Revenue Per User : revenu moyen par client.
+  NLU            Natural Language Understanding : comprehension du langage
+                 naturel (ici : besoin FR -> spec structuree).
+  LLM            Large Language Model (ici : Gemini).
+  Sortie         Reponse du LLM contrainte a un schema JSON precis, au lieu de
+  structuree     texte libre. Fiabilise l'exploitation automatique.
+  Dictionnaire   Fichier JSON decrivant les concepts interrogeables (mesures,
+  de donnees     dimensions) avec leurs alias et DAX. Seul point de couplage au
+                 dataset.
+  Modele         Cote Power BI : les tables, relations, mesures et connexions
+  semantique     aux sources. Ouvert manuellement, hors perimetre du POC.
+  PBIR           Power BI Enhanced Report format : chaque page / visuel /
+                 signet est un fichier JSON separe dans un dossier (au lieu d'un
+                 unique fichier binaire opaque). C'est ce qui rend la generation
+                 par programme realiste.
+  PBIP           Power BI Project : le dossier projet qui regroupe la couche
+                 rapport (.Report, en PBIR) et le modele (.SemanticModel, en
+                 TMDL).
+  TMDL           Tabular Model Definition Language : format texte du modele
+                 semantique.
+  Trace          Fichier .trace.md genere a cote du rapport : liste lisible des
+                 KPIs / dimensions / filtres / visuels retenus, pour relecture.
+  Fixture        Cas de test : un besoin type + la spec attendue. Sert aussi de
+                 base au mode hors-ligne.
+
+================================================================================
+Fin du document.
+================================================================================

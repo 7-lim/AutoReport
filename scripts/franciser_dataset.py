@@ -45,6 +45,11 @@ COLONNES: dict[str, str] = {
     "Churn": "resiliation",
 }
 
+# Colonnes numeriques : on normalise les blancs. Le CSV Kaggle met " " (espace)
+# dans TotalCharges pour les clients d'anciennete 0 -> on ecrit une valeur vide,
+# lue comme "manquante" par Power BI / pandas (et non comme la chaine " ").
+COLONNES_NUMERIQUES = {"anciennete_mois", "charges_mensuelles", "charges_totales"}
+
 _OUI_NON = {"Yes": "Oui", "No": "Non"}
 _SERVICE = {"Yes": "Oui", "No": "Non", "No internet service": "Pas d'acces internet"}
 
@@ -100,6 +105,8 @@ def franciser(source: Path = SOURCE, cible: Path = CIBLE) -> int:
             nouvelle = {}
             for col_en, col_fr in COLONNES.items():
                 valeur = row[col_en]
+                if col_fr in COLONNES_NUMERIQUES:
+                    valeur = valeur.strip()
                 mapping = VALEURS.get(col_fr)
                 if mapping and valeur in mapping:
                     valeur = mapping[valeur]
