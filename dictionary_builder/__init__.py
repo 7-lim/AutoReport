@@ -16,6 +16,8 @@ Sortie : `<nom>_dictionary.draft.json` + `<nom>_dictionary.rapport.md`.
 
 from __future__ import annotations
 
-__all__ = ["__version__"]
+from dictionary_builder.scorer import ResultatScore, evaluer_dictionnaire, score_dictionnaire
+
+__all__ = ["__version__", "ResultatScore", "evaluer_dictionnaire", "score_dictionnaire"]
 
 __version__ = "0.1.0"

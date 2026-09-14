@@ -76,7 +76,7 @@ de CSV sans modèle. Il produit un brouillon JSON et un rapport de contrôle :
 
 ```bash
 python -m dictionary_builder --modele demo-autoReport/Teleco.SemanticModel `
-  --csv Clients=data/telco_churn_fr.csv --sortie out/ --nom telco --offline
+  --sortie out/ --nom telco --offline
 
 python -m dictionary_builder --csv clients=data/clients.csv `
   --sortie out/ --nom clients --langue-donnees en --offline
@@ -84,6 +84,20 @@ python -m dictionary_builder --csv clients=data/clients.csv `
 
 Les fichiers `*_dictionary.draft.json` et `*_dictionary.rapport.md` sont destinés
 à une relecture humaine avant utilisation dans le pipeline NLU.
+
+### Evaluer la qualité du dictionnaire généré
+
+Le scoreur compare un dictionnaire généré à une référence de référence (par défaut
+`data_dictionary/telco_dictionary.json`) et mesure la couverture des dimensions,
+des mesures et des tables :
+
+```bash
+python scripts/score_dictionnaire.py --draft out/telco_dictionary.draft.json
+python scripts/score_dictionnaire.py --draft out/telco_dictionary.draft.json --reference data_dictionary/telco_dictionary.json --json
+```
+
+Le script retourne un score global entre 0 et 1 et signale les concepts manquants
+ou en trop. Il sert de garde-fou avant de passer à l'étape suivante du pipeline.
 
 Vérifier la conformité aux schémas Microsoft (optionnel, réseau + `jsonschema`) :
 
