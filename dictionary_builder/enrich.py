@@ -182,7 +182,13 @@ def _stub_table(t: TableModele, p: ProfilTable | None) -> ReponseLinguiste:
 # --------------------------------------------------------------------------- #
 # Linguiste
 # --------------------------------------------------------------------------- #
-def _payload_table(t: TableModele, p: ProfilTable | None, role: str, langue_donnees: str) -> dict:
+def _payload_table(
+    t: TableModele,
+    p: ProfilTable | None,
+    role: str,
+    langue_donnees: str,
+    retour_critique: list[str] | None = None,
+) -> dict:
     profils = p.colonnes if p else {}
     colonnes = []
     for c in t.colonnes:
@@ -202,7 +208,7 @@ def _payload_table(t: TableModele, p: ProfilTable | None, role: str, langue_donn
             }
         )
     mesures = [{"nom": m.nom, "dax": m.expression, "format": m.format} for m in t.mesures]
-    return {
+    payload = {
         "table": t.nom,
         "role": role,
         "grain": p.nom if p else t.nom,
@@ -210,6 +216,9 @@ def _payload_table(t: TableModele, p: ProfilTable | None, role: str, langue_donn
         "colonnes": colonnes,
         "mesures": mesures,
     }
+    if retour_critique:
+        payload["retour_critique"] = retour_critique
+    return payload
 
 
 def enrichir_table(
@@ -221,9 +230,13 @@ def enrichir_table(
     settings: Settings | None = None,
     offline: bool | None = None,
     trace: dict | None = None,
+    retour_critique: list[str] | None = None,
 ) -> ReponseLinguiste:
     """Couche linguistique FR d'une table. Retombe sur le stub si hors-ligne ou si
-    l'appel LLM echoue (le constructeur produit toujours une ebauche)."""
+    l'appel LLM echoue (le constructeur produit toujours une ebauche).
+
+    `retour_critique` : messages de l'agent Critique a corriger en priorite (tour
+    de correction, cf. `critic.boucle_correction`)."""
     settings = settings or load_settings()
     hors_ligne = settings.offline if offline is None else offline
 
@@ -232,7 +245,7 @@ def enrichir_table(
             trace.setdefault("tables", {})[t.nom] = {"mode": "hors-ligne"}
         return _stub_table(t, p)
 
-    prompt = construire_prompt_table(_payload_table(t, p, role, langue_donnees))
+    prompt = construire_prompt_table(_payload_table(t, p, role, langue_donnees, retour_critique))
     tr: dict = {}
     try:
         rep = generer_structure(prompt, ReponseLinguiste, settings=settings, trace=tr)

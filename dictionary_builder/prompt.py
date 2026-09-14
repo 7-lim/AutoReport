@@ -50,11 +50,22 @@ REGLES
 
 
 def construire_prompt_table(payload: dict) -> str:
-    """`payload` : {table, role, grain, langue_donnees, colonnes:[...], mesures:[...]}"""
+    """`payload` : {table, role, grain, langue_donnees, colonnes:[...], mesures:[...],
+    retour_critique:[...] (optionnel, tour de correction)}"""
+    retour = payload.get("retour_critique") or []
+    section_retour = ""
+    if retour:
+        section_retour = (
+            "RETOUR DE L'AGENT CRITIQUE (a corriger en priorite, complete ce qui manque) :\n"
+            + "\n".join(f"- {r}" for r in retour)
+            + "\n\n"
+        )
+    corps = {k: v for k, v in payload.items() if k != "retour_critique"}
     return (
         f"{INSTRUCTIONS_LINGUISTE}\n\n"
         f"LANGUE DES DONNEES SOURCE : {payload.get('langue_donnees', 'inconnue')}\n\n"
+        f"{section_retour}"
         "TABLE A DECRIRE :\n"
-        f"{json.dumps(payload, ensure_ascii=False, indent=2)}\n\n"
+        f"{json.dumps(corps, ensure_ascii=False, indent=2)}\n\n"
         "Produis le JSON d'enrichissement de cette table."
     )
