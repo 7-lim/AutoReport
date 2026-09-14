@@ -331,7 +331,7 @@ def lire_modele(chemin: str | Path) -> InventaireModele:
     return inv
 
 
-def inventaire_depuis_csv(mapping: dict[str, str | Path], *, encoding: str = "utf-8") -> InventaireModele:
+def inventaire_depuis_csv(mapping: dict[str, str | Path], *, encoding: str = "utf-8-sig") -> InventaireModele:
     """Inventaire minimal quand il n'y a pas (encore) de modele : tables = CSV,
     colonnes = entetes, aucune mesure, aucune relation."""
     inv = InventaireModele(source="csv")
