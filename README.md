@@ -69,6 +69,36 @@ Produit `out/<Nom>.Report/` (couche rapport PBIR) + `out/<Nom>.trace.md`. Placer
 dossier à côté de `<modèle>.SemanticModel/`, puis ouvrir
 `out/<Nom>.Report/definition.pbir` dans Power BI Desktop.
 
+### Construire un dictionnaire depuis un modèle ou des CSV
+
+Le constructeur lit un modèle sémantique TMDL (et ses CSV facultatifs) ou un jeu
+de CSV sans modèle. Il produit un brouillon JSON et un rapport de contrôle :
+
+```bash
+python -m dictionary_builder --modele demo-autoReport/Teleco.SemanticModel `
+  --sortie out/ --nom telco --offline
+
+python -m dictionary_builder --csv clients=data/clients.csv `
+  --sortie out/ --nom clients --langue-donnees en --offline
+```
+
+Les fichiers `*_dictionary.draft.json` et `*_dictionary.rapport.md` sont destinés
+à une relecture humaine avant utilisation dans le pipeline NLU.
+
+### Evaluer la qualité du dictionnaire généré
+
+Le scoreur compare un dictionnaire généré à une référence de référence (par défaut
+`data_dictionary/telco_dictionary.json`) et mesure la couverture des dimensions,
+des mesures et des tables :
+
+```bash
+python scripts/score_dictionnaire.py --draft out/telco_dictionary.draft.json
+python scripts/score_dictionnaire.py --draft out/telco_dictionary.draft.json --reference data_dictionary/telco_dictionary.json --json
+```
+
+Le script retourne un score global entre 0 et 1 et signale les concepts manquants
+ou en trop. Il sert de garde-fou avant de passer à l'étape suivante du pipeline.
+
 Vérifier la conformité aux schémas Microsoft (optionnel, réseau + `jsonschema`) :
 
 ```bash

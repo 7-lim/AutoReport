@@ -1,16 +1,4 @@
-"""Agent Critique + boucle de correction Linguiste <-> Critique.
-
-Le Critique ne fait aucun appel LLM : c'est un ensemble de controles de
-coherence sur le dictionnaire assemble (memes deux niveaux que le garde-fou de
-`nlu/validation.py` : "erreur" bloquant, "avertissement" non bloquant).
-
-Les problemes marques `corrigible=True` (libelle/description manquants) peuvent
-etre resolus par un nouveau passage du Linguiste ; `boucle_correction` fait cet
-aller-retour jusqu'a stabilisation ou budget de tours epuise. Les problemes
-structurels (DAX invalide, relation cassee...) viennent de l'inventaire
-deterministe : le Linguiste ne peut pas les corriger, ils restent dans le
-rapport final pour revue humaine.
-"""
+"""Agent Critique et boucle de correction Linguiste-Critique."""
 
 from __future__ import annotations
 
@@ -21,7 +9,7 @@ from nlu.config import Settings, load_settings
 from dictionary_builder.enrich import assembler_dictionnaire, enrichir_table
 from dictionary_builder.model_reader import InventaireModele
 from dictionary_builder.profiler import ProfilTable
-from dictionary_builder.schema import DictionnaireDico, DimensionDico, MesureDico, ValeurDico
+from dictionary_builder.schema import DictionnaireDico, ValeurDico
 
 NIVEAU_ERREUR = "erreur"
 NIVEAU_AVERTISSEMENT = "avertissement"
@@ -33,10 +21,10 @@ class ProblemeCritique:
     chemin: str
     message: str
     table: str | None = None
-    champ: str | None = None  # champ/mesure en cause (nom reel), pour cibler une correction
-    corrigible: bool = False  # True si un nouveau passage du Linguiste peut le resoudre
+    champ: str | None = None
+    corrigible: bool = False
 
-    def __str__(self) -> str:  # pragma: no cover - confort d'affichage
+    def __str__(self) -> str:
         return f"[{self.niveau}] {self.chemin} : {self.message}"
 
 
@@ -66,40 +54,35 @@ class ResultatCritique:
         return out
 
 
-# --------------------------------------------------------------------------- #
-# Controles individuels
-# --------------------------------------------------------------------------- #
 def _refs_dax(expr: str | None) -> list[str]:
     return re.findall(r"\[([^\]]+)\]", expr or "")
 
 
 def _verifier_alias_uniques(dico: DictionnaireDico) -> list[ProblemeCritique]:
-    """Un alias qui pointe vers 2 concepts differents casse la reconciliation
-    (nlu/binding.py) : impossible de savoir lequel il designe."""
     proprietaire: dict[str, tuple[str, str]] = {}
     problemes: list[ProblemeCritique] = []
     for d in dico.dimensions:
-        for a in {d.champ, *d.alias}:
-            cle = a.strip().lower()
+        for alias in {d.champ, *d.alias}:
+            cle = alias.strip().lower()
             if not cle:
                 continue
             avant = proprietaire.get(cle)
             if avant and avant != (d.table, d.champ):
                 problemes.append(ProblemeCritique(
-                    NIVEAU_ERREUR, f"alias[{a!r}]",
+                    NIVEAU_ERREUR, f"alias[{alias!r}]",
                     f"alias ambigu : partage entre {avant} et {(d.table, d.champ)}",
                 ))
             else:
                 proprietaire[cle] = (d.table, d.champ)
     for m in dico.mesures:
-        for a in {m.cle, *m.alias}:
-            cle = a.strip().lower()
+        for alias in {m.cle, *m.alias}:
+            cle = alias.strip().lower()
             if not cle:
                 continue
             avant = proprietaire.get(cle)
             if avant and avant != (m.table, m.cle):
                 problemes.append(ProblemeCritique(
-                    NIVEAU_ERREUR, f"alias[{a!r}]",
+                    NIVEAU_ERREUR, f"alias[{alias!r}]",
                     f"alias ambigu : partage entre {avant} et {(m.table, m.cle)}",
                 ))
             else:
@@ -110,11 +93,13 @@ def _verifier_alias_uniques(dico: DictionnaireDico) -> list[ProblemeCritique]:
 def _verifier_completude(dico: DictionnaireDico) -> list[ProblemeCritique]:
     problemes: list[ProblemeCritique] = []
     for d in dico.dimensions:
-        manque = [n for n, v in (("libelle", d.libelle), ("description", d.description)) if not v.strip()]
+        manque = [nom for nom, valeur in (("libelle", d.libelle), ("description", d.description))
+                  if not valeur.strip()]
         if manque:
             problemes.append(ProblemeCritique(
                 NIVEAU_AVERTISSEMENT, f"{d.table}.{d.champ}",
-                f"{', '.join(manque)} manquant(s)", table=d.table, champ=d.champ, corrigible=True,
+                f"{', '.join(manque)} manquant(s)", table=d.table, champ=d.champ,
+                corrigible=True,
             ))
     for m in dico.mesures:
         if not m.description.strip():
@@ -126,18 +111,19 @@ def _verifier_completude(dico: DictionnaireDico) -> list[ProblemeCritique]:
 
 
 def _verifier_valeurs_enumerees(dico: DictionnaireDico) -> list[ProblemeCritique]:
-    problemes = []
-    for d in dico.dimensions:
-        if d.type in {"categoriel", "booleen"} and not d.valeurs:
-            problemes.append(ProblemeCritique(
-                NIVEAU_AVERTISSEMENT, f"{d.table}.{d.champ}",
-                f"type {d.type!r} sans aucune valeur enumeree", table=d.table, champ=d.champ,
-            ))
-    return problemes
+    return [
+        ProblemeCritique(
+            NIVEAU_AVERTISSEMENT, f"{d.table}.{d.champ}",
+            f"type {d.type!r} sans aucune valeur enumeree",
+            table=d.table, champ=d.champ,
+        )
+        for d in dico.dimensions
+        if d.type in {"categoriel", "booleen"} and not d.valeurs
+    ]
 
 
 def _verifier_derive(dico: DictionnaireDico) -> list[ProblemeCritique]:
-    problemes = []
+    problemes: list[ProblemeCritique] = []
     for d in dico.dimensions:
         if not d.derive:
             continue
@@ -150,25 +136,22 @@ def _verifier_derive(dico: DictionnaireDico) -> list[ProblemeCritique]:
         if not d.colonnes_sources:
             problemes.append(ProblemeCritique(
                 NIVEAU_AVERTISSEMENT, f"{d.table}.{d.champ}",
-                "colonne derivee sans colonnes_sources identifiees", table=d.table, champ=d.champ,
+                "colonne derivee sans colonnes_sources identifiees",
+                table=d.table, champ=d.champ,
             ))
     return problemes
 
 
 def _verifier_dax(dico: DictionnaireDico) -> list[ProblemeCritique]:
-    """Toute reference [Machin] d'une formule DAX doit resoudre a une colonne de
-    la meme table ou a une mesure existante."""
     colonnes_par_table: dict[str, set[str]] = {}
     for d in dico.dimensions:
         colonnes_par_table.setdefault(d.table, set()).add(d.champ)
     noms_mesures = {m.nom for m in dico.mesures}
-
     problemes: list[ProblemeCritique] = []
 
-    def _vues(table: str, expr: str | None, chemin: str, champ: str) -> None:
-        refs = _refs_dax(expr)
+    def verifier(table: str, expression: str | None, chemin: str, champ: str) -> None:
         connues = colonnes_par_table.get(table, set()) | noms_mesures
-        inconnues = [r for r in refs if r not in connues]
+        inconnues = [ref for ref in _refs_dax(expression) if ref not in connues]
         if inconnues:
             problemes.append(ProblemeCritique(
                 NIVEAU_ERREUR, chemin,
@@ -178,24 +161,23 @@ def _verifier_dax(dico: DictionnaireDico) -> list[ProblemeCritique]:
 
     for d in dico.dimensions:
         if d.derive:
-            _vues(d.table, d.definition_dax, f"{d.table}.{d.champ}.definition_dax", d.champ)
+            verifier(d.table, d.definition_dax, f"{d.table}.{d.champ}.definition_dax", d.champ)
     for m in dico.mesures:
-        _vues(m.table, m.definition_dax, f"{m.table}.{m.cle}.definition_dax", m.nom)
+        verifier(m.table, m.definition_dax, f"{m.table}.{m.cle}.definition_dax", m.nom)
     return problemes
 
 
 def _verifier_tables(dico: DictionnaireDico) -> list[ProblemeCritique]:
-    problemes = []
-    for t in dico.modele_semantique.tables:
-        a_identifiant = any(
+    return [
+        ProblemeCritique(
+            NIVEAU_AVERTISSEMENT, f"tables.{t.nom}",
+            "aucune cle identifiee pour cette table", table=t.nom,
+        )
+        for t in dico.modele_semantique.tables
+        if not t.cle and not any(
             d.table == t.nom and d.type == "identifiant" for d in dico.dimensions
         )
-        if not t.cle and not a_identifiant:
-            problemes.append(ProblemeCritique(
-                NIVEAU_AVERTISSEMENT, f"tables.{t.nom}",
-                "aucune cle identifiee pour cette table", table=t.nom,
-            ))
-    return problemes
+    ]
 
 
 def _verifier_relations(
@@ -204,38 +186,45 @@ def _verifier_relations(
     problemes: list[ProblemeCritique] = []
     noms_tables = dico.noms_tables()
 
-    def _colonnes(table: str) -> set[str]:
-        cols = {d.champ for d in dico.dimensions_de(table)}
-        t = next((x for x in dico.modele_semantique.tables if x.nom == table), None)
-        if t and t.cle:
-            cols.add(t.cle)
-        return cols
+    def colonnes(table: str) -> set[str]:
+        noms = {d.champ for d in dico.dimensions_de(table)}
+        table_dico = next((t for t in dico.modele_semantique.tables if t.nom == table), None)
+        if table_dico and table_dico.cle:
+            noms.add(table_dico.cle)
+        return noms
 
-    for i, r in enumerate(dico.modele_semantique.relations):
-        base = f"relations[{i}]"
-        if r.de not in noms_tables:
-            problemes.append(ProblemeCritique(NIVEAU_ERREUR, base, f"table 'de' inconnue : {r.de!r}"))
-            continue
-        if r.vers not in noms_tables:
-            problemes.append(ProblemeCritique(NIVEAU_ERREUR, base, f"table 'vers' inconnue : {r.vers!r}"))
-            continue
-        if r.colonne_de not in _colonnes(r.de):
+    for index, relation in enumerate(dico.modele_semantique.relations):
+        chemin = f"relations[{index}]"
+        if relation.de not in noms_tables:
             problemes.append(ProblemeCritique(
-                NIVEAU_ERREUR, base, f"colonne_de {r.colonne_de!r} absente de {r.de!r}", table=r.de,
+                NIVEAU_ERREUR, chemin, f"table 'de' inconnue : {relation.de!r}",
             ))
-        if r.colonne_vers not in _colonnes(r.vers):
+            continue
+        if relation.vers not in noms_tables:
             problemes.append(ProblemeCritique(
-                NIVEAU_ERREUR, base, f"colonne_vers {r.colonne_vers!r} absente de {r.vers!r}", table=r.vers,
+                NIVEAU_ERREUR, chemin, f"table 'vers' inconnue : {relation.vers!r}",
             ))
-        if profils and r.vers in profils and r.colonne_vers in profils[r.vers].colonnes:
-            pc = profils[r.vers].colonnes[r.colonne_vers]
-            n_remplies = pc.n_lignes - pc.n_vides
-            if n_remplies and pc.n_distinct != n_remplies:
+            continue
+        if relation.colonne_de not in colonnes(relation.de):
+            problemes.append(ProblemeCritique(
+                NIVEAU_ERREUR, chemin, f"colonne_de {relation.colonne_de!r} absente de {relation.de!r}",
+                table=relation.de,
+            ))
+        if relation.colonne_vers not in colonnes(relation.vers):
+            problemes.append(ProblemeCritique(
+                NIVEAU_ERREUR, chemin,
+                f"colonne_vers {relation.colonne_vers!r} absente de {relation.vers!r}",
+                table=relation.vers,
+            ))
+        if profils and relation.vers in profils and relation.colonne_vers in profils[relation.vers].colonnes:
+            profil = profils[relation.vers].colonnes[relation.colonne_vers]
+            remplis = profil.n_lignes - profil.n_vides
+            if remplis and profil.n_distinct != remplis:
                 problemes.append(ProblemeCritique(
-                    NIVEAU_AVERTISSEMENT, base,
-                    f"{r.vers}.{r.colonne_vers} n'est pas unique (cote '1' attendu) : "
-                    f"{pc.n_distinct} valeurs distinctes pour {n_remplies} lignes",
-                    table=r.vers,
+                    NIVEAU_AVERTISSEMENT, chemin,
+                    f"{relation.vers}.{relation.colonne_vers} n'est pas unique "
+                    f"(cote '1' attendu) : {profil.n_distinct} valeurs distinctes pour {remplis} lignes",
+                    table=relation.vers,
                 ))
     return problemes
 
@@ -245,12 +234,12 @@ def _verifier_types_profils(
 ) -> list[ProblemeCritique]:
     if not profils:
         return []
-    problemes = []
+    problemes: list[ProblemeCritique] = []
     for d in dico.dimensions:
-        p = profils.get(d.table)
-        if not p or d.champ not in p.colonnes:
+        profil = profils.get(d.table)
+        if not profil or d.champ not in profil.colonnes:
             continue
-        attendu = p.colonnes[d.champ].nature
+        attendu = profil.colonnes[d.champ].nature
         if d.type != attendu:
             problemes.append(ProblemeCritique(
                 NIVEAU_AVERTISSEMENT, f"{d.table}.{d.champ}.type",
@@ -260,56 +249,54 @@ def _verifier_types_profils(
     return problemes
 
 
-# --------------------------------------------------------------------------- #
-# API
-# --------------------------------------------------------------------------- #
 def critiquer(
     dico: DictionnaireDico, profils: dict[str, ProfilTable] | None = None
 ) -> ResultatCritique:
     problemes: list[ProblemeCritique] = []
-    problemes += _verifier_tables(dico)
-    problemes += _verifier_alias_uniques(dico)
-    problemes += _verifier_completude(dico)
-    problemes += _verifier_valeurs_enumerees(dico)
-    problemes += _verifier_derive(dico)
-    problemes += _verifier_dax(dico)
-    problemes += _verifier_relations(dico, profils)
-    problemes += _verifier_types_profils(dico, profils)
+    for controle in (
+        _verifier_tables,
+        _verifier_alias_uniques,
+        _verifier_completude,
+        _verifier_valeurs_enumerees,
+        _verifier_derive,
+        _verifier_dax,
+    ):
+        problemes.extend(controle(dico))
+    problemes.extend(_verifier_relations(dico, profils))
+    problemes.extend(_verifier_types_profils(dico, profils))
     return ResultatCritique(dico=dico, problemes=problemes)
 
 
-def _reinjecter(dico: DictionnaireDico, table: str, enr) -> None:
-    """Complete en place les champs vides de `table` avec la reponse du Linguiste
-    (ne remplace jamais un contenu deja present)."""
-    par_champ = {c.nom: c for c in enr.champs}
-    for d in dico.dimensions:
-        if d.table != table:
+def _reinjecter(dico: DictionnaireDico, table: str, enrichissement) -> None:
+    par_champ = {champ.nom: champ for champ in enrichissement.champs}
+    for dimension in dico.dimensions:
+        if dimension.table != table:
             continue
-        e = par_champ.get(d.champ)
-        if e is None:
+        source = par_champ.get(dimension.champ)
+        if source is None:
             continue
-        if not d.libelle.strip() and e.libelle:
-            d.libelle = e.libelle
-        if not d.description.strip() and e.description:
-            d.description = e.description
-        if not d.synonymes and e.synonymes:
-            d.synonymes = list(e.synonymes)
-        if len(d.alias) <= 1 and e.alias:
-            d.alias = list(dict.fromkeys([d.champ, *e.alias]))
-        if not d.valeurs and e.valeurs:
-            d.valeurs = [ValeurDico(source=v.source, libelle=v.libelle) for v in e.valeurs]
+        if not dimension.libelle.strip() and source.libelle:
+            dimension.libelle = source.libelle
+        if not dimension.description.strip() and source.description:
+            dimension.description = source.description
+        if not dimension.synonymes and source.synonymes:
+            dimension.synonymes = list(source.synonymes)
+        if len(dimension.alias) <= 1 and source.alias:
+            dimension.alias = list(dict.fromkeys([dimension.champ, *source.alias]))
+        if not dimension.valeurs and source.valeurs:
+            dimension.valeurs = [
+                ValeurDico(source=v.source, libelle=v.libelle) for v in source.valeurs
+            ]
 
-    par_mesure = {m.nom: m for m in enr.mesures}
-    for m in dico.mesures:
-        if m.table != table:
+    par_mesure = {mesure.nom: mesure for mesure in enrichissement.mesures}
+    for mesure in dico.mesures:
+        if mesure.table != table:
             continue
-        e = par_mesure.get(m.nom)
-        if e is None:
-            continue
-        if not m.description.strip() and e.description:
-            m.description = e.description
-        if not m.synonymes and e.synonymes:
-            m.synonymes = list(e.synonymes)
+        source = par_mesure.get(mesure.nom)
+        if source and not mesure.description.strip() and source.description:
+            mesure.description = source.description
+        if source and not mesure.synonymes and source.synonymes:
+            mesure.synonymes = list(source.synonymes)
 
 
 def boucle_correction(
@@ -323,44 +310,42 @@ def boucle_correction(
     max_tours: int = 2,
     trace: dict | None = None,
 ) -> ResultatCritique:
-    """Assemble le dictionnaire puis fait dialoguer Linguiste et Critique jusqu'a
-    stabilisation (plus aucun probleme corrigible) ou `max_tours` atteint.
-
-    S'arrete aussi des qu'un tour n'ameliore plus rien (utile en hors-ligne : le
-    stub est deterministe, reessayer ne change jamais le resultat)."""
+    if max_tours < 1:
+        raise ValueError("max_tours doit etre au moins egal a 1")
     settings = settings or load_settings()
     dico = assembler_dictionnaire(
         inv, profils, nom_modele=nom_modele, langue_donnees=langue_donnees,
         settings=settings, offline=offline, trace=trace,
     )
-    res = critiquer(dico, profils)
-
+    resultat = critiquer(dico, profils)
     tour = 1
     while tour < max_tours:
-        cibles = res.corrigibles_par_table()
+        cibles = resultat.corrigibles_par_table()
         if not cibles:
             break
-        nb_avant = len(res.problemes)
-
+        nb_avant = len(resultat.problemes)
         for nom_table, champs in cibles.items():
-            t = inv.table(nom_table)
-            if t is None:
+            table = inv.table(nom_table)
+            if table is None:
                 continue
             role = next(
-                (x.role for x in dico.modele_semantique.tables if x.nom == nom_table), "fait"
+                (t.role for t in dico.modele_semantique.tables if t.nom == nom_table),
+                "fait",
             )
-            retour = [f"'{c}' : libelle/description manquant, a completer" for c in sorted(champs)]
-            enr = enrichir_table(
-                t, profils.get(nom_table), role=role, langue_donnees=langue_donnees,
-                settings=settings, offline=offline, trace=trace, retour_critique=retour,
+            retour = [
+                f"'{champ}' : libelle/description manquant, a completer"
+                for champ in sorted(champs)
+            ]
+            enrichissement = enrichir_table(
+                table, profils.get(nom_table), role=role, langue_donnees=langue_donnees,
+                settings=settings, offline=offline, trace=trace,
+                retour_critique=retour,
             )
-            _reinjecter(dico, nom_table, enr)
-
+            _reinjecter(dico, nom_table, enrichissement)
         tour += 1
-        res = critiquer(dico, profils)
-        res.tours = tour
-        if len(res.problemes) >= nb_avant:  # aucune amelioration -> stagnation
+        resultat = critiquer(dico, profils)
+        resultat.tours = tour
+        if len(resultat.problemes) >= nb_avant:
             break
-
-    res.tours = tour
-    return res
+    resultat.tours = tour
+    return resultat

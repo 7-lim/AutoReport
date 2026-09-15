@@ -139,7 +139,7 @@ def _deviner_nature(nom: str, non_vides: list[str], n_distinct: int) -> str:
     return "texte_libre"
 
 
-def profiler_table(nom: str, chemin_csv: str | Path, *, encoding: str = "utf-8") -> ProfilTable:
+def profiler_table(nom: str, chemin_csv: str | Path, *, encoding: str = "utf-8-sig") -> ProfilTable:
     chemin = Path(chemin_csv)
     with chemin.open(encoding=encoding, newline="") as f:
         lecteur = csv.DictReader(f)
@@ -193,6 +193,6 @@ def profiler_table(nom: str, chemin_csv: str | Path, *, encoding: str = "utf-8")
     return table
 
 
-def profiler_tables(mapping: dict[str, str | Path], *, encoding: str = "utf-8") -> dict[str, ProfilTable]:
+def profiler_tables(mapping: dict[str, str | Path], *, encoding: str = "utf-8-sig") -> dict[str, ProfilTable]:
     """Profile plusieurs tables : {nom_table: chemin_csv}."""
     return {nom: profiler_table(nom, chemin, encoding=encoding) for nom, chemin in mapping.items()}

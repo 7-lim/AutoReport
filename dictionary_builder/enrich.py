@@ -235,8 +235,8 @@ def enrichir_table(
     """Couche linguistique FR d'une table. Retombe sur le stub si hors-ligne ou si
     l'appel LLM echoue (le constructeur produit toujours une ebauche).
 
-    `retour_critique` : messages de l'agent Critique a corriger en priorite (tour
-    de correction, cf. `critic.boucle_correction`)."""
+    `retour_critique` cible les champs a completer lors d'un tour de correction.
+    """
     settings = settings or load_settings()
     hors_ligne = settings.offline if offline is None else offline
 
@@ -245,7 +245,9 @@ def enrichir_table(
             trace.setdefault("tables", {})[t.nom] = {"mode": "hors-ligne"}
         return _stub_table(t, p)
 
-    prompt = construire_prompt_table(_payload_table(t, p, role, langue_donnees, retour_critique))
+    prompt = construire_prompt_table(
+        _payload_table(t, p, role, langue_donnees, retour_critique)
+    )
     tr: dict = {}
     try:
         rep = generer_structure(prompt, ReponseLinguiste, settings=settings, trace=tr)
