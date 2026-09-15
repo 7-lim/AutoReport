@@ -34,6 +34,37 @@ def _cle_mesure(mesure: Any) -> str:
     return ""
 
 
+def _identifiants_mesure(mesure: Any) -> set[str]:
+    """Retourne les identifiants utilisables pour rapprocher deux mesures."""
+    valeurs = [getattr(mesure, "cle", None), getattr(mesure, "nom", None)]
+    valeurs.extend(getattr(mesure, "alias", []) or [])
+    return {_normaliser_nom(str(valeur)) for valeur in valeurs if valeur}
+
+
+def _apparier_mesures(reference: list[Any], draft: list[Any]) -> tuple[set[int], set[int]]:
+    """Apparie les mesures une a une via cle, nom affiche ou alias."""
+    candidats: list[tuple[int, int, int]] = []
+    for index_ref, mesure_ref in enumerate(reference):
+        identifiants_ref = _identifiants_mesure(mesure_ref)
+        for index_draft, mesure_draft in enumerate(draft):
+            identifiants_draft = _identifiants_mesure(mesure_draft)
+            communs = identifiants_ref & identifiants_draft
+            if communs:
+                nom_ref = _normaliser_nom(getattr(mesure_ref, "nom", None))
+                nom_draft = _normaliser_nom(getattr(mesure_draft, "nom", None))
+                priorite = 100 if nom_ref and nom_ref == nom_draft else len(communs)
+                candidats.append((priorite, index_ref, index_draft))
+
+    appariements_ref: set[int] = set()
+    appariements_draft: set[int] = set()
+    for _, index_ref, index_draft in sorted(candidats, reverse=True):
+        if index_ref in appariements_ref or index_draft in appariements_draft:
+            continue
+        appariements_ref.add(index_ref)
+        appariements_draft.add(index_draft)
+    return appariements_ref, appariements_draft
+
+
 def _chargement_dictionnaire(source: dict[str, Any] | str | Path) -> DictionnaireDico:
     if isinstance(source, (str, Path)):
         brut = _charger_brut(source)
@@ -81,10 +112,6 @@ def _set_dimensions(d: DictionnaireDico) -> set[str]:
     return {_normaliser_nom(dim.champ) for dim in d.dimensions if dim.champ}
 
 
-def _set_mesures(d: DictionnaireDico) -> set[str]:
-    return {_cle_mesure(m) for m in d.mesures if _cle_mesure(m)}
-
-
 def _set_tables(d: DictionnaireDico) -> set[str]:
     return {_normaliser_nom(t.nom) for t in d.modele_semantique.tables if t.nom}
 
@@ -104,21 +131,37 @@ def evaluer_dictionnaire(
 
     dims_ref = _set_dimensions(d_ref)
     dims_draft = _set_dimensions(d_draft)
-    mes_ref = _set_mesures(d_ref)
-    mes_draft = _set_mesures(d_draft)
+    mesures_ref = [m for m in d_ref.mesures if _cle_mesure(m)]
+    mesures_draft = [m for m in d_draft.mesures if _cle_mesure(m)]
     tables_ref = _set_tables(d_ref)
     tables_draft = _set_tables(d_draft)
 
     _, _, dim_f1 = _precision_recall_f1(dims_ref, dims_draft)
-    _, _, mes_f1 = _precision_recall_f1(mes_ref, mes_draft)
+    mesures_ref_appariees, mesures_draft_appariees = _apparier_mesures(
+        mesures_ref, mesures_draft
+    )
+    mes_tp = len(mesures_ref_appariees)
+    mes_precision = mes_tp / len(mesures_draft) if mesures_draft else (1.0 if not mesures_ref else 0.0)
+    mes_recall = mes_tp / len(mesures_ref) if mesures_ref else (1.0 if not mesures_draft else 0.0)
+    mes_f1 = (
+        2 * mes_precision * mes_recall / (mes_precision + mes_recall)
+        if mes_precision + mes_recall
+        else 0.0
+    )
     _, _, table_f1 = _precision_recall_f1(tables_ref, tables_draft)
 
     global_score = 0.45 * dim_f1 + 0.45 * mes_f1 + 0.10 * table_f1
     missing_dimensions = sorted(dims_ref - dims_draft)
-    missing_mesures = sorted(mes_ref - mes_draft)
+    missing_mesures = sorted(
+        _cle_mesure(mesure) for index, mesure in enumerate(mesures_ref)
+        if index not in mesures_ref_appariees
+    )
     missing_tables = sorted(tables_ref - tables_draft)
     extra_dimensions = sorted(dims_draft - dims_ref)
-    extra_mesures = sorted(mes_draft - mes_ref)
+    extra_mesures = sorted(
+        _cle_mesure(mesure) for index, mesure in enumerate(mesures_draft)
+        if index not in mesures_draft_appariees
+    )
     extra_tables = sorted(tables_draft - tables_ref)
 
     return ResultatScore(
@@ -127,7 +170,7 @@ def evaluer_dictionnaire(
         mesure_score=round(mes_f1, 4),
         table_score=round(table_f1, 4),
         dimensions_total=len(dims_ref),
-        mesures_total=len(mes_ref),
+        mesures_total=len(mesures_ref),
         tables_total=len(tables_ref),
         missing_dimensions=[_desnormaliser_nom(v) for v in missing_dimensions],
         missing_mesures=[_desnormaliser_nom(v) for v in missing_mesures],

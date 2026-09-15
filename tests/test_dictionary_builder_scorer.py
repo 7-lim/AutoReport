@@ -19,6 +19,20 @@ def test_score_reference_identique():
     assert score.table_score == 1.0
 
 
+def test_score_mesures_rapprochees_par_nom_malgre_cle_differente():
+    reference = json.loads(REF.read_text(encoding="utf-8"))
+    draft = json.loads(REF.read_text(encoding="utf-8"))
+    for mesure in draft["mesures"]:
+        mesure["cle"] = mesure["nom"].lower().replace(" ", "_")
+        mesure["alias"] = [mesure["cle"]]
+
+    score = evaluer_dictionnaire(draft, reference)
+
+    assert score.mesure_score == 1.0
+    assert score.missing_mesures == []
+    assert score.extra_mesures == []
+
+
 def test_score_detecte_les_elements_manquants():
     draft = {
         "version": "2.0.0",

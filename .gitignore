@@ -23,6 +23,7 @@ out/
 # Projets Power BI locaux (modele de demo, rapports generes, cache binaire)
 # Voir docs/premier_rapport_pas_a_pas.md et docs/powerbi_setup.md pour reconstruire.
 demo-autoReport/
+demo-autoReport2/
 *.Report/
 *.SemanticModel/
 .pbi/
