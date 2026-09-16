@@ -68,7 +68,6 @@ def construire_dictionnaire(
     nom: str = "dataset",
     langue_donnees: str = "fr",
     settings: Settings | None = None,
-    offline: bool | None = None,
     max_tours: int = 2,
 ) -> ResultatConstruction:
     """Construit le brouillon JSON et le rapport Markdown."""
@@ -99,7 +98,6 @@ def construire_dictionnaire(
         nom_modele=_nom_sain(nom),
         langue_donnees=langue_donnees,
         settings=settings or load_settings(),
-        offline=offline,
         max_tours=max_tours,
         trace=trace,
     )

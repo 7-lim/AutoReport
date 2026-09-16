@@ -17,6 +17,8 @@ def test_score_reference_identique():
     assert score.dimension_score == 1.0
     assert score.mesure_score == 1.0
     assert score.table_score == 1.0
+    assert score.quality_score == 1.0
+    assert score.metadata_completed == score.metadata_total
 
 
 def test_score_mesures_rapprochees_par_nom_malgre_cle_differente():
@@ -52,3 +54,36 @@ def test_score_detecte_les_elements_manquants():
     assert len(score.missing_dimensions) > 0
     assert len(score.missing_mesures) > 0
     assert score.ok is False
+
+
+def test_score_qualite_signale_metadata_incompletes():
+    reference = json.loads(REF.read_text(encoding="utf-8"))
+    draft = {
+        "modele_semantique": {"tables": [{"nom": "Clients"}], "relations": []},
+        "dimensions": [{
+            "table": "Clients", "champ": "genre", "libelle": "Genre",
+            "type": "categoriel", "alias": ["genre"],
+        }],
+        "mesures": [],
+    }
+
+    score = evaluer_dictionnaire(draft, reference)
+
+    assert score.quality_score < 1.0
+    assert score.metadata_completed < score.metadata_total
+
+
+def test_score_qualite_pondere_identite_et_dax():
+    draft = {
+        "modele_semantique": {"tables": [{"nom": "Clients"}], "relations": []},
+        "dimensions": [{
+            "table": "Clients", "champ": "genre", "libelle": "Genre",
+            "description": "Genre du client.", "type": "categoriel",
+            "alias": ["genre"], "valeurs": [{"source": "F", "libelle": "Femme"}],
+        }],
+        "mesures": [],
+    }
+
+    score = evaluer_dictionnaire(draft, REF)
+
+    assert score.quality_score > 0.5

@@ -50,11 +50,11 @@ Exclus (à mentionner au manager) :
 | Langue | données **et** rapport en français | le CSV Kaggle (anglais) est francisé une fois |
 | Découplage dataset | dictionnaire = seul artefact couplé ; `alias` + réconciliation absorbent l'instabilité des noms de colonnes | |
 | Rapport | templates PBIR paramétrés | 2-3 templates max |
-| Tests | pytest | suite hors-ligne + test `live` optionnel (score de pertinence) |
+| Tests | pytest | suite locale + test `live` optionnel (score de pertinence) |
 
 ## Definition of done (POC)
 
-1. `pytest` vert (suite hors-ligne).
+1. `pytest` vert.
 2. `python -m nlu` produit, sur les 10 besoins de référence, une spec valide
    (aucune erreur) et une trace lisible en français.
 3. `python -m nlu --champs-modele …` réconcilie correctement même quand les colonnes

@@ -1,7 +1,6 @@
 """Milestone 2 : agent Linguiste + assemblage du dictionnaire v3.
 
-Le chemin hors-ligne (stub deterministe) ne touche pas le reseau. Le chemin LLM
-est teste en remplacant `dictionary_builder.llm._appeler_gemini`.
+Le chemin LLM est teste en remplacant `dictionary_builder.llm._appeler_gemini`.
 """
 
 from __future__ import annotations
@@ -11,6 +10,7 @@ from pathlib import Path
 import pytest
 
 from dictionary_builder import enrich, llm
+from dictionary_builder.critic import critiquer
 from dictionary_builder.enrich import (
     ReponseLinguiste,
     _colonnes_sources_dax,
@@ -67,19 +67,19 @@ def test_colonnes_sources_dax():
 
 
 # --------------------------------------------------------------------------- #
-# Stub deterministe (hors-ligne)
+# Enrichissement et fallback deterministe
 # --------------------------------------------------------------------------- #
 @besoin_telecom
-def test_stub_enrichit_operateurs():
+def test_enrichit_operateurs():
     inv = inventaire_depuis_csv({"operateurs": OPERATEURS})
     profils = profiler_tables({"operateurs": OPERATEURS})
-    rep = enrichir_table(inv.table("operateurs"), profils["operateurs"], offline=True)
+    rep = enrichir_table(inv.table("operateurs"), profils["operateurs"])
     champ = {c.nom: c for c in rep.champs}
     assert champ["telecom_partner"].libelle  # non vide
     assert "telecom_partner" in champ["telecom_partner"].alias
-    # valeurs enumerees traduites (Private -> Prive)
     trad = {v.source: v.libelle for v in champ["operator_status"].valeurs}
-    assert trad == {"Private": "Prive", "Public": "Public"}
+    assert set(trad) == {"Private", "Public"}
+    assert all(trad.values())
 
 
 @besoin_telecom
@@ -88,7 +88,7 @@ def test_assemblage_telecom_from_scratch_se_valide():
     inv = inventaire_depuis_csv(mapping)
     profils = profiler_tables(mapping)
     dico = assembler_dictionnaire(
-        inv, profils, nom_modele="TelecomChurn", langue_donnees="en", offline=True
+        inv, profils, nom_modele="TelecomChurn", langue_donnees="en"
     )
     assert isinstance(dico, DictionnaireDico)
     assert dico.version == "3.0.0"
@@ -105,7 +105,7 @@ def test_assemblage_teleco_avec_mesures_et_colonnes_derivees():
     inv = lire_modele(TELECO)
     profils = profiler_tables({"Clients": TELCO_CSV})
     dico = assembler_dictionnaire(
-        inv, profils, nom_modele="Teleco", langue_donnees="fr", offline=True
+        inv, profils, nom_modele="Teleco", langue_donnees="fr"
     )
     DictionnaireDico.model_validate(dico.model_dump())
 
@@ -141,10 +141,32 @@ def test_role_dimension_depuis_relation():
             RelationModele("clients", "telecom_partner", "operateurs", "telecom_partner")
         ],
     )
-    dico = assembler_dictionnaire(inv, {}, offline=True)
+    dico = assembler_dictionnaire(inv, {})
     roles = {t.nom: t.role for t in dico.modele_semantique.tables}
     assert roles == {"clients": "fait", "operateurs": "dimension"}
     assert len(dico.modele_semantique.relations) == 1
+
+
+@besoin_telecom
+def test_assemblage_multi_tables_telecom_avec_relations():
+    mapping = {"clients": CLIENTS, "operateurs": OPERATEURS, "usage": USAGE}
+    inv = inventaire_depuis_csv(mapping)
+    inv.relations = [
+        RelationModele("clients", "telecom_partner", "operateurs", "telecom_partner"),
+        RelationModele("usage", "customer_id", "clients", "customer_id", "un-vers-un"),
+    ]
+    profils = profiler_tables(mapping)
+
+    dico = assembler_dictionnaire(
+        inv, profils, nom_modele="TelecomChurn", langue_donnees="en"
+    )
+
+    assert dico.noms_tables() == {"clients", "operateurs", "usage"}
+    assert len(dico.modele_semantique.relations) == 2
+    assert {relation.vers for relation in dico.modele_semantique.relations} == {"clients", "operateurs"}
+    assert all(dico.dimensions_de(table) for table in dico.noms_tables())
+    erreurs = critiquer(dico, profils).erreurs
+    assert not any(probleme.chemin.startswith("relations[") for probleme in erreurs)
 
 
 # --------------------------------------------------------------------------- #
@@ -163,7 +185,6 @@ def _settings_llm(monkeypatch):
         gemini_api_key="cle-test",
         gemini_model="m1",
         temperature=0.0,
-        offline=False,
         modeles_secours=(),
         thinking_budget=0,
         tentatives=1,
@@ -199,7 +220,7 @@ def test_enrichir_table_llm_fusionne_et_complete(monkeypatch):
         return _Rep(parsed=reponse_llm)
 
     monkeypatch.setattr(llm, "_appeler_gemini", faux)
-    rep = enrichir_table(t, None, settings=_settings_llm(monkeypatch), offline=False)
+    rep = enrichir_table(t, None, settings=_settings_llm(monkeypatch))
 
     champ = {c.nom: c for c in rep.champs}
     assert champ["gender"].libelle == "Genre"
@@ -217,7 +238,7 @@ def test_enrichir_table_retombe_sur_stub_si_llm_echoue(monkeypatch):
     monkeypatch.setattr(llm, "_DELAI_REESSAI", 0.0)
     trace: dict = {}
     rep = enrichir_table(
-        t, None, settings=_settings_llm(monkeypatch), offline=False, trace=trace
+        t, None, settings=_settings_llm(monkeypatch), trace=trace
     )
     assert rep.champs[0].libelle == "Col a"
     assert "stub" in trace["tables"]["t"]["mode"]

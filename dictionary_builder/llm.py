@@ -143,7 +143,7 @@ def generer_structure(
             "Quota de l'API Gemini epuise sur tous les modeles "
             f"({', '.join(settings.modeles)}). Palier gratuit = 20 requetes/jour et "
             "par modele. Options : attendre, ajouter des modeles dans "
-            "GEMINI_MODELES_SECOURS, ou travailler hors-ligne (--offline)."
+            "GEMINI_MODELES_SECOURS ou utiliser une autre cle."
         )
 
     raise AppelLLMError("Appel Gemini impossible :\n- " + "\n- ".join(incidents))

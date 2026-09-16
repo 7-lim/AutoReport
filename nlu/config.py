@@ -1,4 +1,4 @@
-"""Configuration du pipeline : chemins, acces au LLM Gemini, mode hors-ligne.
+"""Configuration du pipeline et acces au LLM Gemini.
 
 Toute la configuration passe par des variables d'environnement (fichier .env a la
 racine du projet). Aucune cle secrete n'est stockee dans le code.
@@ -32,7 +32,13 @@ DEFAULT_MODEL = "gemini-3.5-flash"
 
 # Modeles de secours essayes dans l'ordre si le principal est retire (404),
 # sature (503) ou hors quota (429). Surchargeable via GEMINI_MODELES_SECOURS.
-DEFAULT_MODELES_SECOURS = ("gemini-3.6-flash", "gemini-flash-latest", "gemini-3.7-flash")
+DEFAULT_MODELES_SECOURS = (
+    "gemini-3.6-flash",
+    "gemini-flash-latest",
+    "gemini-3.7-flash",
+    "gemini-flash-lite-latest",
+    "gemini-2.5-flash-lite",
+)
 
 # Budget de reflexion. 0 = desactivee (extraction guidee par un schema strict :
 # la reflexion n'apporte rien et triple la latence). "auto" / -1 = laisser le
@@ -43,16 +49,6 @@ DEFAULT_THINKING_BUDGET: int | None = 0
 # palier gratuit sont frequents et transitoires).
 DEFAULT_TENTATIVES = 2
 
-_VRAI = {"1", "true", "vrai", "yes", "oui", "on"}
-
-
-def _flag(nom: str, defaut: bool) -> bool:
-    brut = os.environ.get(nom)
-    if brut is None or brut.strip() == "":
-        return defaut
-    return brut.strip().lower() in _VRAI
-
-
 @dataclass(frozen=True)
 class Settings:
     """Parametres resolus pour une execution."""
@@ -60,7 +56,6 @@ class Settings:
     gemini_api_key: str | None
     gemini_model: str
     temperature: float
-    offline: bool
     modeles_secours: tuple[str, ...] = ()
     thinking_budget: int | None = DEFAULT_THINKING_BUDGET
     tentatives: int = DEFAULT_TENTATIVES
@@ -68,7 +63,7 @@ class Settings:
     @property
     def peut_appeler_llm(self) -> bool:
         """Vrai si un appel reel a Gemini est possible et autorise."""
-        return bool(self.gemini_api_key) and not self.offline
+        return bool(self.gemini_api_key)
 
     @property
     def modeles(self) -> tuple[str, ...]:
@@ -85,8 +80,7 @@ def load_settings() -> Settings:
     - GEMINI_TEMPERATURE : temperature d'echantillonnage (defaut : 0).
     - GEMINI_THINKING : budget de reflexion (0 = desactivee, 'auto' = modele).
     - GEMINI_TENTATIVES : passages sur la chaine de modeles (defaut : 2).
-    - AUTOREPORT_OFFLINE : force le mode hors-ligne (stub, aucun appel reseau).
-      Par defaut : hors-ligne si aucune cle n'est disponible.
+    - GEMINI_API_KEY (ou GOOGLE_API_KEY) est obligatoire pour les appels IA.
     """
     cle = os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
     cle = cle.strip() if cle else None
@@ -116,7 +110,6 @@ def load_settings() -> Settings:
         gemini_api_key=cle,
         gemini_model=os.environ.get("GEMINI_MODEL", DEFAULT_MODEL).strip() or DEFAULT_MODEL,
         temperature=float(os.environ.get("GEMINI_TEMPERATURE", "0") or "0"),
-        offline=_flag("AUTOREPORT_OFFLINE", defaut=cle is None),
         modeles_secours=secours,
         thinking_budget=thinking,
         tentatives=tentatives,

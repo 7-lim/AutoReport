@@ -4,6 +4,8 @@ Transformer un **besoin métier écrit en français** en une **première ébauch
 rapport Power BI** (couche PBIR), relue ensuite par l'équipe Power BI.
 
 Voir [CLAUDE.md](CLAUDE.md) pour le cadrage complet et [docs/cadrage.md](docs/cadrage.md).
+Pour comprendre le flux, les dossiers et le rôle des fichiers, voir
+[docs/architecture.md](docs/architecture.md) et [RECAP_PROJET_AutoReport.txt](RECAP_PROJET_AutoReport.txt).
 
 ## État d'avancement
 
@@ -13,7 +15,7 @@ Voir [CLAUDE.md](CLAUDE.md) pour le cadrage complet et [docs/cadrage.md](docs/ca
 | Dictionnaire de données FR : concepts + `alias` + `synonymes` + DAX (`data_dictionary/`) | fait |
 | Jeu de test : 10 besoins métier + specs attendues (`tests/fixtures/`) | fait |
 | Compréhension IA : prompt FR + schéma strict + validation (`nlu/`) | fait |
-| Extraction Gemini (Google AI Studio) + mode hors-ligne | fait |
+| Extraction Gemini (Google AI Studio) | fait |
 | Réconciliation concept ↔ nom de colonne réel (`nlu/binding.py`) | fait |
 | Templates PBIR + génération du dossier `<Nom>.Report/` (`generator/`) | fait |
 | Conformité aux schémas PBIR Microsoft (`scripts/valider_pbir.py`) | vérifiée |
@@ -35,8 +37,8 @@ Clé Gemini : https://aistudio.google.com/apikey
 ## Utilisation
 
 ```bash
-# Mode hors-ligne (rejoue les besoins de référence, aucun réseau) :
-python -m nlu --offline --fixture 1
+# Appel Gemini sur une fixture (clé GEMINI_API_KEY requise) :
+python -m nlu --fixture 1
 
 # Appel réel à Gemini (nécessite GEMINI_API_KEY dans .env) :
 python -m nlu "Taux de résiliation par type de contrat, avec le revenu mensuel moyen."
@@ -52,8 +54,7 @@ réconciliation éventuelle, rapport de validation.
 ### Tout vérifier en une commande
 
 ```bash
-python scripts/verifier.py            # tout hors-ligne (tests + extraction + génération + schémas PBIR)
-python scripts/verifier.py --online   # + 1 appel réel à Gemini
+python scripts/verifier.py            # tests + Gemini + génération + schémas PBIR
 ```
 
 Imprime un tableau OK/NON par étape et un verdict global.
@@ -76,10 +77,10 @@ de CSV sans modèle. Il produit un brouillon JSON et un rapport de contrôle :
 
 ```bash
 python -m dictionary_builder --modele demo-autoReport/Teleco.SemanticModel `
-  --sortie out/ --nom telco --offline
+  --sortie out/ --nom telco
 
 python -m dictionary_builder --csv clients=data/clients.csv `
-  --sortie out/ --nom clients --langue-donnees en --offline
+  --sortie out/ --nom clients --langue-donnees en
 ```
 
 Les fichiers `*_dictionary.draft.json` et `*_dictionary.rapport.md` sont destinés
@@ -108,12 +109,12 @@ python scripts/valider_pbir.py out/<Nom>.Report
 ## Tests
 
 ```bash
-pytest                 # suite hors-ligne (déterministe, pas de clé requise)
+pytest                 # suite de tests (les appels Gemini sont simulés)
 pytest -m live         # score de pertinence sur un vrai appel Gemini (clé requise)
 PBIR_SCHEMA_VALIDATION=1 pytest -m pbir_schema   # conformité PBIR (réseau + jsonschema)
 
 python scripts/score_extraction.py            # score détaillé (10 requêtes Gemini)
-python scripts/score_extraction.py --offline   # contrôle sans réseau
+python scripts/score_extraction.py            # 10 appels Gemini
 ```
 
 Résultats mesurés et pièges de l'API Gemini (modèles retirés, 503, quota gratuit de

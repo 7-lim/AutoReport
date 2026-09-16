@@ -306,7 +306,6 @@ def boucle_correction(
     nom_modele: str = "",
     langue_donnees: str = "fr",
     settings: Settings | None = None,
-    offline: bool | None = None,
     max_tours: int = 2,
     trace: dict | None = None,
 ) -> ResultatCritique:
@@ -315,7 +314,7 @@ def boucle_correction(
     settings = settings or load_settings()
     dico = assembler_dictionnaire(
         inv, profils, nom_modele=nom_modele, langue_donnees=langue_donnees,
-        settings=settings, offline=offline, trace=trace,
+        settings=settings, trace=trace,
     )
     resultat = critiquer(dico, profils)
     tour = 1
@@ -338,7 +337,7 @@ def boucle_correction(
             ]
             enrichissement = enrichir_table(
                 table, profils.get(nom_table), role=role, langue_donnees=langue_donnees,
-                settings=settings, offline=offline, trace=trace,
+                settings=settings, trace=trace,
                 retour_critique=retour,
             )
             _reinjecter(dico, nom_table, enrichissement)

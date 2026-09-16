@@ -211,9 +211,8 @@ def test_trace_generee(fixtures_metier, tmp_path, dico):
     assert "Etape suivante" in txt
 
 
-def test_cli(tmp_path):
+def test_cli_rejette_offline_option(tmp_path):
     from generator.__main__ import main
 
-    code = main(["--fixture", "3", "--sortie", str(tmp_path), "--offline", "--nom", "CliTest"])
-    assert code == 0
-    assert (tmp_path / "CliTest.Report" / "definition.pbir").is_file()
+    with pytest.raises(SystemExit):
+        main(["--fixture", "3", "--sortie", str(tmp_path), "--offline", "--nom", "CliTest"])

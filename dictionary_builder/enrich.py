@@ -1,8 +1,8 @@
 """Agent Linguiste + assemblage du dictionnaire.
 
-- `enrichir_table` : une table (inventaire + profil) -> couche linguistique FR,
-  via Gemini (`llm.generer_structure`) ou, hors-ligne, via un stub deterministe
-  qui humanise les noms (le constructeur produit toujours une ebauche).
+- `enrichir_table` : une table (inventaire + profil) -> couche linguistique FR
+    via Gemini (`llm.generer_structure`), avec un fallback deterministe si l'appel
+    echoue (le constructeur produit toujours une ebauche).
 - `assembler_dictionnaire` : inventaire complet + profils -> `DictionnaireDico`
   (structure v3, sans la passe du Critique).
 """
@@ -134,7 +134,7 @@ def _chemin_relatif(p: Path) -> str:
 
 
 # --------------------------------------------------------------------------- #
-# Stub deterministe (mode hors-ligne)
+# Fallback deterministe en cas d'echec LLM
 # --------------------------------------------------------------------------- #
 def _stub_champ(col_nom: str, profil: ProfilColonne | None) -> _ChampEnrichi:
     alias = [col_nom]
@@ -228,22 +228,15 @@ def enrichir_table(
     role: str = "fait",
     langue_donnees: str = "fr",
     settings: Settings | None = None,
-    offline: bool | None = None,
     trace: dict | None = None,
     retour_critique: list[str] | None = None,
 ) -> ReponseLinguiste:
-    """Couche linguistique FR d'une table. Retombe sur le stub si hors-ligne ou si
-    l'appel LLM echoue (le constructeur produit toujours une ebauche).
+    """Couche linguistique FR d'une table. Retombe sur le stub si l'appel LLM
+    echoue (le constructeur produit toujours une ebauche).
 
     `retour_critique` cible les champs a completer lors d'un tour de correction.
     """
     settings = settings or load_settings()
-    hors_ligne = settings.offline if offline is None else offline
-
-    if hors_ligne:
-        if trace is not None:
-            trace.setdefault("tables", {})[t.nom] = {"mode": "hors-ligne"}
-        return _stub_table(t, p)
 
     prompt = construire_prompt_table(
         _payload_table(t, p, role, langue_donnees, retour_critique)
@@ -330,7 +323,6 @@ def assembler_dictionnaire(
     nom_modele: str = "",
     langue_donnees: str = "fr",
     settings: Settings | None = None,
-    offline: bool | None = None,
     trace: dict | None = None,
 ) -> DictionnaireDico:
     settings = settings or load_settings()
@@ -358,7 +350,7 @@ def assembler_dictionnaire(
 
         enr = enrichir_table(
             t, p, role=role, langue_donnees=langue_donnees,
-            settings=settings, offline=offline, trace=trace,
+            settings=settings, trace=trace,
         )
         enr_champ = {c.nom: c for c in enr.champs}
         enr_mes = {m.nom: m for m in enr.mesures}

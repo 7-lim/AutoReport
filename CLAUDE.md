@@ -178,7 +178,7 @@ techniques francisés). Structure par entrée :
 - Backend : Python 3.11+
 - LLM : Gemini via Google AI Studio (SDK `google-genai`), sortie structurée (JSON
   schema strict), prompts et sorties textuelles en français. Clé `GEMINI_API_KEY`
-  dans `.env`. Mode hors-ligne (rejeu des fixtures) quand aucune clé n'est fournie.
+  dans `.env`. Les extractions nécessitent une clé Gemini.
   *(Décision de session : remplace l'API Anthropic initialement envisagée.)*
 - Modèle : `gemini-3.5-flash`, **réflexion désactivée** (`GEMINI_THINKING=0`), avec
   **chaîne de repli automatique** (`gemini-3.6-flash`, `gemini-flash-latest`,
@@ -191,7 +191,7 @@ techniques francisés). Structure par entrée :
   - **Quota gratuit : 20 requêtes/jour et par modèle.** Le quota étant *par modèle*,
     la chaîne de repli donne ~80 requêtes/jour. Au-delà : `QuotaEpuiseError`.
   - Avant une démo : `python -m nlu --online --fixture 1` (affiche le modèle
-    réellement utilisé) et garder `--offline` comme filet.
+    réellement utilisé) et vérifier la clé et le quota avant la démo.
 - Génération de rapport : templates PBIR paramétrés
 - Tests : pytest
 - Pas de framework web nécessaire pour le cœur du pipeline — un script CLI suffit ;
@@ -244,7 +244,7 @@ docs/                      # cadrage.md, demo_script.md, powerbi_setup.md
 | Dataset francisé + dictionnaire FR (concepts + `alias` + DAX) | fait |
 | 10 fixtures (besoin + spec attendu) | fait |
 | NLU : prompt FR, schéma strict, validation, CLI `python -m nlu` | fait |
-| Extraction Gemini + mode hors-ligne | fait |
+| Extraction Gemini | fait |
 | Réconciliation concept ↔ colonne réelle (`nlu/binding.py`) | fait |
 | Génération PBIR : `templates/` + `generator/`, CLI `python -m generator` | fait |
 | — conforme aux schémas Microsoft (`scripts/valider_pbir.py`) | vérifié |

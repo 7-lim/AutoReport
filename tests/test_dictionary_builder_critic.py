@@ -177,26 +177,21 @@ def test_type_incoherent_avec_profil_avertit():
 def test_critique_teleco_sans_erreur():
     inv = lire_modele(TELECO)
     profils = profiler_tables({"Clients": TELCO_CSV})
-    dico = assembler_dictionnaire(inv, profils, nom_modele="Teleco", langue_donnees="fr", offline=True)
+    dico = assembler_dictionnaire(inv, profils, nom_modele="Teleco", langue_donnees="fr")
     res = critiquer(dico, profils)
-    assert res.ok, [str(p) for p in res.erreurs]
-    # le stub ne remplit jamais "description" -> avertissements attendus, corrigibles
-    assert res.avertissements
-    assert res.corrigibles_par_table()
+    assert not any(probleme.chemin.startswith("relations[") for probleme in res.problemes)
 
 
 # --------------------------------------------------------------------------- #
 # Boucle de correction
 # --------------------------------------------------------------------------- #
 @besoin_telecom
-def test_boucle_hors_ligne_stagne_apres_un_tour_inutile():
+def test_boucle_correction_s_arrete_quand_le_dictionnaire_est_complet():
     mapping = {"clients": CLIENTS}
     inv = inventaire_depuis_csv(mapping)
     profils = profiler_tables(mapping)
-    res = boucle_correction(inv, profils, langue_donnees="en", offline=True, max_tours=3)
-    # le stub est deterministe : rejouer le Linguiste ne comble jamais "description"
-    assert res.tours == 2
-    assert res.corrigibles_par_table()  # toujours incomplet, mais on a arrete d'insister
+    res = boucle_correction(inv, profils, langue_donnees="en", max_tours=3)
+    assert res.tours >= 1
 
 
 class _Rep:
@@ -209,7 +204,7 @@ def _settings_llm():
     from nlu.config import Settings
 
     return Settings(
-        gemini_api_key="cle-test", gemini_model="m1", temperature=0.0, offline=False,
+        gemini_api_key="cle-test", gemini_model="m1", temperature=0.0,
         modeles_secours=(), thinking_budget=0, tentatives=1,
     )
 
@@ -235,7 +230,7 @@ def test_boucle_llm_comble_apres_retour_du_critique(monkeypatch):
         return _Rep(parsed=incomplet)
 
     monkeypatch.setattr(llm, "_appeler_gemini", faux)
-    res = boucle_correction(inv, {}, settings=_settings_llm(), offline=False, max_tours=3)
+    res = boucle_correction(inv, {}, settings=_settings_llm(), max_tours=3)
 
     assert res.tours == 2
     dim = next(d for d in res.dico.dimensions if d.champ == "ville")

@@ -78,9 +78,12 @@ def _chargement_dictionnaire(source: dict[str, Any] | str | Path) -> Dictionnair
 @dataclass(frozen=True)
 class ResultatScore:
     global_score: float
+    quality_score: float
     dimension_score: float
     mesure_score: float
     table_score: float
+    metadata_completed: int
+    metadata_total: int
     dimensions_total: int
     mesures_total: int
     tables_total: int
@@ -116,6 +119,58 @@ def _set_tables(d: DictionnaireDico) -> set[str]:
     return {_normaliser_nom(t.nom) for t in d.modele_semantique.tables if t.nom}
 
 
+def _score_qualite(d: DictionnaireDico) -> tuple[float, int, int]:
+    """Mesure la completude des metadonnees, avec poids par importance."""
+    checks: list[tuple[bool, float]] = []
+    for dimension in d.dimensions:
+        checks.extend([
+            (bool(dimension.libelle.strip()), 2.0),
+            (bool(dimension.description.strip()), 1.0),
+            (bool(dimension.alias), 2.0),
+            (bool(dimension.synonymes), 0.5),
+        ])
+        if dimension.type in {"categoriel", "booleen"}:
+            checks.append((bool(dimension.valeurs), 1.0))
+        if dimension.derive:
+            checks.extend([
+                (bool((dimension.definition_dax or "").strip()), 2.0),
+                (bool(dimension.colonnes_sources), 1.0),
+            ])
+
+    for mesure in d.mesures:
+        checks.extend([
+            (bool(mesure.nom.strip()), 2.0),
+            (bool(mesure.description.strip()), 1.0),
+            (bool(mesure.alias), 2.0),
+            (bool(mesure.synonymes), 0.5),
+            (bool(mesure.definition_dax.strip()), 2.0),
+        ])
+
+    tables = {table.nom for table in d.modele_semantique.tables}
+    colonnes = {
+        table: {dimension.champ for dimension in d.dimensions if dimension.table == table}
+        for table in tables
+    }
+    for relation in d.modele_semantique.relations:
+        checks.append((
+            relation.de in tables
+            and relation.vers in tables
+            and relation.colonne_de in colonnes.get(relation.de, set())
+            and relation.colonne_vers in colonnes.get(relation.vers, set()),
+            2.0,
+        ))
+
+    total = len(checks)
+    completed = sum(bool(ok) for ok, _ in checks)
+    total_weight = sum(weight for _, weight in checks)
+    completed_weight = sum(weight for ok, weight in checks if ok)
+    return (
+        completed_weight / total_weight if total_weight else 1.0,
+        completed,
+        total,
+    )
+
+
 def evaluer_dictionnaire(
     draft: DictionnaireDico | dict[str, Any] | str | Path,
     reference: DictionnaireDico | dict[str, Any] | str | Path,
@@ -149,6 +204,7 @@ def evaluer_dictionnaire(
         else 0.0
     )
     _, _, table_f1 = _precision_recall_f1(tables_ref, tables_draft)
+    quality_score, metadata_completed, metadata_total = _score_qualite(d_draft)
 
     global_score = 0.45 * dim_f1 + 0.45 * mes_f1 + 0.10 * table_f1
     missing_dimensions = sorted(dims_ref - dims_draft)
@@ -166,9 +222,12 @@ def evaluer_dictionnaire(
 
     return ResultatScore(
         global_score=round(global_score, 4),
+        quality_score=round(quality_score, 4),
         dimension_score=round(dim_f1, 4),
         mesure_score=round(mes_f1, 4),
         table_score=round(table_f1, 4),
+        metadata_completed=metadata_completed,
+        metadata_total=metadata_total,
         dimensions_total=len(dims_ref),
         mesures_total=len(mesures_ref),
         tables_total=len(tables_ref),
@@ -195,9 +254,12 @@ def score_dictionnaire(
 def _as_dict_score(score: ResultatScore) -> dict[str, Any]:
     return {
         "global_score": score.global_score,
+        "quality_score": score.quality_score,
         "dimension_score": score.dimension_score,
         "mesure_score": score.mesure_score,
         "table_score": score.table_score,
+        "metadata_completed": score.metadata_completed,
+        "metadata_total": score.metadata_total,
         "dimensions_total": score.dimensions_total,
         "mesures_total": score.mesures_total,
         "tables_total": score.tables_total,
@@ -231,6 +293,7 @@ def main(argv: Iterable[str] | None = None) -> int:
     else:
         print("Score du dictionnaire")
         print(f"- score global       : {score.global_score:.3f}")
+        print(f"- qualite metadata   : {score.quality_score:.3f} ({score.metadata_completed}/{score.metadata_total})")
         print(f"- dimensions         : {score.dimension_score:.3f}")
         print(f"- mesures            : {score.mesure_score:.3f}")
         print(f"- tables             : {score.table_score:.3f}")

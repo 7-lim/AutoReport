@@ -1,14 +1,12 @@
 """Vérification de bout en bout du POC — une commande, un tableau de résultats.
 
-    python scripts/verifier.py            # tout hors-ligne (aucun réseau, aucun quota)
-    python scripts/verifier.py --online   # + 1 appel réel à Gemini
+    python scripts/verifier.py            # appelle Gemini sur les 10 besoins
 
 Rejoue, sur les 10 besoins métier de référence :
-  1. la suite de tests pytest (hors-ligne) ;
-  2. l'extraction IA hors-ligne + garde-fou anti-hallucination ;
+    1. la suite de tests pytest ;
+    2. l'extraction IA Gemini + garde-fou anti-hallucination ;
   3. la génération de la couche rapport PBIR ;
   4. la conformité des fichiers générés aux schémas PBIR Microsoft ;
-  5. (option --online) une extraction réelle via Gemini.
 
 Sortie : un bloc par étape, puis un verdict global. Code retour 0 si tout passe.
 """
@@ -56,7 +54,7 @@ def _fixtures() -> list[dict]:
 
 
 def etape_tests() -> bool:
-    _titre(1, "Suite de tests pytest (hors-ligne)")
+    _titre(1, "Suite de tests pytest")
     proc = subprocess.run(
         [sys.executable, "-m", "pytest", "-q", "--no-header"],
         cwd=RACINE, capture_output=True, text=True,
@@ -70,13 +68,13 @@ def etape_tests() -> bool:
     return False
 
 
-def etape_extraction_hors_ligne(dico) -> bool:
-    _titre(2, "Extraction IA hors-ligne + garde-fou (10 besoins)")
+def etape_extraction(dico) -> bool:
+    _titre(2, "Extraction Gemini + garde-fou (10 besoins)")
     fixtures = _fixtures()
     hallucinations = 0
     invalides = 0
     for cas in fixtures:
-        spec, res = extraire_et_valider(cas["description_metier"], dico=dico, offline=True)
+        spec, res = extraire_et_valider(cas["description_metier"], dico=dico)
         if not res.ok:
             invalides += 1
         if any("dictionnaire" in p.message for p in res.erreurs):
@@ -92,7 +90,7 @@ def etape_generation(dico, sortie: Path) -> tuple[bool, list[Path]]:
     dossiers: list[Path] = []
     echecs = 0
     for cas in fixtures:
-        spec, _ = extraire_et_valider(cas["description_metier"], dico=dico, offline=True)
+        spec, _ = extraire_et_valider(cas["description_metier"], dico=dico)
         try:
             res = generer_rapport(spec, dico=dico, sortie=sortie, nom_rapport=cas["nom"], modele_nom="Telco")
         except Exception as exc:  # noqa: BLE001
@@ -141,23 +139,8 @@ def etape_schemas(dossiers: list[Path]) -> bool | None:
     return total_err == 0
 
 
-def etape_online(dico) -> bool | None:
-    _titre(5, "Extraction réelle via Gemini (1 besoin)")
-    cas = _fixtures()[0]
-    try:
-        spec, res = extraire_et_valider(cas["description_metier"], dico=dico, offline=False)
-    except Exception as exc:  # noqa: BLE001
-        _ko(f"appel Gemini en échec : {exc}")
-        return None
-    (_ok if res.ok else _ko)(f"besoin : « {cas['description_metier']} »")
-    _ok(f"KPIs={spec.kpis}  dimensions={spec.dimensions}  visuels={[v.type for v in spec.visualisations]}")
-    return res.ok
-
-
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--online", action="store_true", help="ajoute 1 appel réel à Gemini")
-    args = parser.parse_args(argv)
+    argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter).parse_args(argv)
 
     dico = load_dictionary()
     resultats: dict[str, bool | None] = {}
@@ -165,12 +148,10 @@ def main(argv: list[str] | None = None) -> int:
     with tempfile.TemporaryDirectory() as tmp:
         sortie = Path(tmp)
         resultats["Tests pytest"] = etape_tests()
-        resultats["Extraction hors-ligne + garde-fou"] = etape_extraction_hors_ligne(dico)
+        resultats["Extraction Gemini + garde-fou"] = etape_extraction(dico)
         ok_gen, dossiers = etape_generation(dico, sortie)
         resultats["Génération PBIR"] = ok_gen
         resultats["Conformité schémas PBIR"] = etape_schemas(dossiers) if dossiers else False
-        if args.online:
-            resultats["Extraction Gemini (réelle)"] = etape_online(dico)
 
     print(f"\n{GRAS}{'=' * 52}\n RÉCAPITULATIF\n{'=' * 52}{RAZ}")
     bloquant = False

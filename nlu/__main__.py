@@ -2,7 +2,6 @@
 
 Exemples :
     python -m nlu "Taux de resiliation par type de contrat, avec le revenu mensuel moyen."
-    python -m nlu --offline --fixture 1
     python -m nlu --fixture 1 --champs-modele data/telco_churn_fr.csv
     python -m nlu --fixture 1 --champs-modele "prix_eur,contrat,resiliation"
     echo "Vue d'ensemble de la base clients" | python -m nlu -
@@ -51,8 +50,6 @@ def main(argv: list[str] | None = None) -> int:
         help="Besoin metier en francais. '-' pour lire l'entree standard.",
     )
     parser.add_argument("--fixture", type=int, metavar="N", help="Utiliser la fixture d'id N.")
-    parser.add_argument("--offline", action="store_true", help="Forcer le mode hors-ligne.")
-    parser.add_argument("--online", action="store_true", help="Forcer l'appel Gemini.")
     parser.add_argument(
         "--champs-modele", metavar="SOURCE",
         help="Champs reels du modele ouvert : fichier .csv (entete), .txt (une ligne "
@@ -70,19 +67,13 @@ def main(argv: list[str] | None = None) -> int:
     else:
         parser.error("fournir une description, '-' ou --fixture N")
 
-    offline: bool | None = None
-    if args.offline:
-        offline = True
-    elif args.online:
-        offline = False
-
     settings = load_settings()
     dico = load_dictionary()
 
     trace_appel: dict = {}
     try:
         spec, resultat = extraire_et_valider(
-            description, settings=settings, dico=dico, offline=offline, trace_appel=trace_appel
+            description, settings=settings, dico=dico, trace_appel=trace_appel
         )
     except ExtractionError as exc:
         print(f"ERREUR : {exc}", file=sys.stderr)
@@ -107,7 +98,7 @@ def main(argv: list[str] | None = None) -> int:
         if trace_appel.get("modele"):
             mode = f"Gemini ({trace_appel['modele']}, sortie {trace_appel.get('mode')})"
         else:
-            mode = "hors-ligne"
+            mode = "Gemini"
         print(f"# Mode : {mode}")
         for incident in trace_appel.get("incidents", []):
             print(f"#   repli : {incident[:160]}")

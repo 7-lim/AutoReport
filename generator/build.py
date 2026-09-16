@@ -170,12 +170,11 @@ def generer_depuis_besoin(
     nom_rapport: str | None = None,
     modele_nom: str = "Telco",
     champs_modele: list[str] | None = None,
-    offline: bool | None = None,
     dico: DataDictionary | None = None,
 ) -> RapportGenere:
     """Chaine complete : besoin metier FR -> extraction -> validation -> rapport PBIR."""
     dico = dico or load_dictionary()
-    spec, resultat = extraire_et_valider(description, dico=dico, offline=offline)
+    spec, resultat = extraire_et_valider(description, dico=dico)
     if not resultat.ok:
         details = "; ".join(str(p) for p in resultat.erreurs)
         raise GenerationError(f"Extraction invalide : {details}")

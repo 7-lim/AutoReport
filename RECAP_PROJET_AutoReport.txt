@@ -3,7 +3,7 @@ AUTOREPORT - POC
 De la description metier en francais a une ebauche de rapport Power BI generee
 automatiquement
 ================================================================================
-Document de synthese - a jour du 2026-09-01
+Document de synthese - a jour du 2026-09-15
 Auteur : 7layemm@gmail.com
 Contexte : projet de fin d'etudes / mission entreprise (secteur telecom, contexte
 Orange France). Demonstration au manager prevue a 2 semaines du demarrage.
@@ -265,7 +265,7 @@ Desktop) :
       Deux ans ~3%) - verifie le 2026-09-01
   [x] Bout-en-bout sur un besoin inedit (besoin -> Gemini -> PBIR valide)
   [x] Score de pertinence mesure sur les 10 besoins (voir section 4.4)
-  [x] 171 tests automatises verts (hors-ligne, deterministes)
+  [x] Suite de tests automatisee hors-ligne (tests deterministes)
   [x] Modele de demo complet : 9 mesures + 2 colonnes calculees chargees sans
       erreur dans Power BI Desktop
 
@@ -380,25 +380,64 @@ Desktop) :
 13. STRUCTURE DU DEPOT
 --------------------------------------------------------------------------------
 
+  La description detaillee de l'architecture, du flux de donnees et du role de
+  chaque dossier et fichier se trouve dans docs/architecture.md. La vue ci-dessous
+  sert de carte rapide du depot.
+
   data/
+    README.md                 origine des CSV et regles de francisation
     WA_Fn-UseC_-Telco-Customer-Churn.csv   CSV Kaggle (non versionne)
     telco_churn_fr.csv                     genere (non versionne)
+    telecom_*.csv             jeux de donnees telecom de test (non versionnes)
   data_dictionary/
     telco_dictionary.json   SEUL fichier a remplacer pour changer de dataset
   scripts/
     franciser_dataset.py    CSV EN -> CSV FR (colonnes + valeurs)
+    split_telecom.py         decoupe les CSV telecom de test en tables
     valider_pbir.py         valide un .Report contre les schemas PBIR Microsoft
     verifier.py             verification bout-en-bout en une commande
+    score_dictionnaire.py    compare un dictionnaire brouillon a une reference
     score_extraction.py     score de pertinence de l'extraction IA
+  dictionary_builder/        construit un dictionnaire a partir d'un modele ou de CSV
+    build.py                  orchestre lecture, profilage, enrichissement et critique
+    model_reader.py           lit le TMDL et inventorie tables, champs et relations
+    profiler.py               profile les colonnes et leurs valeurs
+    enrich.py                 transforme l'inventaire en concepts metier
+    critic.py                 controle qualite et signale les problemes
+    schema.py                 modeles de donnees du dictionnaire
+    prompt.py, llm.py         contexte et appel LLM pour enrichir le dictionnaire
+    scorer.py                 mesure la couverture d'un dictionnaire genere
   nlu/                      extraction IA : prompt, schema, validation, CLI
-    binding.py              reconciliation concept canonique <-> colonne reelle
+    config.py                chemins, variables d'environnement et reglages Gemini
+    dictionary.py            chargement et acces au dictionnaire de donnees
+    schema.py                modele RapportSpec et types de visuels
+    prompt.py                prompt FR transmis au LLM
+    extractor.py             extraction Gemini, fallback et mode fixtures
+    validation.py             garde-fou des cles produites par le LLM
+    binding.py               reconciliation concept canonique <-> colonne reelle
+    __main__.py              CLI python -m nlu
   templates/                templates PBIR (carte_kpi / bar_chart / line_chart /
-                            table)
+                            table), parametres par le generateur
   generator/                assemblage du dossier <Nom>.Report/ (couche rapport)
+    build.py                 orchestration et generation de la trace
+    fields.py                projections PBIR et resolution des noms reels
+    visuals.py               construction des visuels depuis les templates
+    layout.py                placement des visuels sur la page
+    report_files.py          ecriture des fichiers definition/page/report
+    names.py                 noms de dossiers et identifiants PBIR valides
+    schemas.py               versions des schemas PBIR
+    errors.py                erreurs metier du generateur
+    __main__.py              CLI python -m generator
+  generator/assets/          theme Power BI embarque dans les rapports generes
   tests/fixtures/           10 besoins types + spec attendue
+  tests/                    tests unitaires, d'integration et de schema
   docs/                     cadrage, script de demo, montage Power BI pas a pas
+    architecture.md          explication detaillee de l'architecture et des fichiers
   demo-autoReport/          modele de demo Teleco.pbip + rapports generes
                             (non versionne)
+  pyproject.toml             metadonnees, dependances et configuration pytest
+  requirements.txt           dependances d'installation
+  README.md                  demarrage rapide et commandes principales
   CLAUDE.md                 cadrage complet du projet
   .env                      GEMINI_API_KEY (non versionne, JAMAIS commite)
 

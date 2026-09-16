@@ -31,7 +31,6 @@ def _settings(principal: str, *secours: str, tentatives: int = 1) -> Settings:
         gemini_api_key="cle-de-test",
         gemini_model=principal,
         temperature=0.0,
-        offline=False,
         modeles_secours=tuple(secours),
         thinking_budget=0,
         tentatives=tentatives,
@@ -56,7 +55,7 @@ def test_bascule_sur_modele_de_secours(monkeypatch, dico):
     trace: dict = {}
     spec = extractor.extraire_spec(
         "besoin", settings=_settings("retire", "vivant"), dico=dico,
-        offline=False, trace_appel=trace,
+        trace_appel=trace,
     )
     assert spec.kpis == ["nb_clients"]
     assert trace["modele"] == "vivant"
@@ -78,7 +77,7 @@ def test_modele_sature_est_abandonne(monkeypatch, dico):
     trace: dict = {}
     extractor.extraire_spec(
         "besoin", settings=_settings("sature", "vivant"), dico=dico,
-        offline=False, trace_appel=trace,
+        trace_appel=trace,
     )
     assert appels == ["sature", "vivant"]
     assert trace["modele"] == "vivant"
@@ -96,7 +95,7 @@ def test_repli_sans_schema_sur_le_meme_modele(monkeypatch, dico):
     monkeypatch.setattr(extractor, "_appeler_gemini", faux)
     trace: dict = {}
     spec = extractor.extraire_spec(
-        "besoin", settings=_settings("m1", "m2"), dico=dico, offline=False, trace_appel=trace
+        "besoin", settings=_settings("m1", "m2"), dico=dico, trace_appel=trace
     )
     assert spec.kpis == ["nb_clients"]
     assert appels[:2] == [("m1", True), ("m1", False)]
@@ -111,7 +110,7 @@ def test_reponse_non_conforme_puis_json_libre(monkeypatch, dico):
         return _Reponse(text="```json\n" + SPEC.model_dump_json() + "\n```")
 
     monkeypatch.setattr(extractor, "_appeler_gemini", faux)
-    spec = extractor.extraire_spec("besoin", settings=_settings("m1"), dico=dico, offline=False)
+    spec = extractor.extraire_spec("besoin", settings=_settings("m1"), dico=dico)
     assert spec.titre_rapport == "T"
 
 
@@ -121,7 +120,7 @@ def test_tous_les_modeles_indisponibles(monkeypatch, dico):
 
     monkeypatch.setattr(extractor, "_appeler_gemini", faux)
     with pytest.raises(extractor.ExtractionError) as exc:
-        extractor.extraire_spec("besoin", settings=_settings("a", "b"), dico=dico, offline=False)
+        extractor.extraire_spec("besoin", settings=_settings("a", "b"), dico=dico)
     assert "a, b" in str(exc.value)
 
 
@@ -140,7 +139,7 @@ def test_reessai_apres_echec_transitoire(monkeypatch, dico):
     trace: dict = {}
     spec = extractor.extraire_spec(
         "besoin", settings=_settings("m1", "m2", tentatives=2), dico=dico,
-        offline=False, trace_appel=trace,
+        trace_appel=trace,
     )
     assert spec.kpis == ["nb_clients"]
     assert trace["tentative"] == 2
@@ -162,7 +161,7 @@ def test_quota_bascule_sur_le_modele_suivant(monkeypatch, dico):
     trace: dict = {}
     extractor.extraire_spec(
         "besoin", settings=_settings("m1", "m2", tentatives=2), dico=dico,
-        offline=False, trace_appel=trace,
+        trace_appel=trace,
     )
     assert trace["modele"] == "m2"
     assert appels == ["m1", "m2"]  # m1 essaye une seule fois
@@ -181,12 +180,12 @@ def test_quota_epuise_partout(monkeypatch, dico):
     with pytest.raises(extractor.QuotaEpuiseError) as exc:
         extractor.extraire_spec(
             "besoin", settings=_settings("m1", "m2", "m3", tentatives=3),
-            dico=dico, offline=False,
+            dico=dico,
         )
     # un appel par modele, jamais deux fois le meme malgre tentatives=3
     assert appels == ["m1", "m2", "m3"]
     assert "quota" in str(exc.value).lower()
-    assert "offline" in str(exc.value).lower()
+    assert "autre cle" in str(exc.value).lower()
 
 
 def test_budget_de_reflexion_transmis(monkeypatch, dico):
@@ -197,14 +196,5 @@ def test_budget_de_reflexion_transmis(monkeypatch, dico):
         return _Reponse(parsed=SPEC)
 
     monkeypatch.setattr(extractor, "_appeler_gemini", faux)
-    extractor.extraire_spec("besoin", settings=_settings("m1"), dico=dico, offline=False)
+    extractor.extraire_spec("besoin", settings=_settings("m1"), dico=dico)
     assert vus == [0]  # reflexion desactivee au 1er essai
-
-
-def test_trace_hors_ligne(fixtures_metier, dico):
-    trace: dict = {}
-    extractor.extraire_spec(
-        fixtures_metier[0]["description_metier"], dico=dico, offline=True, trace_appel=trace
-    )
-    assert trace["mode"] == "hors-ligne"
-    assert trace["modele"] is None

@@ -1,21 +1,12 @@
-"""Extraction IA : besoin metier (francais) -> RapportSpec validee.
-
-Deux modes :
-- en ligne  : appel a Gemini (Google AI Studio) avec sortie structuree (JSON schema) ;
-- hors-ligne : rejoue les specs de reference de `tests/fixtures/` (aucun reseau).
-  C'est le mode par defaut tant qu'aucune cle GEMINI_API_KEY n'est configuree, et
-  celui utilise par la suite de tests.
-"""
+"""Extraction IA : besoin metier (francais) -> RapportSpec validee."""
 
 from __future__ import annotations
 
-import json
 import logging
 import time
-from functools import lru_cache
 
-from nlu.config import FIXTURES_DIR, Settings, load_settings
-from nlu.dictionary import DataDictionary, load_dictionary, normaliser
+from nlu.config import Settings, load_settings
+from nlu.dictionary import DataDictionary, load_dictionary
 from nlu.prompt import construire_prompt
 from nlu.schema import RapportSpec
 from nlu.validation import ResultatValidation, completer_spec, valider_spec
@@ -26,36 +17,7 @@ class ExtractionError(RuntimeError):
 
 
 # --------------------------------------------------------------------------- #
-# Mode hors-ligne : corpus de specs de reference
-# --------------------------------------------------------------------------- #
-@lru_cache(maxsize=1)
-def _corpus_hors_ligne() -> dict[str, RapportSpec]:
-    corpus: dict[str, RapportSpec] = {}
-    if not FIXTURES_DIR.exists():
-        return corpus
-    for chemin in sorted(FIXTURES_DIR.glob("*.json")):
-        donnees = json.loads(chemin.read_text(encoding="utf-8"))
-        description = donnees.get("description_metier", "")
-        spec = donnees.get("spec_attendu")
-        if description and spec:
-            corpus[normaliser(description)] = RapportSpec.model_validate(spec)
-    return corpus
-
-
-def _extraire_hors_ligne(description: str) -> RapportSpec:
-    corpus = _corpus_hors_ligne()
-    spec = corpus.get(normaliser(description))
-    if spec is None:
-        raise ExtractionError(
-            "Mode hors-ligne : aucun besoin de reference ne correspond a cette "
-            "description. Configurez GEMINI_API_KEY dans .env pour un appel reel, "
-            "ou ajoutez une fixture dans tests/fixtures/."
-        )
-    return spec.model_copy(deep=True)
-
-
-# --------------------------------------------------------------------------- #
-# Mode en ligne : appel Gemini
+# Appel Gemini
 # --------------------------------------------------------------------------- #
 def _nettoyer_json(texte: str) -> str:
     """Retire un eventuel encadrement Markdown ```json ... ``` autour du JSON."""
@@ -222,8 +184,7 @@ def _extraire_en_ligne(
             "Le palier gratuit Google AI Studio est limite a 20 requetes/jour et par "
             "modele.\n"
             "Options : attendre la reinitialisation, ajouter des modeles dans "
-            "GEMINI_MODELES_SECOURS, utiliser une autre cle, ou travailler hors-ligne "
-            "(--offline / AUTOREPORT_OFFLINE=1).\n"
+            "GEMINI_MODELES_SECOURS ou utiliser une autre cle.\n"
             "Detail : " + (incidents[-1] if incidents else "")
         )
 
@@ -242,14 +203,9 @@ def extraire_spec(
     *,
     settings: Settings | None = None,
     dico: DataDictionary | None = None,
-    offline: bool | None = None,
     trace_appel: dict | None = None,
 ) -> RapportSpec:
     """Extrait une RapportSpec (completee, non encore validee) d'un besoin metier.
-
-    `offline=None` -> suit la configuration (`Settings.offline`).
-    `offline=True` -> force le corpus de reference (aucun reseau).
-    `offline=False` -> force l'appel Gemini (echoue si pas de cle).
 
     `trace_appel` : dict optionnel rempli avec le modele reellement utilise, le
     mode ("structure"/"json") et les incidents rencontres.
@@ -259,19 +215,9 @@ def extraire_spec(
 
     settings = settings or load_settings()
     dico = dico or load_dictionary()
-    hors_ligne = settings.offline if offline is None else offline
-
-    if hors_ligne:
-        spec = _extraire_hors_ligne(description)
-        if trace_appel is not None:
-            trace_appel.update({"modele": None, "mode": "hors-ligne", "incidents": []})
-    else:
-        if not settings.gemini_api_key:
-            raise ExtractionError(
-                "Aucune cle GEMINI_API_KEY configuree : impossible d'appeler Gemini. "
-                "Renseignez .env ou utilisez le mode hors-ligne (offline=True)."
-            )
-        spec = _extraire_en_ligne(description, dico, settings, trace_appel)
+    if not settings.gemini_api_key:
+        raise ExtractionError("Aucune cle GEMINI_API_KEY configuree : impossible d'appeler Gemini.")
+    spec = _extraire_en_ligne(description, dico, settings, trace_appel)
 
     return completer_spec(spec)
 
@@ -281,7 +227,6 @@ def extraire_et_valider(
     *,
     settings: Settings | None = None,
     dico: DataDictionary | None = None,
-    offline: bool | None = None,
     trace_appel: dict | None = None,
 ) -> tuple[RapportSpec, ResultatValidation]:
     """Extrait puis valide contre le dictionnaire.
@@ -291,7 +236,7 @@ def extraire_et_valider(
     """
     dico = dico or load_dictionary()
     spec = extraire_spec(
-        description, settings=settings, dico=dico, offline=offline, trace_appel=trace_appel
+        description, settings=settings, dico=dico, trace_appel=trace_appel
     )
     return spec, valider_spec(spec, dico)
 

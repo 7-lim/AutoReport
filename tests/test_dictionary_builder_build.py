@@ -15,7 +15,6 @@ def test_construire_dictionnaire_csv_ecrit_json_et_rapport(tmp_path: Path):
         csv={"clients": csv_path},
         sortie=tmp_path / "out",
         nom="clients",
-        offline=True,
     )
 
     assert resultat.dictionnaire.exists()

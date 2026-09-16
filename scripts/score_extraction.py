@@ -5,7 +5,6 @@ Compare la spec produite par Gemini a la spec attendue de chaque fixture
 verifie qu'aucune spec ne reference un champ hors dictionnaire.
 
     python scripts/score_extraction.py              # appel reel a Gemini
-    python scripts/score_extraction.py --offline    # rejeu des fixtures (score parfait)
 
 Attention au quota : le palier gratuit Google AI Studio est limite a
 20 requetes/jour et par modele. Un passage complet consomme 10 requetes.
@@ -42,15 +41,11 @@ def _types(spec: RapportSpec) -> set[str]:
 
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--offline", action="store_true", help="Rejouer les fixtures (sans reseau).")
     args = p.parse_args(argv)
 
     dico = load_dictionary()
     settings = load_settings()
-    if args.offline:
-        print("Mode hors-ligne (rejeu des fixtures)\n")
-    else:
-        print(f"Modeles : {' -> '.join(settings.modeles)}\n")
+    print(f"Modeles : {' -> '.join(settings.modeles)}\n")
 
     cas = [json.loads(p.read_text("utf-8")) for p in sorted(FIXTURES_DIR.glob("[0-9]*.json"))]
     sk: list[float] = []
@@ -64,8 +59,7 @@ def main(argv: list[str] | None = None) -> int:
         t0 = time.time()
         try:
             obtenu, res = extraire_et_valider(
-                c["description_metier"], dico=dico, offline=args.offline or None,
-                trace_appel=trace,
+                c["description_metier"], dico=dico, trace_appel=trace,
             )
         except ExtractionError as exc:
             print(f"{c['id']:2d} {c['nom']:<36} ECHEC : {str(exc).splitlines()[0]}")
@@ -82,7 +76,7 @@ def main(argv: list[str] | None = None) -> int:
             problemes.append(c["nom"])
 
         print(f"{c['id']:2d} {c['nom']:<36} {'OK ' if res.ok else 'INV'} {dt:5.1f}s "
-              f" kpi={jk:.2f} dim={jd:.2f} vis={jv:.2f}  [{trace.get('modele') or 'hors-ligne'}]")
+              f" kpi={jk:.2f} dim={jd:.2f} vis={jv:.2f}  [{trace.get('modele') or 'inconnu'}]")
         if jk < 1.0:
             print(f"     kpis   attendu={sorted(attendu.kpis)}  obtenu={sorted(obtenu.kpis)}")
         if jd < 1.0:

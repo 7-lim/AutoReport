@@ -12,7 +12,6 @@ contre Gemini et compare la spec obtenue à la spec attendue :
 
 ```bash
 python scripts/score_extraction.py            # appel réel (10 requêtes)
-python scripts/score_extraction.py --offline  # rejeu des fixtures (contrôle : 1.00 partout)
 ```
 
 ## Résultats mesurés (2026-08-31)
@@ -56,5 +55,4 @@ Conséquences :
   puisque le quota est **par modèle** ;
 - au-delà, `QuotaEpuiseError` est levée avec un message explicite — le pipeline
   n'insiste jamais sur un modèle déjà à sec ;
-- **avant une démo** : vérifier le quota (`python -m nlu --online --fixture 1`) et
-  garder `--offline` comme filet (rejeu instantané des 10 besoins de référence).
+- **avant une démo** : vérifier le quota (`python -m nlu --fixture 1`).

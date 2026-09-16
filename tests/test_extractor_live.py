@@ -34,7 +34,7 @@ def test_extraction_gemini_valide_et_pertinente(fixtures_metier, dico):
 
     for cas in fixtures_metier:
         attendu = spec_depuis_fixture(cas)
-        obtenu, res = extraire_et_valider(cas["description_metier"], dico=dico, offline=False)
+        obtenu, res = extraire_et_valider(cas["description_metier"], dico=dico)
 
         assert res.ok, f"{cas['nom']} : spec invalide -> {[str(p) for p in res.erreurs]}"
 

@@ -1,0 +1,184 @@
+# Architecture du projet AutoReport
+
+## 1. Vue d'ensemble
+
+AutoReport transforme une demande métier en français en une première maquette de
+rapport Power BI. Le pipeline ne construit pas le modèle sémantique et ne se
+connecte pas aux données de l'entreprise : il génère uniquement la couche rapport
+PBIR, qui sera ouverte à côté d'un modèle Power BI existant.
+
+```text
+Besoin métier en français
+          |
+          v
+  nlu/ : extraction structurée par Gemini
+          |
+          v
+  validation contre data_dictionary/
+          |
+          v
+  binding : concepts canoniques -> noms réels du modèle
+          |
+          v
+  generator/ + templates/
+          |
+          v
+  <Nom>.Report/ + <Nom>.trace.md
+          |
+          v
+  Power BI Desktop + modèle .SemanticModel existant
+```
+
+Le dictionnaire de données est le point de couplage avec un dataset. Les prompts,
+les validations, les templates et le générateur restent génériques. Pour changer de
+dataset, il faut donc principalement remplacer ou reconstruire le dictionnaire,
+puis fournir les vrais noms de champs du modèle lors de la génération.
+
+## 2. Flux détaillé
+
+### Étape 1 : décrire les données
+
+`data_dictionary/telco_dictionary.json` expose les dimensions et mesures que l'IA
+est autorisée à utiliser. Une entrée possède une clé canonique, un libellé français,
+un type, des synonymes et éventuellement des alias techniques ou une définition DAX.
+
+Pour un nouveau modèle, `dictionary_builder/` peut lire un dossier TMDL et/ou des
+CSV, profiler les colonnes, proposer des concepts et produire un brouillon ainsi
+qu'un rapport de critique. La relecture humaine reste obligatoire avant d'utiliser
+le dictionnaire dans le pipeline principal.
+
+### Étape 2 : comprendre le besoin
+
+`nlu/extractor.py` envoie le besoin et le contexte du dictionnaire à Gemini avec une
+sortie JSON structurée. `nlu/schema.py` décrit cette sortie (`RapportSpec`) : titre,
+KPIs, dimensions, filtres et visualisations. `nlu/validation.py` refuse les clés qui
+n'existent pas dans le dictionnaire.
+
+Quand l'API Gemini n'est pas disponible, le mode fixtures rejoue les dix cas de
+`tests/fixtures/`. Ce mode est déterministe et permet de préparer une démonstration
+hors-ligne.
+
+### Étape 3 : réconcilier les noms
+
+Le LLM travaille avec des clés canoniques comme `taux_resiliation` ou `contrat`.
+Le modèle Power BI peut employer d'autres noms. `nlu/binding.py` rapproche donc les
+clés des champs réels, dans l'ordre exact, normalisé puis approché. Les champs
+introuvables, ambigus ou en collision sont signalés avant la génération.
+
+### Étape 4 : générer la couche rapport
+
+`generator/build.py` orchestre la création. `generator/visuals.py` choisit un
+template (`carte_kpi`, `bar_chart`, `line_chart` ou `table`) et y injecte les
+projections de champs. `generator/layout.py` place les visuels sur une page, tandis
+que `generator/report_files.py` écrit les fichiers PBIR et la référence au modèle
+sémantique.
+
+La sortie contient un dossier `<Nom>.Report/` et une trace Markdown. La trace permet
+de vérifier les choix de l'IA et les fichiers produits avant ouverture dans Power BI.
+Les filtres sont actuellement conservés dans la trace et doivent être ajoutés
+manuellement dans Power BI.
+
+## 3. Rôle des dossiers
+
+| Dossier | Responsabilité |
+| --- | --- |
+| `data/` | CSV source, dataset francisé et jeux de données de test. |
+| `data_dictionary/` | Dictionnaire métier utilisé comme contrat d'extraction. |
+| `dictionary_builder/` | Construction et contrôle de dictionnaires depuis TMDL ou CSV. |
+| `nlu/` | Compréhension du langage naturel, validation et réconciliation. |
+| `templates/` | Squelettes JSON des visuels PBIR. |
+| `generator/` | Assemblage des pages, visuels et métadonnées PBIR. |
+| `scripts/` | Conversion, validation, scoring et vérifications de bout en bout. |
+| `tests/` | Tests unitaires, fixtures métier et contrôles de génération. |
+| `docs/` | Cadrage, installation Power BI, démonstration et architecture. |
+| `demo-autoReport*/` | Artefacts locaux de démonstration : PBIP, modèle et rapports générés. |
+
+Les CSV, les clés API et les sorties locales de démonstration ne sont pas des
+artefacts applicatifs à versionner. Le fichier `.env` ne doit jamais être commité.
+
+## 4. Fichiers importants
+
+### Entrées et configuration
+
+- `pyproject.toml` définit le paquet Python, Python 3.11+, les dépendances et les
+  marqueurs pytest.
+- `requirements.txt` fournit l'installation classique des dépendances.
+- `README.md` contient le démarrage rapide et les commandes usuelles.
+- `CLAUDE.md` contient le cadrage projet, les contraintes Power BI et la feuille de
+  route de la démonstration.
+- `.env` contient `GEMINI_API_KEY` localement et reste hors du contrôle de version.
+
+### Compréhension et dictionnaire
+
+- `nlu/config.py` centralise les chemins et réglages Gemini.
+- `nlu/dictionary.py` charge le dictionnaire et expose ses concepts.
+- `nlu/prompt.py` construit le contexte et les consignes en français.
+- `nlu/schema.py` définit le contrat JSON de la réponse.
+- `nlu/extractor.py` gère Gemini, les modèles de repli et les fixtures.
+- `nlu/validation.py` applique le garde-fou anti-hallucination.
+- `nlu/binding.py` résout les noms canoniques vers les champs du modèle.
+- `dictionary_builder/model_reader.py` lit l'inventaire d'un modèle TMDL ou de CSV.
+- `dictionary_builder/profiler.py` calcule les informations utiles sur les colonnes.
+- `dictionary_builder/enrich.py` assemble le dictionnaire proposé.
+- `dictionary_builder/critic.py` produit les erreurs et avertissements de qualité.
+
+### Génération PBIR
+
+- `templates/*.json` sont les squelettes de visuels paramétrables.
+- `generator/fields.py` construit les projections de colonnes et mesures.
+- `generator/visuals.py` transforme une visualisation de la spec en JSON PBIR.
+- `generator/layout.py` calcule la disposition de la page.
+- `generator/report_files.py` écrit `definition.pbir`, les pages et les visuels.
+- `generator/build.py` expose l'orchestration publique et écrit la trace.
+- `generator/assets/` contient le thème Power BI réutilisé par les rapports.
+
+### Vérification
+
+- `scripts/verifier.py` exécute les contrôles principaux en une commande.
+- `scripts/valider_pbir.py` valide une sortie contre les schémas PBIR Microsoft.
+- `scripts/score_extraction.py` mesure la qualité de l'extraction sur les fixtures.
+- `scripts/score_dictionnaire.py` compare un dictionnaire généré à une référence.
+- `tests/fixtures/*.json` associent un besoin métier à une spec attendue.
+- `tests/` vérifie le contrat des schémas, le binding, l'extraction, le générateur et
+  le constructeur de dictionnaire.
+
+## 5. Commandes et points d'entrée
+
+```powershell
+# Installation
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+
+# Tests hors-ligne
+pytest
+
+# Extraction d'une fixture
+python -m nlu --offline --fixture 1
+
+# Extraction avec réconciliation des champs du CSV
+python -m nlu --fixture 1 --champs-modele data/telco_churn_fr.csv
+
+# Génération d'un rapport
+python -m generator --fixture 1 --sortie out/ --nom "Churn contrat"
+
+# Construction d'un dictionnaire depuis des CSV
+python -m dictionary_builder --csv clients=data/telecom_clients.csv `
+  --csv usage=data/telecom_usage.csv --sortie out/ --nom telecom
+
+# Vérification PBIR d'un rapport généré
+python scripts/valider_pbir.py out/Churn\ contrat.Report
+```
+
+Pour une exécution réelle Gemini, `GEMINI_API_KEY` doit être présent dans `.env`.
+Pour ouvrir le résultat, placer `<Nom>.Report/` à côté de
+`<Nom>.SemanticModel/`, puis ouvrir `definition.pbir` dans Power BI Desktop.
+
+## 6. Limites actuelles
+
+- Une seule page est générée par rapport.
+- Les filtres sont listés dans la trace mais pas encore écrits en PBIR.
+- Le modèle sémantique et ses connexions sont préparés manuellement dans Power BI.
+- La publication Power BI Service est hors périmètre de la licence actuelle.
+- Les schémas PBIR évoluent encore ; la validation et l'ouverture dans Power BI
+  Desktop restent les contrôles finaux.

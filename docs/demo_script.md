@@ -8,7 +8,7 @@ Durée cible : ~8 min. Public : manager + (idéalement) un membre de l'équipe P
 python scripts/verifier.py --online
 ```
 
-Tableau OK/NON : suite de tests, extraction (hors-ligne + Gemini réel),
+Tableau OK/NON : suite de tests, extraction Gemini,
 génération PBIR, conformité aux schémas Microsoft. Bon écran d'ouverture.
 
 ## 1. Le problème (1 min)
@@ -72,12 +72,12 @@ Le palier gratuit Google AI Studio est limité à **20 requêtes/jour et par mod
 (≈80 avec la chaîne de repli). Si le quota est épuisé, le pipeline lève une erreur
 explicite — pas un plantage — mais la démo en direct ne passera pas.
 
-**Repli** : `--offline` rejoue instantanément les 10 besoins de référence, sans
-réseau ni quota. Fixtures 1, 6 et 10 sont les plus lisibles :
+Les commandes suivantes appellent Gemini. Vérifier la clé et le quota avant la
+démonstration. Fixtures 1, 6 et 10 sont les plus lisibles :
 
 ```bash
-python -m nlu --offline --fixture 10
-python -m generator --offline --fixture 1 --sortie out/
+python -m nlu --fixture 10
+python -m generator --fixture 1 --sortie out/
 ```
 
 Voir [score_extraction.md](score_extraction.md) pour les chiffres de pertinence.

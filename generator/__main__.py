@@ -40,8 +40,6 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--nom", help="Nom du rapport (defaut : titre extrait).")
     p.add_argument("--modele", default="Telco", help="Nom du modele semantique cible (defaut : Telco).")
     p.add_argument("--champs-modele", metavar="SOURCE", help="Champs reels du modele (.csv / .txt / liste).")
-    p.add_argument("--offline", action="store_true", help="Forcer le mode hors-ligne.")
-    p.add_argument("--online", action="store_true", help="Forcer l'appel Gemini.")
     args = p.parse_args(argv)
 
     if args.fixture is not None:
@@ -51,7 +49,6 @@ def main(argv: list[str] | None = None) -> int:
     else:
         p.error("fournir une description ou --fixture N")
 
-    offline = True if args.offline else (False if args.online else None)
     champs = champs_depuis_source(args.champs_modele) if args.champs_modele else None
 
     try:
@@ -61,7 +58,6 @@ def main(argv: list[str] | None = None) -> int:
             nom_rapport=args.nom,
             modele_nom=args.modele,
             champs_modele=champs,
-            offline=offline,
         )
     except GenerationError as exc:
         print(f"ERREUR : {exc}", file=sys.stderr)

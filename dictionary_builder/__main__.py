@@ -29,7 +29,6 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--sortie", type=Path, default=Path("."))
     parser.add_argument("--nom", default="dataset")
     parser.add_argument("--langue-donnees", default="fr")
-    parser.add_argument("--offline", action="store_true")
     parser.add_argument("--max-tours", type=int, default=2)
     args = parser.parse_args(argv)
     try:
@@ -40,7 +39,6 @@ def main(argv: list[str] | None = None) -> int:
             sortie=args.sortie,
             nom=args.nom,
             langue_donnees=args.langue_donnees,
-            offline=True if args.offline else None,
             max_tours=args.max_tours,
         )
     except (FileNotFoundError, ValueError, argparse.ArgumentTypeError) as exc:
