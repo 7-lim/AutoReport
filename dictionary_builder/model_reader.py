@@ -305,6 +305,14 @@ def _dossier_definition(chemin: Path) -> Path:
     return chemin
 
 
+def _est_table_systeme(texte: str) -> bool:
+    """Ignore les tables internes generees par Power BI (notamment les dates)."""
+    return (
+        "annotation __PBI_TemplateDateTable = true" in texte
+        or "annotation __PBI_LocalDateTable = true" in texte
+    )
+
+
 def lire_modele(chemin: str | Path) -> InventaireModele:
     definition = _dossier_definition(Path(chemin))
     if not definition.is_dir():
@@ -314,13 +322,28 @@ def lire_modele(chemin: str | Path) -> InventaireModele:
 
     dossier_tables = definition / "tables"
     fichiers_tables = sorted(dossier_tables.glob("*.tmdl")) if dossier_tables.is_dir() else []
+    textes_tables = {
+        f: f.read_text(encoding="utf-8")
+        for f in fichiers_tables
+    }
+    tables_systeme = {
+        table.nom
+        for f, texte in textes_tables.items()
+        if _est_table_systeme(texte)
+        for table in [_parser_table(texte)]
+        if table is not None
+    }
     for f in fichiers_tables:
-        tm = _parser_table(f.read_text(encoding="utf-8"))
-        if tm:
+        if f in textes_tables and _est_table_systeme(textes_tables[f]):
+            continue
+        tm = _parser_table(textes_tables[f])
+        if tm and tm.nom not in tables_systeme:
             inv.tables.append(tm)
 
     for f in sorted(definition.rglob("*.tmdl")):
-        inv.relations.extend(_parser_relations(f.read_text(encoding="utf-8")))
+        for relation in _parser_relations(f.read_text(encoding="utf-8")):
+            if relation.table_de not in tables_systeme and relation.table_vers not in tables_systeme:
+                inv.relations.append(relation)
 
     modele = definition / "model.tmdl"
     if modele.is_file():

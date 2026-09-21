@@ -23,14 +23,15 @@ def _csv_mapping(values: list[str]) -> dict[str, Path]:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Construire un dictionnaire de donnees FR.")
-    source = parser.add_mutually_exclusive_group(required=True)
-    source.add_argument("--modele", type=Path, help="Dossier .SemanticModel contenant le TMDL.")
-    source.add_argument("--csv", action="append", default=[], metavar="TABLE=CHEMIN")
+    parser.add_argument("--modele", type=Path, help="Dossier .SemanticModel contenant le TMDL.")
+    parser.add_argument("--csv", action="append", default=[], metavar="TABLE=CHEMIN")
     parser.add_argument("--sortie", type=Path, default=Path("."))
     parser.add_argument("--nom", default="dataset")
     parser.add_argument("--langue-donnees", default="fr")
     parser.add_argument("--max-tours", type=int, default=2)
     args = parser.parse_args(argv)
+    if args.modele is None and not args.csv:
+        parser.error("fournir --modele, --csv, ou les deux")
     try:
         csv = _csv_mapping(args.csv) if args.csv else None
         resultat = construire_dictionnaire(

@@ -38,6 +38,7 @@ class Dimension:
     description: str
     type: str
     derive: bool
+    table: str = ""
     synonymes: tuple[str, ...] = ()
     alias: tuple[str, ...] = ()
     valeurs: tuple[Valeur, ...] = ()
@@ -67,6 +68,7 @@ class Mesure:
     type: str
     format: str
     definition_dax: str
+    table: str = ""
     colonnes_sources: tuple[str, ...] = ()
     synonymes: tuple[str, ...] = ()
     alias: tuple[str, ...] = ()
@@ -176,6 +178,7 @@ def _construire(brut: dict) -> DataDictionary:
                 description=d.get("description", ""),
                 type=d.get("type", "categoriel"),
                 derive=bool(d.get("derive", False)),
+                table=d.get("table", ""),
                 synonymes=tuple(d.get("synonymes", [])),
                 alias=tuple(d.get("alias", [])),
                 valeurs=tuple(
@@ -198,6 +201,7 @@ def _construire(brut: dict) -> DataDictionary:
                 type=m.get("type", "decimal"),
                 format=m.get("format", ""),
                 definition_dax=m.get("definition_dax", ""),
+                table=m.get("table", ""),
                 colonnes_sources=tuple(m.get("colonnes_sources", [])),
                 synonymes=tuple(m.get("synonymes", [])),
                 alias=tuple(m.get("alias", [])),

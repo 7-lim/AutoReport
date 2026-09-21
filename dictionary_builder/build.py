@@ -71,8 +71,8 @@ def construire_dictionnaire(
     max_tours: int = 2,
 ) -> ResultatConstruction:
     """Construit le brouillon JSON et le rapport Markdown."""
-    if (modele is None) == (not csv):
-        raise ValueError("Fournir exactement un modele TMDL ou au moins un CSV.")
+    if modele is None and not csv:
+        raise ValueError("Fournir un modele TMDL, des CSV, ou les deux.")
     if max_tours < 1:
         raise ValueError("max_tours doit etre au moins egal a 1")
 
@@ -88,7 +88,13 @@ def construire_dictionnaire(
             if not path.is_file():
                 raise FileNotFoundError(f"CSV introuvable : {path}")
         inventaire = inventaire_depuis_csv(csv_paths)
-        source = ", ".join(f"{table}={path}" for table, path in csv_paths.items())
+
+    for path in csv_paths.values():
+        if not path.is_file():
+            raise FileNotFoundError(f"CSV introuvable : {path}")
+    source_parts = ([str(modele)] if modele is not None else [])
+    source_parts.extend(f"{table}={path}" for table, path in csv_paths.items())
+    source = ", ".join(source_parts)
 
     profils = profiler_tables(csv_paths) if csv_paths else {}
     trace: dict = {}

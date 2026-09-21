@@ -13,6 +13,8 @@ from nlu.schema import Visualisation
 from generator.errors import GenerationVisuelError
 from generator.fields import (
     entite,
+    entite_dimension,
+    entite_mesure,
     nom_reel_dimension,
     nom_reel_mesure,
     projection_colonne,
@@ -93,36 +95,44 @@ def construire_visuel(
     visuel["visual"]["visualType"] = visual_type
 
     mesures = [nom_reel_mesure(m, dico, binding) for m in v.mesures]
+    mesures_avec_entite = [
+        (entite_mesure(m, dico), nom_reel_mesure(m, dico, binding))
+        for m in v.mesures
+    ]
 
     if type_spec == "carte_kpi":
         query_state = {
-            "Values": {"projections": [projection_mesure(entity, m) for m in mesures]}
+            "Values": {
+                "projections": [projection_mesure(table, m) for table, m in mesures_avec_entite]
+            }
         }
     elif type_spec == "table":
         # tableEx : un seul role "Values", colonnes d'abord puis mesures.
         projections = [
-            projection_colonne(entity, nom_reel_dimension(champ, binding))
+            projection_colonne(entite_dimension(champ, dico), nom_reel_dimension(champ, binding))
             for champ in (v.axe, v.legende)
             if champ
         ]
-        projections += [projection_mesure(entity, m) for m in mesures]
+        projections += [projection_mesure(table, m) for table, m in mesures_avec_entite]
         query_state = {"Values": {"projections": projections}}
     else:
         query_state = {}
         if v.axe:
             colonne = nom_reel_dimension(v.axe, binding)
             query_state["Category"] = {
-                "projections": [projection_colonne(entity, colonne, active=True)]
+                "projections": [projection_colonne(entite_dimension(v.axe, dico), colonne, active=True)]
             }
         if v.legende:
             query_state["Series"] = {
-                "projections": [projection_colonne(entity, nom_reel_dimension(v.legende, binding))]
+                "projections": [projection_colonne(entite_dimension(v.legende, dico), nom_reel_dimension(v.legende, binding))]
             }
-        query_state["Y"] = {"projections": [projection_mesure(entity, m) for m in mesures]}
+        query_state["Y"] = {
+            "projections": [projection_mesure(table, m) for table, m in mesures_avec_entite]
+        }
 
     query: dict = {"queryState": query_state}
     if mesures:
-        query["sortDefinition"] = tri_par_mesure(entity, mesures[0])
+        query["sortDefinition"] = tri_par_mesure(mesures_avec_entite[0][0], mesures[0])
     visuel["visual"]["query"] = query
 
     _poser_titre(visuel, v.titre)

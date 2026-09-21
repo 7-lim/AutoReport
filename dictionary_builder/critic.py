@@ -67,7 +67,10 @@ def _verifier_alias_uniques(dico: DictionnaireDico) -> list[ProblemeCritique]:
             if not cle:
                 continue
             avant = proprietaire.get(cle)
-            if avant and avant != (d.table, d.champ):
+            # Un meme champ peut exister dans plusieurs tables reliees
+            # (`customer_id`, `telecom_partner`). Seuls les alias de concepts
+            # differents restent ambigus.
+            if avant and avant[1] != d.champ:
                 problemes.append(ProblemeCritique(
                     NIVEAU_ERREUR, f"alias[{alias!r}]",
                     f"alias ambigu : partage entre {avant} et {(d.table, d.champ)}",
@@ -80,7 +83,7 @@ def _verifier_alias_uniques(dico: DictionnaireDico) -> list[ProblemeCritique]:
             if not cle:
                 continue
             avant = proprietaire.get(cle)
-            if avant and avant != (m.table, m.cle):
+            if avant and avant[1] != m.cle:
                 problemes.append(ProblemeCritique(
                     NIVEAU_ERREUR, f"alias[{alias!r}]",
                     f"alias ambigu : partage entre {avant} et {(m.table, m.cle)}",

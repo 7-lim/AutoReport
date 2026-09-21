@@ -3,7 +3,7 @@ AUTOREPORT - POC
 De la description metier en francais a une ebauche de rapport Power BI generee
 automatiquement
 ================================================================================
-Document de synthese - a jour du 2026-09-15
+Document de synthese - a jour du 2026-09-21
 Auteur : 7layemm@gmail.com
 Contexte : projet de fin d'etudes / mission entreprise (secteur telecom, contexte
 Orange France). Demonstration au manager prevue a 2 semaines du demarrage.
@@ -28,9 +28,11 @@ toute premiere ebauche. Le rapport genere est ensuite relu, corrige et publie
 par l'equipe Power BI, comme aujourd'hui.
 
 Etat : la chaine complete fonctionne de bout en bout. L'extraction IA a ete
-mesuree sur 10 besoins types (aucune invention de champ, ~7,5 s par besoin). Un
-rapport genere a ete ouvert dans Power BI Desktop avec les vraies valeurs du jeu
-de donnees. 171 tests automatises passent.
+mesuree sur 10 besoins types (aucune invention de champ, ~7,5 s par besoin). Le
+modele TelecomChurn multi-table a ete ouvert dans Power BI Desktop et plusieurs
+rapports generes ont ete valides avec les vraies donnees. La generation accepte
+maintenant un dictionnaire JSON personnalise et preserve les entites Power BI
+reelles dans les projections PBIR.
 
 Gain attendu : faire passer la premiere ebauche d'un rapport de "quelques heures
 de travail manuel" a "une phrase + quelques minutes de relecture".
@@ -138,14 +140,10 @@ vient se brancher sur un modele existant.
       - Specs problematiques ......... 0 / 10
       - Latence ..................... ~7,5 s / besoin
 
-4.5 Mode hors-ligne (filet de securite pour la demo)
-  Sans cle API, le pipeline rejoue des "fixtures" (10 besoins de reference + leur
-  spec) de facon instantanee et deterministe. Une demo peut donc tourner meme
-  sans reseau ou quota epuise.
-
-4.6 Contrainte d'exploitation : quotas du palier gratuit
+4.5 Contrainte d'exploitation : quotas du palier gratuit
   - Palier gratuit Google AI Studio : 20 requetes / jour / modele.
-  - Le quota etant PAR modele, la chaine de repli donne ~80 requetes/jour.
+  - Le quota etant PAR modele, la chaine de repli peut couvrir plusieurs modeles
+    (environ 6 modeles configures, selon leur disponibilite).
   - Au-dela : une erreur explicite (QuotaEpuiseError) est levee, le pipeline
     n'insiste pas sur un modele deja a sec.
   - Pieges rencontres et documentes : Google retire des modeles sans preavis
@@ -157,12 +155,14 @@ vient se brancher sur un modele existant.
 5. LE PRINCIPE DE CONCEPTION CLE : LE DICTIONNAIRE DE DONNEES
 --------------------------------------------------------------------------------
 
-Le dictionnaire de donnees (data_dictionary/telco_dictionary.json) est le SEUL
-fichier couple au jeu de donnees. Tout le reste du code (comprehension IA,
-templates, generateur) est generique.
+Le dictionnaire de donnees est specifique a un modele semantique. Un meme
+dictionnaire peut alimenter plusieurs rapports sur ce modele. Pour un nouveau
+modele, on reconstruit ou remplace son dictionnaire approuve ; le code, les
+templates et le generateur restent generiques.
 
-Consequence pratique : pour brancher le pipeline sur un VRAI dataset de
-l'entreprise, on remplace ce seul fichier. On ne reecrit pas la logique.
+Consequence pratique : pour brancher le pipeline sur un VRAI modele de
+l'entreprise, on reconstruit son dictionnaire approuve et on le fournit au
+generateur avec `--dictionnaire`. On ne reecrit pas la logique du pipeline.
 
 Contenu du dictionnaire, par concept :
   - nom canonique (ce que produit l'IA, ce que valide le garde-fou) ;
@@ -187,14 +187,13 @@ ambiguites, collisions.
 6. ARCHITECTURE DU PIPELINE (6 ETAPES)
 --------------------------------------------------------------------------------
 
-  [1] Dictionnaire de donnees (JSON)
+    [1] Dictionnaire de donnees (JSON)
       Decrit la "surface interrogeable" d'un modele : mesures + dimensions, en
-      francais. Seul fichier a remplacer pour changer de dataset.
+      francais. Un dictionnaire approuve est associe a chaque modele.
 
   [2] Modele semantique Power BI  <-- PREREQUIS, pas une sortie du pipeline
-      Tables, mesures, connexions aux sources. Ouvert MANUELLEMENT dans Power BI
-      Desktop. Pour la demo : petit modele Telco construit une fois a la main.
-      En reel : le modele de l'equipe, ouvert tel quel.
+      Tables, relations, mesures, connexions aux sources. Ouvert MANUELLEMENT
+      dans Power BI Desktop. Pour la demo TelecomChurn : trois tables reliees.
 
   [3] Comprehension IA (Gemini, sortie structuree)
       Besoin FR + dictionnaire -> spec JSON (KPIs, dimensions, filtres, visuels).
@@ -245,6 +244,14 @@ Desktop) :
     d'abonnes a la sauvegarde en ligne ;
   - 2 colonnes calculees : tranche_anciennete, nombre_services.
 
+Modele multi-table TelecomChurn (TelecomChurn.pbip) :
+  - tables `clients`, `usage` et `operateurs` ;
+  - relations `usage.customer_id -> clients.customer_id` et
+    `clients.telecom_partner -> operateurs.telecom_partner` ;
+  - mesures DAX de churn, age, salaire et usage (appels, SMS, donnees) ;
+  - dictionnaire genere avec TMDL + CSV :
+    `out/telecom_churn_dictionary.draft.json`.
+
 
 --------------------------------------------------------------------------------
 8. ETAT D'AVANCEMENT
@@ -255,7 +262,7 @@ Desktop) :
   [x] 10 besoins types + spec attendue (tests/fixtures/)
   [x] Comprehension IA : prompt FR, schema JSON strict, validation, CLI
       (python -m nlu)
-  [x] Extraction Gemini + mode hors-ligne (rejeu des fixtures)
+  [x] Extraction Gemini avec chaine de modeles de repli
   [x] Reconciliation concept <-> colonne reelle (nlu/binding.py)
   [x] Generation PBIR : templates + generateur, CLI (python -m generator)
   [x] Conformite aux schemas PBIR officiels de Microsoft
@@ -266,8 +273,12 @@ Desktop) :
   [x] Bout-en-bout sur un besoin inedit (besoin -> Gemini -> PBIR valide)
   [x] Score de pertinence mesure sur les 10 besoins (voir section 4.4)
   [x] Suite de tests automatisee hors-ligne (tests deterministes)
-  [x] Modele de demo complet : 9 mesures + 2 colonnes calculees chargees sans
-      erreur dans Power BI Desktop
+  [x] Modele de demo TelecomChurn multi-table charge sans erreur dans Power BI
+      Desktop, avec relations et mesures
+  [x] Generation TelecomChurn avec `--dictionnaire` et projections PBIR
+      vers `clients`, `usage` et `operateurs`
+  [x] Rapports TelecomChurn valides : churn par operateur, SMS par genre,
+      age par ville et carte KPI
 
   EN COURS
   [~] Controle visuel final des rapports generes pour les 10 besoins (les
@@ -284,8 +295,7 @@ Desktop) :
 9. CE QUI RESTE (SEMAINE 2)
 --------------------------------------------------------------------------------
 
-  - Integration bout-en-bout finalisee : description en entree, PBIP en sortie,
-    ouverture et verification systematique dans Power BI Desktop sur les 10 cas.
+  - Controle visuel final des rapports generes sur les cas de demonstration.
   - Passe de tests / score de pertinence, corrections des ecarts.
   - Polish : script ou petite interface de demo, trace lisible soignee.
   - Preparation de la demo : repetition + note d'une page sur les limites
@@ -315,8 +325,8 @@ Desktop) :
     l'equipe Power BI (par conception).
 
   IA
-  - Quota gratuit : 20 requetes / jour / modele (~80/jour avec la chaine de
-    repli). Au-dela : erreur explicite, filet hors-ligne disponible.
+  - Quota gratuit : 20 requetes / jour / modele. La chaine de repli repartit les
+    tentatives entre plusieurs modeles, mais ne supprime pas les limites de quota.
   - Google peut retirer un modele sans preavis -> chaine de repli obligatoire.
 
   TECHNO
@@ -338,10 +348,13 @@ Desktop) :
   - Publication automatique vers un workspace Power BI Service via API REST
     Power BI / Fabric (necessite une licence Pro / PPU / Fabric).
   - Test sur un VRAI dataset de l'entreprise par un membre de l'equipe Power BI.
-    Ne devrait necessiter que le remplacement du dictionnaire de donnees.
+    Necessitera la construction et la validation du dictionnaire du modele, puis
+    son utilisation avec `--dictionnaire`.
   - Hebergement du pipeline sur un serveur de l'entreprise si le POC est valide.
   - Ecriture des filtres et du multi-pages directement dans le PBIR.
   - Interface web legere pour saisir le besoin et recuperer le rapport.
+  - Securite applicative : ne transmettre au LLM que les metadonnees autorisees,
+    proteger les donnees sensibles, les logs et les traces.
 
 
 --------------------------------------------------------------------------------
@@ -356,23 +369,25 @@ Desktop) :
     python scripts/franciser_dataset.py   (genere data/telco_churn_fr.csv)
 
   Comprehension IA seule :
-    python -m nlu --offline --fixture 1        (rejeu, sans reseau)
+    python -m nlu --fixture 1                  (appel Gemini sur une fixture)
     python -m nlu "Taux de resiliation par type de contrat"   (appel Gemini reel)
 
   Generation du rapport PBIR :
     python -m generator --fixture 1 --sortie out/ --nom "Churn contrat"
     python -m generator "mon besoin en francais" --sortie out/ --nom "Mon rapport"
+    python -m generator `
+      "Analysez le taux de resiliation par operateur telecom" `
+      --dictionnaire out/telecom_churn_dictionary.draft.json `
+      --sortie demo-autoReport2/ --nom "Churn telecom" --modele TelecomChurn
     -> produit out/<Nom>.Report/ + out/<Nom>.trace.md
     -> placer le dossier a cote de <modele>.SemanticModel/ puis ouvrir
        out/<Nom>.Report/definition.pbir dans Power BI Desktop.
 
   Tout verifier en une commande :
-    python scripts/verifier.py            (tests + extraction + generation +
-                                           conformite schemas, tout hors-ligne)
-    python scripts/verifier.py --online   (+ 1 appel reel a Gemini)
+    python scripts/verifier.py            (verification du pipeline)
 
   Tests :
-    pytest                                (suite hors-ligne, 171 tests)
+    pytest                                (suite de tests deterministes)
     python scripts/score_extraction.py    (score detaille, 10 requetes Gemini)
 
 
@@ -390,7 +405,7 @@ Desktop) :
     telco_churn_fr.csv                     genere (non versionne)
     telecom_*.csv             jeux de donnees telecom de test (non versionnes)
   data_dictionary/
-    telco_dictionary.json   SEUL fichier a remplacer pour changer de dataset
+    telco_dictionary.json   dictionnaire de reference du modele Telco
   scripts/
     franciser_dataset.py    CSV EN -> CSV FR (colonnes + valeurs)
     split_telecom.py         decoupe les CSV telecom de test en tables
@@ -412,7 +427,7 @@ Desktop) :
     dictionary.py            chargement et acces au dictionnaire de donnees
     schema.py                modele RapportSpec et types de visuels
     prompt.py                prompt FR transmis au LLM
-    extractor.py             extraction Gemini, fallback et mode fixtures
+    extractor.py             extraction Gemini et chaine de modeles de repli
     validation.py             garde-fou des cles produites par le LLM
     binding.py               reconciliation concept canonique <-> colonne reelle
     __main__.py              CLI python -m nlu

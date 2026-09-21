@@ -14,6 +14,7 @@ import sys
 
 from nlu.binding import champs_depuis_source
 from nlu.config import FIXTURES_DIR
+from nlu.dictionary import load_dictionary
 
 from generator.build import GenerationError, generer_depuis_besoin
 
@@ -39,6 +40,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--sortie", required=True, metavar="DOSSIER", help="Dossier de sortie.")
     p.add_argument("--nom", help="Nom du rapport (defaut : titre extrait).")
     p.add_argument("--modele", default="Telco", help="Nom du modele semantique cible (defaut : Telco).")
+    p.add_argument(
+        "--dictionnaire", metavar="FICHIER",
+        help="Dictionnaire JSON a utiliser (defaut : data_dictionary/telco_dictionary.json).",
+    )
     p.add_argument("--champs-modele", metavar="SOURCE", help="Champs reels du modele (.csv / .txt / liste).")
     args = p.parse_args(argv)
 
@@ -50,6 +55,7 @@ def main(argv: list[str] | None = None) -> int:
         p.error("fournir une description ou --fixture N")
 
     champs = champs_depuis_source(args.champs_modele) if args.champs_modele else None
+    dico = load_dictionary(args.dictionnaire) if args.dictionnaire else None
 
     try:
         res = generer_depuis_besoin(
@@ -58,6 +64,7 @@ def main(argv: list[str] | None = None) -> int:
             nom_rapport=args.nom,
             modele_nom=args.modele,
             champs_modele=champs,
+            dico=dico,
         )
     except GenerationError as exc:
         print(f"ERREUR : {exc}", file=sys.stderr)

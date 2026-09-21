@@ -21,7 +21,23 @@ TABLE_PAR_DEFAUT = "Clients"
 
 
 def entite(dico: DataDictionary) -> str:
-    return (dico.modele_semantique.get("table") or TABLE_PAR_DEFAUT).strip()
+    modele = dico.modele_semantique
+    if modele.get("table"):
+        return str(modele["table"]).strip()
+    tables = modele.get("tables") or []
+    if tables:
+        return str(tables[0].get("nom") or TABLE_PAR_DEFAUT).strip()
+    return TABLE_PAR_DEFAUT
+
+
+def entite_dimension(champ: str, dico: DataDictionary) -> str:
+    dimension = dico.get_dimension(champ)
+    return dimension.table or entite(dico) if dimension else entite(dico)
+
+
+def entite_mesure(cle: str, dico: DataDictionary) -> str:
+    mesure = dico.get_mesure(cle)
+    return mesure.table or entite(dico) if mesure else entite(dico)
 
 
 def nom_reel_dimension(champ: str, binding: Binding | None = None) -> str:

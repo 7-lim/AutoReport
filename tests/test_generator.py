@@ -216,3 +216,28 @@ def test_cli_rejette_offline_option(tmp_path):
 
     with pytest.raises(SystemExit):
         main(["--fixture", "3", "--sortie", str(tmp_path), "--offline", "--nom", "CliTest"])
+
+
+def test_cli_accepte_dictionnaire_personnalise(tmp_path, dico, monkeypatch):
+    from generator.__main__ import main
+
+    chemin = tmp_path / "dictionnaire.json"
+    chemin.write_text(
+        __import__("json").dumps({
+            "modele_semantique": {"table": "Clients"},
+            "dimensions": [],
+            "mesures": [],
+        }),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr("generator.__main__._fixture", lambda _: "besoin")
+    monkeypatch.setattr(
+        "generator.__main__.generer_depuis_besoin",
+        lambda description, **kwargs: (_ for _ in ()).throw(SystemExit(0)),
+    )
+    with pytest.raises(SystemExit) as exc:
+        main([
+            "--fixture", "1", "--sortie", str(tmp_path),
+            "--dictionnaire", str(chemin),
+        ])
+    assert exc.value.code == 0

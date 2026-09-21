@@ -20,7 +20,9 @@ Pour comprendre le flux, les dossiers et le rôle des fichiers, voir
 | Templates PBIR + génération du dossier `<Nom>.Report/` (`generator/`) | fait |
 | Conformité aux schémas PBIR Microsoft (`scripts/valider_pbir.py`) | vérifiée |
 | Ouverture dans Power BI Desktop (fixture 1, 2 visuels, vraies valeurs) | vérifiée le 2026-09-01 |
-| Modèle sémantique de démo complet (9 mesures + 2 colonnes calculées) | en cours |
+| Modèle sémantique TelecomChurn multi-table (clients, usage, operateurs + relations) | fait |
+| Génération avec dictionnaire JSON personnalisé (`--dictionnaire`) | fait |
+| Projections PBIR multi-tables avec entités réelles | fait |
 
 ## Installation
 
@@ -70,14 +72,36 @@ Produit `out/<Nom>.Report/` (couche rapport PBIR) + `out/<Nom>.trace.md`. Placer
 dossier à côté de `<modèle>.SemanticModel/`, puis ouvrir
 `out/<Nom>.Report/definition.pbir` dans Power BI Desktop.
 
+Pour un modèle différent, fournir son dictionnaire et son nom PBIP :
+
+```powershell
+python -m generator `
+  "Analysez le taux de resiliation et la consommation moyenne de donnees par operateur telecom." `
+  --dictionnaire "out/telecom_churn_dictionary.draft.json" `
+  --sortie "demo-autoReport2" `
+  --nom "Analyse churn telecom" `
+  --modele TelecomChurn
+```
+
+Le texte métier doit correspondre aux concepts présents dans le dictionnaire utilisé.
+Les fixtures historiques concernent le modèle Telco et ne sont pas interchangeables
+avec le modèle TelecomChurn.
+
 ### Construire un dictionnaire depuis un modèle ou des CSV
 
-Le constructeur lit un modèle sémantique TMDL (et ses CSV facultatifs) ou un jeu
-de CSV sans modèle. Il produit un brouillon JSON et un rapport de contrôle :
+Le constructeur lit un modèle sémantique TMDL, ses CSV de profilage facultatifs,
+ou un jeu de CSV sans modèle. Il produit un brouillon JSON et un rapport de contrôle :
 
 ```bash
 python -m dictionary_builder --modele demo-autoReport/Teleco.SemanticModel `
   --sortie out/ --nom telco
+
+python -m dictionary_builder `
+  --modele demo-autoReport2/TelecomChurn.SemanticModel `
+  --csv clients=data/telecom_clients.csv `
+  --csv usage=data/telecom_usage.csv `
+  --csv operateurs=data/telecom_operateurs.csv `
+  --sortie out/ --nom telecom_churn --langue-donnees en
 
 python -m dictionary_builder --csv clients=data/clients.csv `
   --sortie out/ --nom clients --langue-donnees en
@@ -122,8 +146,10 @@ Résultats mesurés et pièges de l'API Gemini (modèles retirés, 503, quota gr
 
 ## Principe de conception
 
-Le **dictionnaire de données** (`data_dictionary/telco_dictionary.json`) est le
-seul artefact couplé au dataset. Changer de dataset = remplacer ce fichier.
+Le **dictionnaire de données** est spécifique à un modèle sémantique. Un même
+dictionnaire peut alimenter plusieurs rapports sur ce modèle ; changer de modèle
+implique de fournir ou reconstruire son dictionnaire approuvé. Le code, les
+templates et le générateur restent génériques.
 
 - Le LLM raisonne sur des **clés canoniques** et ne peut produire que des champs du
   dictionnaire (garde-fou anti-hallucination).
@@ -133,3 +159,23 @@ seul artefact couplé au dataset. Changer de dataset = remplacer ce fichier.
   non-trouvés, ambiguïtés et collisions.
 - Le pipeline **ne télécharge aucune donnée** et **ne gère aucune connexion** : le
   modèle sémantique est ouvert manuellement dans Power BI Desktop.
+
+## Démo multi-table TelecomChurn
+
+Le modèle de démonstration `demo-autoReport2/TelecomChurn.pbip` contient les tables
+`clients`, `usage` et `operateurs`, avec les relations :
+
+```text
+usage.customer_id -> clients.customer_id
+clients.telecom_partner -> operateurs.telecom_partner
+```
+
+Le constructeur ignore les tables système cachées générées automatiquement par
+Power BI pour les dates et accepte le TMDL avec les CSV afin de combiner mesures,
+relations, valeurs et contrôles de qualité. Le guide complet est dans
+`DEMO_TELECOMCHURN_GUIDE.txt`.
+
+Les visualisations actuellement supportées sont `carte_kpi`, `bar_chart`,
+`line_chart` et `table`. Le type est choisi par l'extraction structurée selon la
+demande métier ; un type absent du schéma, comme `pie_chart`, nécessite une
+extension du générateur.

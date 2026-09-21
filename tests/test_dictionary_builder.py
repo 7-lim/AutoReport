@@ -26,6 +26,7 @@ CLIENTS = REPO / "data" / "telecom_clients.csv"
 OPERATEURS = REPO / "data" / "telecom_operateurs.csv"
 USAGE = REPO / "data" / "telecom_usage.csv"
 TELECO = REPO / "demo-autoReport" / "Teleco.SemanticModel"
+TELECOM_CHURN = REPO / "demo-autoReport2" / "TelecomChurn.SemanticModel"
 DICO_V2 = REPO / "data_dictionary" / "telco_dictionary.json"
 
 besoin_telecom = pytest.mark.skipif(
@@ -184,6 +185,19 @@ def test_lire_modele_teleco():
     derivees = {c.nom for c in clients.colonnes if c.calculee}
     assert derivees == {"tranche_anciennete", "nombre_services"}
     assert inv.relations == []
+
+
+@pytest.mark.skipif(not TELECOM_CHURN.is_dir(), reason="modele TelecomChurn absent")
+def test_lire_modele_ignore_tables_systeme_power_bi():
+    inv = lire_modele(TELECOM_CHURN)
+    assert set(inv.noms_tables()) == {"clients", "operateurs", "usage"}
+    assert {
+        (r.table_de, r.colonne_de, r.table_vers, r.colonne_vers)
+        for r in inv.relations
+    } == {
+        ("usage", "customer_id", "clients", "customer_id"),
+        ("clients", "telecom_partner", "operateurs", "telecom_partner"),
+    }
 
 
 # --------------------------------------------------------------------------- #

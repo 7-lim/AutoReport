@@ -70,6 +70,21 @@ def test_alias_ambigu_detecte():
     assert any("ambigu" in p.message for p in res.erreurs)
 
 
+def test_alias_identique_accepte_pour_un_meme_concept_sur_deux_tables():
+    dico = DictionnaireDico.model_validate({
+        "modele_semantique": {"tables": [
+            {"nom": "clients"}, {"nom": "usage"},
+        ], "relations": []},
+        "dimensions": [
+            {"table": "clients", "champ": "customer_id", "libelle": "Client", "alias": ["customer_id"]},
+            {"table": "usage", "champ": "customer_id", "libelle": "Client", "alias": ["customer_id"]},
+        ],
+        "mesures": [],
+    })
+    res = critiquer(dico)
+    assert not any("alias" in p.chemin and "ambigu" in p.message for p in res.erreurs)
+
+
 def test_completude_marque_corrigible():
     dico = DictionnaireDico.model_validate(_dico_minimal(dimensions=[
         {"table": "clients", "champ": "ville", "libelle": "", "description": "", "type": "categoriel"},
