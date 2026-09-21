@@ -19,7 +19,7 @@ Pour comprendre le flux, les dossiers et le rôle des fichiers, voir
 | Réconciliation concept ↔ nom de colonne réel (`nlu/binding.py`) | fait |
 | Templates PBIR + génération du dossier `<Nom>.Report/` (`generator/`) | fait |
 | Conformité aux schémas PBIR Microsoft (`scripts/valider_pbir.py`) | vérifiée |
-| Ouverture dans Power BI Desktop (fixture 1, 2 visuels, vraies valeurs) | vérifiée le 2026-09-01 |
+| Ouverture dans Power BI Desktop (fixture 1, 2 visuels, vraies valeurs) | vérifiée |
 | Modèle sémantique TelecomChurn multi-table (clients, usage, operateurs + relations) | fait |
 | Génération avec dictionnaire JSON personnalisé (`--dictionnaire`) | fait |
 | Projections PBIR multi-tables avec entités réelles | fait |
