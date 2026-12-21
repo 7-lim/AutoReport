@@ -103,6 +103,11 @@ class ReponseEnregistree(BaseModel):
     duree_s: float
     enregistre_le: str
     fin_du_prompt: str = Field(default="", description="Fin du prompt, pour relire la fiche.")
+    incidents: list[str] | None = Field(
+        default=None,
+        description="Erreurs d'API rencontrees pour ce prompt avant cette reponse "
+        "(code et nature seulement, jamais le message du serveur).",
+    )
     reponse: dict[str, Any] | None = Field(default=None, description="Reponse, si objet JSON.")
     texte: str | None = Field(default=None, description="Reponse brute, sinon.")
 
@@ -197,7 +202,13 @@ def _texte_de_reponse(reponse: Any) -> str:
 
 
 def _reponse_a_enregistrer(
-    reponse: Any, *, modele: str, avec_schema: bool, duree: float, prompt: str
+    reponse: Any,
+    *,
+    modele: str,
+    avec_schema: bool,
+    duree: float,
+    prompt: str,
+    incidents: list[str] | None = None,
 ) -> ReponseEnregistree:
     texte = _texte_de_reponse(reponse)
     try:
@@ -208,13 +219,43 @@ def _reponse_a_enregistrer(
     return ReponseEnregistree(
         fournisseur="gemini",
         modele=modele,
-        sortie="structure" if avec_schema else "json",
+        sortie=_sortie(avec_schema),
         duree_s=round(duree, 2),
         enregistre_le=date.today().isoformat(),
         fin_du_prompt=prompt.strip()[-160:],
+        incidents=incidents or None,
         reponse=objet,
         texte=None if objet is not None else texte,
     )
+
+
+def _sortie(avec_schema: bool) -> str:
+    return "structure" if avec_schema else "json"
+
+
+_LIBELLES_HTTP = {
+    "400": "requete refusee",
+    "403": "acces refuse",
+    "404": "modele introuvable",
+    "429": "quota epuise",
+    "500": "erreur serveur",
+    "503": "modele sature",
+    "504": "delai depasse",
+}
+
+
+def decrire_incident(exc: Exception) -> str:
+    """Incident d'API resume (code HTTP et nature). Le message du serveur n'est pas
+    recopie : il peut contenir des identifiants du compte."""
+    message = str(exc).strip()
+    code = message.split(maxsplit=1)[0] if message else ""
+    if code.isdigit():
+        return f"{code} {_LIBELLES_HTTP.get(code, 'erreur')}"
+    if extractor._quota_epuise(exc):
+        return "quota epuise"
+    if extractor._modele_indisponible(exc):
+        return "modele indisponible"
+    return type(exc).__name__
 
 
 class Enregistreur:
@@ -223,8 +264,9 @@ class Enregistreur:
     Sert d'abord les reponses enregistrees pour le prompt, dans l'ordre. Ensuite :
     en rejeu (`appel_reel` absent), interrompt le besoin ; en enregistrement,
     appelle le vrai LLM et garde la reponse. Les erreurs d'API (429, 503...) ne
-    sont ni enregistrees ni comptees : un appel compte quand un modele repond,
-    c'est ce qui consomme le quota.
+    sont pas rejouees ni comptees comme appels (un appel compte quand un modele
+    repond, c'est ce qui consomme le quota) ; elles sont notees, resumees, sur
+    la reponse qui les suit.
     """
 
     def __init__(
@@ -242,6 +284,8 @@ class Enregistreur:
         self.appels_reels = 0
         self.duree_rejouee = 0.0
         self.modeles: list[str] = []
+        self.incidents: list[str] = []
+        self._incidents_en_attente: dict[str, list[str]] = {}
         self.modifiee = False
 
     def appeler(self, client, types, modele, prompt, temperature, avec_schema, thinking_budget=None):
@@ -254,6 +298,7 @@ class Enregistreur:
             self.appels += 1
             self.duree_rejouee += rep.duree_s
             self.modeles.append(rep.modele)
+            self.incidents.extend(rep.incidents or [])
             return _ReponseRejouee(text=rep.texte_brut())
 
         if self.appel_reel is None:
@@ -268,9 +313,15 @@ class Enregistreur:
             )
 
         debut = time.perf_counter()
-        reponse = self.appel_reel(
-            client, types, modele, prompt, temperature, avec_schema, thinking_budget
-        )
+        try:
+            reponse = self.appel_reel(
+                client, types, modele, prompt, temperature, avec_schema, thinking_budget
+            )
+        except Exception as exc:
+            incident = f"{modele} / {_sortie(avec_schema)} : {decrire_incident(exc)}"
+            self._incidents_en_attente.setdefault(cle, []).append(incident)
+            self.incidents.append(incident)
+            raise
         duree = time.perf_counter() - debut
         if self.budget is not None:
             self.budget.utilises += 1
@@ -279,7 +330,8 @@ class Enregistreur:
         self.modeles.append(modele)
         self.fiche.reponses.setdefault(cle, []).append(
             _reponse_a_enregistrer(
-                reponse, modele=modele, avec_schema=avec_schema, duree=duree, prompt=prompt
+                reponse, modele=modele, avec_schema=avec_schema, duree=duree, prompt=prompt,
+                incidents=self._incidents_en_attente.pop(cle, None),
             )
         )
         self._servies[cle] = deja + 1
@@ -355,6 +407,7 @@ class LigneEvaluation:
     ecarts: list[str] = field(default_factory=list)
     temps_s: float = 0.0
     modeles: list[str] = field(default_factory=list)
+    incidents: list[str] = field(default_factory=list)
 
 
 def jaccard(a: set[str], b: set[str]) -> float:
@@ -435,6 +488,7 @@ def executer_mode(
     ligne.appels_llm = enregistreur.appels
     ligne.appels_reels = enregistreur.appels_reels
     ligne.modeles = list(enregistreur.modeles)
+    ligne.incidents = list(enregistreur.incidents)
     if resultat is not None:
         ligne.tours_correction = resultat.tours_correction
     return ligne, resultat
@@ -570,10 +624,11 @@ def _pertinence_txt(p: tuple[float, ...] | None) -> str:
 
 def _resume_console(i: int, n: int, ligne: LigneEvaluation) -> str:
     reels = f" (dont {ligne.appels_reels} réel(s))" if ligne.appels_reels else ""
+    incidents = f"  {len(ligne.incidents)} incident(s) API" if ligne.incidents else ""
     return (
         f"[{i:2d}/{n}] {ligne.nom:<38} spec {_cellule_spec(ligne):<19} "
         f"binding {_oui_non(ligne.binding_ok):<3}  PBIR {_cellule_pbir(ligne):<3}  "
-        f"appels {ligne.appels_llm}{reels}  {ligne.temps_s:.1f} s"
+        f"appels {ligne.appels_llm}{reels}  {ligne.temps_s:.1f} s{incidents}"
     )
 
 
@@ -693,6 +748,8 @@ def rendre_markdown(
         if l.pbir_detail:
             points.append(f"PBIR : {l.pbir_detail}")
         points.extend(f"pertinence : {e}" for e in l.ecarts)
+        if l.incidents:
+            points.append("incident(s) API : " + " ; ".join(l.incidents))
         if points:
             details = True
             L.append(f"- **{l.id:02d} {l.nom}**")

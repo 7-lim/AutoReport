@@ -51,7 +51,10 @@ def _spec_attendue(fixture_id: int) -> dict:
     return fixture["spec_attendu"]
 
 
-def _evaluer(tmp_path: Path, ids: list[int], *, enregistrer: bool = False, **kw):
+def _evaluer(
+    tmp_path: Path, ids: list[int], *, enregistrer: bool = False,
+    settings: Settings | None = None, **kw,
+):
     return ev.evaluer(
         ev.charger_fixtures_metier(ids),
         mode="pipeline",
@@ -61,7 +64,7 @@ def _evaluer(tmp_path: Path, ids: list[int], *, enregistrer: bool = False, **kw)
         dossier_enregistrements=tmp_path / "enregistrements",
         dossier_rapports=tmp_path / "rapports",
         valideur_pbir=_pbir_ok,
-        settings=_reglages() if enregistrer else None,
+        settings=settings or (_reglages() if enregistrer else None),
         afficher=lambda _texte: None,
         **kw,
     )
@@ -148,6 +151,48 @@ def test_reponses_rejouees_dans_l_ordre(tmp_path, monkeypatch):
     (rejouee,) = _evaluer(tmp_path, [1])
     assert rejouee.appels_llm == 2
     assert rejouee.spec_valide is True
+
+
+def test_incidents_notes_sur_la_reponse_puis_rejoues(tmp_path, monkeypatch):
+    """m1 hors quota, m2 repond : l'incident est resume sur la reponse de m2,
+    sans le message du serveur, et reapparait au rejeu."""
+    spec = json.dumps(_spec_attendue(1))
+
+    def repondre(client, types, modele, prompt, temperature, avec_schema, thinking_budget=None):
+        if modele == "m1":
+            raise RuntimeError("429 RESOURCE_EXHAUSTED. consumer: projects/123456789")
+        return _Reponse(spec)
+
+    monkeypatch.setattr(extractor, "_appeler_gemini", repondre)
+    reglages = Settings(gemini_api_key=CLE_TEST, gemini_model="m1", temperature=0.0,
+                        modeles_secours=("m2",), thinking_budget=0, tentatives=1)
+    (enregistree,) = _evaluer(tmp_path, [1], enregistrer=True, settings=reglages)
+    assert enregistree.incidents == ["m1 / structure : 429 quota epuise"]
+    assert enregistree.appels_llm == 1  # l'erreur 429 ne compte pas
+
+    texte = (tmp_path / "enregistrements" / FICHE_1).read_text(encoding="utf-8")
+    assert "projects/123456789" not in texte
+    ((reponse,),) = json.loads(texte)["reponses"].values()
+    assert (reponse["modele"], reponse["incidents"]) == ("m2", ["m1 / structure : 429 quota epuise"])
+
+    monkeypatch.setattr(extractor, "_appeler_gemini", _interdit)
+    (rejouee,) = _evaluer(tmp_path, [1])
+    assert rejouee.incidents == enregistree.incidents
+    assert rejouee.modeles == ["m2"]
+
+
+@pytest.mark.parametrize(
+    ("erreur", "attendu"),
+    [
+        (RuntimeError("429 RESOURCE_EXHAUSTED. projects/123456789"), "429 quota epuise"),
+        (RuntimeError("503 UNAVAILABLE. high demand"), "503 modele sature"),
+        (RuntimeError("418 I'm a teapot"), "418 erreur"),
+        (RuntimeError("resource_exhausted"), "quota epuise"),
+        (TimeoutError("The read operation timed out"), "TimeoutError"),
+    ],
+)
+def test_incident_resume_sans_message_du_serveur(erreur, attendu):
+    assert ev.decrire_incident(erreur) == attendu
 
 
 def test_plafond_d_appels_reels(tmp_path, faux_llm):
