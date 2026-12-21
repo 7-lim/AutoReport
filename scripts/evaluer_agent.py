@@ -1,0 +1,828 @@
+"""Harnais d'evaluation : un mode de generation sur les 10 besoins de reference.
+
+    python scripts/evaluer_agent.py --mode pipeline                  # rejeu, aucun appel reseau
+    python scripts/evaluer_agent.py --mode pipeline --enregistrer    # appels reels, sauvegardes
+    python scripts/evaluer_agent.py --mode pipeline --enregistrer --fixtures 1,4
+
+Pour chaque besoin : spec valide, binding OK, schema PBIR OK, tours de
+correction, appels LLM, pertinence par rapport a la spec attendue, temps.
+Tableau : out/evaluation_<mode>_<date>.md ; rapports generes et traces :
+out/evaluation_<mode>_<date>/.
+
+Reponses LLM :
+- rejeu (defaut) : servies depuis tests/enregistrements/ (une fiche par besoin,
+  indexee par l'empreinte du prompt). Aucun appel reseau.
+- --enregistrer : rejoue ce qui est deja enregistre, n'appelle le vrai LLM que
+  pour les prompts sans reponse et sauvegarde ces reponses (jamais de cle API),
+  dans la limite de --max-appels-reels.
+
+Un mode = une fonction de EXECUTEURS. `correction` (Phase 1) et `agent`
+(Phase 2) s'y ajouteront.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import re
+import sys
+import time
+from collections import Counter
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from dataclasses import dataclass, field
+from datetime import date
+from pathlib import Path
+from typing import Any
+
+from pydantic import BaseModel, Field
+
+RACINE = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(RACINE))
+
+from generator import GenerationError, generer_rapport  # noqa: E402
+from nlu import extractor  # noqa: E402
+from nlu.binding import champs_depuis_source  # noqa: E402
+from nlu.config import FIXTURES_DIR, Settings, load_settings  # noqa: E402
+from nlu.dictionary import DataDictionary, load_dictionary  # noqa: E402
+from nlu.schema import RapportSpec  # noqa: E402
+from nlu.validation import valider_spec  # noqa: E402
+
+MODES = ("pipeline", "correction", "agent")
+PHASE_DES_MODES = {"correction": "Phase 1", "agent": "Phase 2"}
+DOSSIER_ENREGISTREMENTS = RACINE / "tests" / "enregistrements"
+CHAMPS_MODELE_DEFAUT = FIXTURES_DIR / "champs_modele_telco.txt"
+FORMAT_FICHE = 1
+PLAFOND_APPELS_REELS = 15
+
+STATUT_OK = "ok"
+STATUT_ECHEC = "echec"
+STATUT_SANS_ENREGISTREMENT = "sans_enregistrement"
+STATUT_BUDGET = "budget_atteint"
+
+
+# --------------------------------------------------------------------------- #
+# Erreurs
+# --------------------------------------------------------------------------- #
+class InterruptionEvaluation(BaseException):
+    """Arrete l'execution d'un besoin : signal du harnais, pas une erreur d'API.
+
+    Derive de BaseException, comme les exceptions de controle de pytest, pour
+    traverser les `except Exception` de la chaine de repli de l'extracteur : une
+    reponse manquante ne doit pas faire essayer tous les modeles de secours.
+    """
+
+
+class EnregistrementManquant(InterruptionEvaluation):
+    """Rejeu : aucune reponse enregistree pour ce prompt."""
+
+
+class BudgetAtteint(InterruptionEvaluation):
+    """Enregistrement : plafond d'appels reels atteint."""
+
+
+class CleDetectee(RuntimeError):
+    """Une cle API apparait dans un enregistrement : ecriture refusee."""
+
+
+class ModeIndisponible(ValueError):
+    """Mode d'evaluation pas encore implemente."""
+
+
+# --------------------------------------------------------------------------- #
+# Fiches d'enregistrement (tests/enregistrements/<fixture>.json)
+# --------------------------------------------------------------------------- #
+class ReponseEnregistree(BaseModel):
+    """Une reponse LLM enregistree. Ni la cle API, ni le prompt complet."""
+
+    fournisseur: str
+    modele: str
+    sortie: str = Field(description="'structure' (schema impose) ou 'json' (JSON libre).")
+    duree_s: float
+    enregistre_le: str
+    fin_du_prompt: str = Field(default="", description="Fin du prompt, pour relire la fiche.")
+    reponse: dict[str, Any] | None = Field(default=None, description="Reponse, si objet JSON.")
+    texte: str | None = Field(default=None, description="Reponse brute, sinon.")
+
+    def texte_brut(self) -> str:
+        if self.reponse is not None:
+            return json.dumps(self.reponse, ensure_ascii=False)
+        return self.texte or ""
+
+
+class FicheEnregistrement(BaseModel):
+    """Reponses d'un besoin : empreinte du prompt -> reponses, dans l'ordre d'appel."""
+
+    format: int = FORMAT_FICHE
+    fixture: int
+    nom: str
+    reponses: dict[str, list[ReponseEnregistree]] = Field(default_factory=dict)
+
+
+def empreinte(prompt: str) -> str:
+    """Empreinte courte d'un prompt : cle de rejeu, partagee entre les modes."""
+    return hashlib.sha256(prompt.encode("utf-8")).hexdigest()[:16]
+
+
+#: motifs de cles API reconnaissables (Google AI Studio, style OpenAI, xAI)
+_MOTIFS_CLE = (
+    re.compile(r"AIza[0-9A-Za-z_\-]{35}"),
+    re.compile(r"\bsk-[A-Za-z0-9_\-]{20,}"),
+    re.compile(r"\bxai-[A-Za-z0-9]{20,}"),
+)
+
+
+def verifier_absence_de_cle(texte: str) -> None:
+    """Leve CleDetectee si une cle configuree ou un motif de cle apparait dans `texte`."""
+    for nom, valeur in os.environ.items():
+        valeur = valeur.strip()
+        if nom.upper().endswith("_API_KEY") and len(valeur) >= 8 and valeur in texte:
+            raise CleDetectee(f"la valeur de {nom} apparait dans l'enregistrement : ecriture refusee")
+    for motif in _MOTIFS_CLE:
+        if motif.search(texte):
+            raise CleDetectee("motif de cle API dans l'enregistrement : ecriture refusee")
+
+
+def chemin_fiche(dossier: Path, chemin_fixture: Path) -> Path:
+    return dossier / chemin_fixture.name
+
+
+def charger_fiche(dossier: Path, chemin_fixture: Path, fixture: dict) -> FicheEnregistrement:
+    chemin = chemin_fiche(dossier, chemin_fixture)
+    if chemin.exists():
+        return FicheEnregistrement.model_validate_json(chemin.read_text(encoding="utf-8"))
+    return FicheEnregistrement(fixture=fixture["id"], nom=fixture["nom"])
+
+
+def sauvegarder_fiche(fiche: FicheEnregistrement, chemin: Path) -> None:
+    texte = json.dumps(
+        fiche.model_dump(mode="json", exclude_none=True), ensure_ascii=False, indent=2
+    ) + "\n"
+    verifier_absence_de_cle(texte)
+    chemin.parent.mkdir(parents=True, exist_ok=True)
+    chemin.write_text(texte, encoding="utf-8")
+
+
+# --------------------------------------------------------------------------- #
+# Rejeu / enregistrement des appels LLM
+# --------------------------------------------------------------------------- #
+@dataclass
+class Budget:
+    """Plafond d'appels reels pour toute une execution du harnais."""
+
+    plafond: int
+    utilises: int = 0
+
+
+@dataclass
+class _ReponseRejouee:
+    """Imite une reponse du SDK : `_parser_reponse` lit `.parsed` puis `.text`."""
+
+    text: str
+    parsed: None = None
+
+
+def _texte_de_reponse(reponse: Any) -> str:
+    texte = getattr(reponse, "text", None)
+    if texte:
+        return texte
+    parsed = getattr(reponse, "parsed", None)
+    if isinstance(parsed, BaseModel):
+        return parsed.model_dump_json()
+    if isinstance(parsed, (dict, list)):
+        return json.dumps(parsed, ensure_ascii=False)
+    return ""
+
+
+def _reponse_a_enregistrer(
+    reponse: Any, *, modele: str, avec_schema: bool, duree: float, prompt: str
+) -> ReponseEnregistree:
+    texte = _texte_de_reponse(reponse)
+    try:
+        contenu = json.loads(extractor._nettoyer_json(texte))
+    except ValueError:
+        contenu = None
+    objet = contenu if isinstance(contenu, dict) else None
+    return ReponseEnregistree(
+        fournisseur="gemini",
+        modele=modele,
+        sortie="structure" if avec_schema else "json",
+        duree_s=round(duree, 2),
+        enregistre_le=date.today().isoformat(),
+        fin_du_prompt=prompt.strip()[-160:],
+        reponse=objet,
+        texte=None if objet is not None else texte,
+    )
+
+
+class Enregistreur:
+    """Remplace `nlu.extractor._appeler_gemini` le temps d'un besoin.
+
+    Sert d'abord les reponses enregistrees pour le prompt, dans l'ordre. Ensuite :
+    en rejeu (`appel_reel` absent), interrompt le besoin ; en enregistrement,
+    appelle le vrai LLM et garde la reponse. Les erreurs d'API (429, 503...) ne
+    sont ni enregistrees ni comptees : un appel compte quand un modele repond,
+    c'est ce qui consomme le quota.
+    """
+
+    def __init__(
+        self,
+        fiche: FicheEnregistrement,
+        *,
+        appel_reel: Callable[..., Any] | None = None,
+        budget: Budget | None = None,
+    ) -> None:
+        self.fiche = fiche
+        self.appel_reel = appel_reel
+        self.budget = budget
+        self._servies: dict[str, int] = {}
+        self.appels = 0
+        self.appels_reels = 0
+        self.duree_rejouee = 0.0
+        self.modeles: list[str] = []
+        self.modifiee = False
+
+    def appeler(self, client, types, modele, prompt, temperature, avec_schema, thinking_budget=None):
+        cle = empreinte(prompt)
+        deja = self._servies.get(cle, 0)
+        enregistrees = self.fiche.reponses.get(cle, [])
+        if deja < len(enregistrees):
+            rep = enregistrees[deja]
+            self._servies[cle] = deja + 1
+            self.appels += 1
+            self.duree_rejouee += rep.duree_s
+            self.modeles.append(rep.modele)
+            return _ReponseRejouee(text=rep.texte_brut())
+
+        if self.appel_reel is None:
+            raise EnregistrementManquant(
+                f"aucune reponse enregistree pour le prompt {cle} : le prompt ou le "
+                "dictionnaire a change, ou ce besoin n'a jamais ete enregistre "
+                "(relancer avec --enregistrer)"
+            )
+        if self.budget is not None and self.budget.utilises >= self.budget.plafond:
+            raise BudgetAtteint(
+                f"plafond de {self.budget.plafond} appel(s) reel(s) atteint (--max-appels-reels)"
+            )
+
+        debut = time.perf_counter()
+        reponse = self.appel_reel(
+            client, types, modele, prompt, temperature, avec_schema, thinking_budget
+        )
+        duree = time.perf_counter() - debut
+        if self.budget is not None:
+            self.budget.utilises += 1
+        self.appels += 1
+        self.appels_reels += 1
+        self.modeles.append(modele)
+        self.fiche.reponses.setdefault(cle, []).append(
+            _reponse_a_enregistrer(
+                reponse, modele=modele, avec_schema=avec_schema, duree=duree, prompt=prompt
+            )
+        )
+        self._servies[cle] = deja + 1
+        self.modifiee = True
+        return reponse
+
+
+@contextmanager
+def brancher(enregistreur: Enregistreur) -> Iterator[None]:
+    """Fait passer les appels LLM de l'extracteur par `enregistreur`."""
+    original = extractor._appeler_gemini
+    extractor._appeler_gemini = enregistreur.appeler
+    try:
+        yield
+    finally:
+        extractor._appeler_gemini = original
+
+
+def reglages_rejeu() -> Settings:
+    """Reglages du rejeu : aucune requete ne part, la cle factice passe le controle."""
+    return Settings(
+        gemini_api_key="rejeu-sans-reseau",
+        gemini_model="rejeu",
+        temperature=0.0,
+        modeles_secours=(),
+        thinking_budget=0,
+        tentatives=1,
+    )
+
+
+# --------------------------------------------------------------------------- #
+# Modes evalues
+# --------------------------------------------------------------------------- #
+@dataclass
+class ResultatMode:
+    """Ce qu'un mode renvoie au harnais."""
+
+    spec: RapportSpec
+    tours_correction: int = 0
+
+
+Executeur = Callable[[str, DataDictionary, Settings], ResultatMode]
+
+
+def executer_pipeline(description: str, dico: DataDictionary, settings: Settings) -> ResultatMode:
+    """Chemin historique : une extraction, sans boucle de correction."""
+    return ResultatMode(spec=extractor.extraire_spec(description, settings=settings, dico=dico))
+
+
+EXECUTEURS: dict[str, Executeur] = {"pipeline": executer_pipeline}
+
+
+# --------------------------------------------------------------------------- #
+# Mesures
+# --------------------------------------------------------------------------- #
+@dataclass
+class LigneEvaluation:
+    id: int
+    nom: str
+    statut: str = STATUT_OK
+    message: str = ""
+    spec_valide: bool | None = None
+    erreurs: list[str] = field(default_factory=list)
+    avertissements: list[str] = field(default_factory=list)
+    rapport_genere: bool = False
+    binding_ok: bool | None = None
+    pbir_ok: bool | None = None
+    pbir_detail: str = ""
+    tours_correction: int | None = None
+    appels_llm: int = 0
+    appels_reels: int = 0
+    pertinence: tuple[float, float, float] | None = None
+    ecarts: list[str] = field(default_factory=list)
+    temps_s: float = 0.0
+    modeles: list[str] = field(default_factory=list)
+
+
+def jaccard(a: set[str], b: set[str]) -> float:
+    if not a and not b:
+        return 1.0
+    return len(a & b) / len(a | b)
+
+
+def _types(spec: RapportSpec) -> set[str]:
+    return {str(getattr(v.type, "value", v.type)) for v in spec.visualisations}
+
+
+def comparer(
+    attendu: RapportSpec, obtenu: RapportSpec
+) -> tuple[tuple[float, float, float], list[str]]:
+    """Pertinence (indice de Jaccard, meme methode que scripts/score_extraction.py)
+    sur les KPIs, les dimensions et les types de visuel, et ecarts lisibles."""
+    paires = (
+        ("kpis", set(attendu.kpis), set(obtenu.kpis)),
+        ("dimensions", set(attendu.dimensions), set(obtenu.dimensions)),
+        ("visuels", _types(attendu), _types(obtenu)),
+    )
+    k, d, v = (jaccard(a, o) for _, a, o in paires)
+    ecarts = [f"{nom} attendu={sorted(a)} obtenu={sorted(o)}" for nom, a, o in paires if a != o]
+    return (k, d, v), ecarts
+
+
+Valideur = Callable[[Path], tuple[bool | None, str]]
+
+
+def valideur_pbir_microsoft() -> Valideur:
+    """Validation par scripts/valider_pbir.py ; (None, raison) si elle est impossible."""
+    dossier_scripts = str(RACINE / "scripts")
+    if dossier_scripts not in sys.path:
+        sys.path.insert(0, dossier_scripts)
+    try:
+        import valider_pbir  # type: ignore[import-not-found]
+    except SystemExit:  # jsonschema absent
+        return lambda dossier: (None, "jsonschema absent (pip install jsonschema)")
+
+    def valider(dossier: Path) -> tuple[bool | None, str]:
+        try:
+            resultats = valider_pbir.valider_dossier(dossier)
+        except Exception as exc:  # noqa: BLE001 - schemas inaccessibles (reseau, cache vide)
+            return None, f"schemas PBIR inaccessibles : {exc}"
+        erreurs = [f"{rel.as_posix()} : {e}" for rel, liste in resultats.items() for e in liste]
+        return not erreurs, "; ".join(erreurs[:3])
+
+    return valider
+
+
+def executer_mode(
+    fixture: dict,
+    *,
+    mode: str,
+    dico: DataDictionary,
+    settings: Settings,
+    enregistreur: Enregistreur,
+) -> tuple[LigneEvaluation, ResultatMode | None]:
+    """Execute le mode sur un besoin, appels LLM branches sur `enregistreur`."""
+    ligne = LigneEvaluation(id=fixture["id"], nom=fixture["nom"])
+    resultat: ResultatMode | None = None
+    debut = time.perf_counter()
+    try:
+        with brancher(enregistreur):
+            resultat = EXECUTEURS[mode](fixture["description_metier"], dico, settings)
+    except EnregistrementManquant as exc:
+        ligne.statut, ligne.message = STATUT_SANS_ENREGISTREMENT, str(exc)
+    except BudgetAtteint as exc:
+        ligne.statut, ligne.message = STATUT_BUDGET, str(exc)
+    except extractor.ExtractionError as exc:
+        ligne.statut, ligne.message = STATUT_ECHEC, str(exc).splitlines()[0]
+    except Exception as exc:  # noqa: BLE001 - un besoin en echec n'arrete pas l'evaluation
+        ligne.statut, ligne.message = STATUT_ECHEC, f"{type(exc).__name__} : {exc}"
+    duree_mode = time.perf_counter() - debut
+
+    ligne.temps_s = round(duree_mode + enregistreur.duree_rejouee, 2)
+    ligne.appels_llm = enregistreur.appels
+    ligne.appels_reels = enregistreur.appels_reels
+    ligne.modeles = list(enregistreur.modeles)
+    if resultat is not None:
+        ligne.tours_correction = resultat.tours_correction
+    return ligne, resultat
+
+
+def verifier_resultat(
+    ligne: LigneEvaluation,
+    resultat: ResultatMode,
+    fixture: dict,
+    *,
+    dico: DataDictionary,
+    champs: list[str] | None,
+    dossier_rapports: Path,
+    valideur_pbir: Valideur,
+) -> None:
+    """Controles deterministes sur la spec produite : validation, pertinence,
+    generation, binding, schemas PBIR."""
+    spec = resultat.spec
+    validation = valider_spec(spec, dico)
+    ligne.spec_valide = validation.ok
+    ligne.erreurs = [str(p) for p in validation.erreurs]
+    ligne.avertissements = [str(p) for p in validation.avertissements]
+    attendu = RapportSpec.model_validate(fixture["spec_attendu"])
+    ligne.pertinence, ligne.ecarts = comparer(attendu, spec)
+    if not validation.ok:
+        return  # generer_rapport refuse une spec invalide : erreurs deja listees
+
+    try:
+        # nom court : le generateur repete le nom (dossier + page) dans les chemins,
+        # et Windows refuse les chemins de plus de 260 caracteres
+        rapport = generer_rapport(
+            spec, dico=dico, sortie=dossier_rapports, nom_rapport=f"{fixture['id']:02d}",
+            champs_modele=champs,
+        )
+    except GenerationError as exc:
+        ligne.pbir_detail = f"generation impossible : {exc}"
+        return
+    ligne.rapport_genere = True
+    if rapport.binding is not None:
+        ligne.binding_ok = rapport.binding.ok
+    ligne.pbir_ok, ligne.pbir_detail = valideur_pbir(rapport.dossier)
+
+
+def charger_fixtures_metier(ids: list[int] | None = None) -> list[tuple[Path, dict]]:
+    """(chemin, contenu) des besoins de reference, dans l'ordre des ids demandes."""
+    tout = [
+        (chemin, json.loads(chemin.read_text(encoding="utf-8")))
+        for chemin in sorted(FIXTURES_DIR.glob("[0-9]*.json"))
+    ]
+    if not ids:
+        return tout
+    par_id = {f["id"]: (c, f) for c, f in tout}
+    inconnus = [i for i in ids if i not in par_id]
+    if inconnus:
+        raise ValueError(f"fixture(s) inconnue(s) : {inconnus} (disponibles : {sorted(par_id)})")
+    return [par_id[i] for i in ids]
+
+
+def evaluer(
+    fixtures: list[tuple[Path, dict]],
+    *,
+    mode: str,
+    enregistrer: bool,
+    dico: DataDictionary,
+    champs: list[str] | None,
+    dossier_enregistrements: Path,
+    dossier_rapports: Path,
+    valideur_pbir: Valideur,
+    plafond_appels_reels: int = PLAFOND_APPELS_REELS,
+    settings: Settings | None = None,
+    afficher: Callable[[str], None] = print,
+) -> list[LigneEvaluation]:
+    """Evalue `mode` sur chaque besoin. En enregistrement, les nouvelles reponses
+    sont sauvegardees juste apres chaque besoin, avant les controles."""
+    if mode not in EXECUTEURS:
+        raise ModeIndisponible(
+            f"mode {mode!r} pas encore disponible ({PHASE_DES_MODES.get(mode, 'inconnu')})"
+        )
+    if settings is None:
+        settings = load_settings() if enregistrer else reglages_rejeu()
+    if enregistrer and not settings.gemini_api_key:
+        raise ValueError("--enregistrer : aucune cle GEMINI_API_KEY configuree (voir .env.example)")
+
+    appel_reel = extractor._appeler_gemini if enregistrer else None
+    budget = Budget(plafond_appels_reels)
+    lignes: list[LigneEvaluation] = []
+    for i, (chemin, fixture) in enumerate(fixtures, start=1):
+        fiche = charger_fiche(dossier_enregistrements, chemin, fixture)
+        enregistreur = Enregistreur(fiche, appel_reel=appel_reel, budget=budget)
+        ligne, resultat = executer_mode(
+            fixture, mode=mode, dico=dico, settings=settings, enregistreur=enregistreur
+        )
+        if enregistreur.modifiee:
+            sauvegarder_fiche(fiche, chemin_fiche(dossier_enregistrements, chemin))
+        if resultat is not None:
+            verifier_resultat(
+                ligne, resultat, fixture, dico=dico, champs=champs,
+                dossier_rapports=dossier_rapports, valideur_pbir=valideur_pbir,
+            )
+        lignes.append(ligne)
+        afficher(_resume_console(i, len(fixtures), ligne))
+    return lignes
+
+
+# --------------------------------------------------------------------------- #
+# Restitution
+# --------------------------------------------------------------------------- #
+def _oui_non(valeur: bool | None) -> str:
+    if valeur is None:
+        return "—"
+    return "oui" if valeur else "non"
+
+
+def _cellule_spec(ligne: LigneEvaluation) -> str:
+    if ligne.statut == STATUT_SANS_ENREGISTREMENT:
+        return "sans enregistrement"
+    if ligne.statut == STATUT_BUDGET:
+        return "budget atteint"
+    if ligne.statut == STATUT_ECHEC:
+        return "échec"
+    return "oui" if ligne.spec_valide else f"non ({len(ligne.erreurs)} erreur(s))"
+
+
+def _cellule_pbir(ligne: LigneEvaluation) -> str:
+    if not ligne.rapport_genere:
+        return "—"
+    return "n/d" if ligne.pbir_ok is None else _oui_non(ligne.pbir_ok)
+
+
+def _pertinence_txt(p: tuple[float, ...] | None) -> str:
+    return " / ".join(f"{x:.2f}" for x in p) if p else "—"
+
+
+def _resume_console(i: int, n: int, ligne: LigneEvaluation) -> str:
+    reels = f" (dont {ligne.appels_reels} réel(s))" if ligne.appels_reels else ""
+    return (
+        f"[{i:2d}/{n}] {ligne.nom:<38} spec {_cellule_spec(ligne):<19} "
+        f"binding {_oui_non(ligne.binding_ok):<3}  PBIR {_cellule_pbir(ligne):<3}  "
+        f"appels {ligne.appels_llm}{reels}  {ligne.temps_s:.1f} s"
+    )
+
+
+def _relatif(chemin: Path) -> str:
+    try:
+        return chemin.resolve().relative_to(RACINE).as_posix()
+    except ValueError:
+        return chemin.as_posix()
+
+
+def evaluees(lignes: list[LigneEvaluation]) -> list[LigneEvaluation]:
+    """Besoins reellement evalues (un echec d'extraction compte ; un rejeu
+    impossible ou un plafond atteint, non)."""
+    return [l for l in lignes if l.statut in (STATUT_OK, STATUT_ECHEC)]
+
+
+def _ligne_totaux(lignes: list[LigneEvaluation]) -> list[str]:
+    faites = evaluees(lignes)
+    binding = [l.binding_ok for l in lignes if l.binding_ok is not None]
+    pbir = [l.pbir_ok for l in lignes if l.pbir_ok is not None]
+    scores = [l.pertinence or (0.0, 0.0, 0.0) for l in faites]
+    moyenne = tuple(sum(s[i] for s in scores) / len(scores) for i in range(3)) if scores else None
+    return [
+        "",
+        "**Total**",
+        f"**{sum(1 for l in faites if l.spec_valide)}/{len(faites)}**",
+        f"{sum(binding)}/{len(binding)}" if binding else "—",
+        f"{sum(pbir)}/{len(pbir)}" if pbir else "—",
+        str(sum(l.tours_correction or 0 for l in lignes)),
+        str(sum(l.appels_llm for l in lignes)),
+        _pertinence_txt(moyenne),
+        f"{sum(l.temps_s for l in lignes):.1f}",
+    ]
+
+
+def rendre_markdown(
+    lignes: list[LigneEvaluation],
+    *,
+    mode: str,
+    enregistrer: bool,
+    jour: str,
+    commande: str,
+    source_champs: str | None,
+    nb_champs: int,
+    dossier_rapports: Path,
+    dossier_enregistrements: Path,
+) -> str:
+    reels = sum(l.appels_reels for l in lignes)
+    rejoues = sum(l.appels_llm for l in lignes) - reels
+    if enregistrer:
+        source = f"enregistrement : {reels} appel(s) réel(s), {rejoues} réponse(s) rejouée(s)"
+    else:
+        source = f"rejeu de `{_relatif(dossier_enregistrements)}/` (aucun appel réseau)"
+    modeles = Counter(m for l in lignes for m in l.modeles)
+    non_evalues = len(lignes) - len(evaluees(lignes))
+
+    L = [f"# Évaluation AutoReport — mode `{mode}` — {jour}", ""]
+    L.append(f"- Réponses LLM : {source}")
+    L.append(
+        "- Modèles ayant répondu : "
+        + (", ".join(f"{m} ({n})" for m, n in modeles.most_common()) or "(aucun)")
+    )
+    if source_champs:
+        L.append(f"- Champs du modèle (binding) : `{source_champs}` ({nb_champs} champs)")
+    else:
+        L.append("- Champs du modèle (binding) : non fournis, binding non vérifié")
+    L.append(f"- Rapports générés et traces : `{_relatif(dossier_rapports)}/`")
+    L.append(f"- Commande : `{commande}`")
+    if non_evalues:
+        L.append(f"- **{non_evalues} besoin(s) non évalué(s)** (voir Détails)")
+    L.append("")
+
+    entete = ("#", "Besoin", "Spec valide", "Binding OK", "Schéma PBIR OK",
+              "Tours de correction", "Appels LLM", "Pertinence KPI / dim / visuel", "Temps (s)")
+    L.append("| " + " | ".join(entete) + " |")
+    L.append("|" + "|".join("---" for _ in entete) + "|")
+    for l in lignes:
+        cellules = [
+            f"{l.id:02d}",
+            l.nom,
+            _cellule_spec(l),
+            _oui_non(l.binding_ok),
+            _cellule_pbir(l),
+            "—" if l.tours_correction is None else str(l.tours_correction),
+            str(l.appels_llm),
+            _pertinence_txt(l.pertinence),
+            f"{l.temps_s:.1f}",
+        ]
+        L.append("| " + " | ".join(cellules) + " |")
+    L.append("| " + " | ".join(_ligne_totaux(lignes)) + " |")
+    L.append("")
+    L.append(
+        "- *Pertinence* : indice de Jaccard entre la spec obtenue et `spec_attendu` "
+        "(KPIs / dimensions / types de visuel), même méthode que `scripts/score_extraction.py`. "
+        "Total = moyenne sur les besoins évalués, un échec d'extraction compte 0."
+    )
+    L.append(
+        "- *Appels LLM* : requêtes auxquelles un modèle a répondu (ce qui consomme le "
+        "quota). Les erreurs 429/503 ne comptent pas."
+    )
+    L.append(
+        "- *Binding* : dimensions de la spec rapprochées des champs du modèle, comme le "
+        "fait `generer_rapport`."
+    )
+    L.append("- *Temps* : durée du mode ; en rejeu, latence LLM enregistrée + traitement local.")
+    L.append("")
+
+    L.append("## Détails")
+    L.append("")
+    details = False
+    for l in lignes:
+        points: list[str] = []
+        if l.message:
+            points.append(l.message)
+        points.extend(l.erreurs)
+        points.extend(l.avertissements)
+        if l.pbir_detail:
+            points.append(f"PBIR : {l.pbir_detail}")
+        points.extend(f"pertinence : {e}" for e in l.ecarts)
+        if points:
+            details = True
+            L.append(f"- **{l.id:02d} {l.nom}**")
+            L.extend(f"  - {p}" for p in points)
+    if not details:
+        L.append("- (aucun écart)")
+    return "\n".join(L) + "\n"
+
+
+# --------------------------------------------------------------------------- #
+# CLI
+# --------------------------------------------------------------------------- #
+def _ids(texte: str | None) -> list[int] | None:
+    if not texte:
+        return None
+    try:
+        return [int(t) for t in texte.split(",") if t.strip()]
+    except ValueError as exc:
+        raise ValueError(f"--fixtures attend des ids separes par des virgules : {texte!r}") from exc
+
+
+def _commande(argv: list[str]) -> str:
+    morceaux = [a if " " not in a else f'"{a}"' for a in argv]
+    return " ".join(["python scripts/evaluer_agent.py", *morceaux])
+
+
+def main(argv: list[str] | None = None) -> int:
+    argv = list(sys.argv[1:] if argv is None else argv)
+    p = argparse.ArgumentParser(
+        prog="python scripts/evaluer_agent.py",
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    p.add_argument("--mode", choices=MODES, default="pipeline", help="mode evalue (defaut : pipeline)")
+    source = p.add_mutually_exclusive_group()
+    source.add_argument(
+        "--rejouer", action="store_true",
+        help="(defaut) reponses LLM rejouees depuis les enregistrements, aucun appel reseau",
+    )
+    source.add_argument(
+        "--enregistrer", action="store_true",
+        help="appeler le vrai LLM pour les prompts sans enregistrement et sauvegarder les reponses",
+    )
+    p.add_argument("--fixtures", metavar="IDS", help="ids separes par des virgules (defaut : tous)")
+    p.add_argument(
+        "--champs-modele", metavar="SOURCE", default=str(CHAMPS_MODELE_DEFAUT),
+        help="champs reels du modele pour le binding : .csv (entete), .txt (une ligne par "
+        "nom) ou liste separee par des virgules ; '' pour ne pas verifier le binding "
+        "(defaut : tests/fixtures/champs_modele_telco.txt)",
+    )
+    p.add_argument(
+        "--max-appels-reels", type=int, default=PLAFOND_APPELS_REELS, metavar="N",
+        help="plafond d'appels reels pour toute l'execution, avec --enregistrer "
+        "(defaut : %(default)s)",
+    )
+    p.add_argument(
+        "--enregistrements", metavar="DOSSIER", default=str(DOSSIER_ENREGISTREMENTS),
+        help="dossier des enregistrements (defaut : tests/enregistrements)",
+    )
+    p.add_argument("--sortie", metavar="DOSSIER", default=str(RACINE / "out"),
+                   help="dossier du tableau et des rapports (defaut : out/)")
+    args = p.parse_args(argv)
+
+    if args.mode not in EXECUTEURS:
+        print(f"Mode {args.mode!r} pas encore disponible ({PHASE_DES_MODES[args.mode]}).",
+              file=sys.stderr)
+        return 2
+    try:
+        fixtures = charger_fixtures_metier(_ids(args.fixtures))
+    except ValueError as exc:
+        p.error(str(exc))
+
+    champs: list[str] | None = None
+    if args.champs_modele:
+        src = Path(args.champs_modele)
+        if src.suffix.lower() in {".csv", ".txt", ".list"} and not src.exists():
+            p.error(f"--champs-modele : fichier introuvable : {args.champs_modele}")
+        champs = champs_depuis_source(args.champs_modele) or None
+
+    jour = date.today().isoformat()
+    sortie = Path(args.sortie)
+    dossier_rapports = sortie / f"evaluation_{args.mode}_{jour}"
+    dossier_enregistrements = Path(args.enregistrements)
+    print(f"Mode {args.mode} sur {len(fixtures)} besoin(s) — "
+          + ("ENREGISTREMENT : appels réels au LLM pour les prompts sans réponse "
+             f"(au plus {args.max_appels_reels})" if args.enregistrer
+             else "rejeu, aucun appel réseau"))
+
+    try:
+        lignes = evaluer(
+            fixtures,
+            mode=args.mode,
+            enregistrer=args.enregistrer,
+            dico=load_dictionary(),
+            champs=champs,
+            dossier_enregistrements=dossier_enregistrements,
+            dossier_rapports=dossier_rapports,
+            valideur_pbir=valideur_pbir_microsoft(),
+            plafond_appels_reels=args.max_appels_reels,
+        )
+    except (ValueError, CleDetectee) as exc:
+        print(f"ERREUR : {exc}", file=sys.stderr)
+        return 2
+
+    tableau = sortie / f"evaluation_{args.mode}_{jour}.md"
+    tableau.parent.mkdir(parents=True, exist_ok=True)
+    tableau.write_text(
+        rendre_markdown(
+            lignes, mode=args.mode, enregistrer=args.enregistrer, jour=jour,
+            commande=_commande(argv),
+            source_champs=_relatif(Path(args.champs_modele)) if champs else None,
+            nb_champs=len(champs or []),
+            dossier_rapports=dossier_rapports,
+            dossier_enregistrements=dossier_enregistrements,
+        ),
+        encoding="utf-8",
+    )
+    faites = evaluees(lignes)
+    print(f"\nSpecs valides : {sum(1 for l in faites if l.spec_valide)}/{len(faites)}"
+          f" — appels LLM : {sum(l.appels_llm for l in lignes)}"
+          f" (dont réels : {sum(l.appels_reels for l in lignes)})")
+    print(f"Tableau : {tableau}")
+    return 0 if len(faites) == len(lignes) else 1
+
+
+if __name__ == "__main__":
+    # sortie en francais accentue : UTF-8 meme sur une console cp1252
+    for _flux in (sys.stdout, sys.stderr):
+        try:
+            _flux.reconfigure(encoding="utf-8")  # type: ignore[attr-defined]
+        except (AttributeError, ValueError):  # pragma: no cover
+            pass
+    raise SystemExit(main())
