@@ -62,6 +62,29 @@ def _valider(fichier: Path, schema_uri: str) -> list[str]:
     ]
 
 
+def cibles(report: Path) -> list[tuple[Path, str]]:
+    """Fichiers PBIR du dossier .Report, chacun avec l'URI de son schema Microsoft."""
+    resultat: list[tuple[Path, str]] = []
+    for rel, sch in FICHIERS_FIXES.items():
+        if (report / rel).exists():
+            resultat.append((report / rel, BASE + sch + "/schema.json"))
+    for pj in sorted(report.glob("definition/pages/*/page.json")):
+        resultat.append((pj, BASE + "definition/page/2.0.0/schema.json"))
+    for vj in sorted(report.glob("definition/pages/*/visuals/*/visual.json")):
+        resultat.append((vj, BASE + "definition/visualContainer/2.4.0/schema.json"))
+    return resultat
+
+
+def valider_dossier(report: Path) -> dict[Path, list[str]]:
+    """Valide tout un dossier .Report contre les schemas.
+
+    Renvoie {chemin relatif au dossier : erreurs} pour chaque fichier (liste vide
+    si conforme). Leve `NoSuchResource` si un schema est introuvable (reseau
+    indisponible et cache vide).
+    """
+    return {chemin.relative_to(report): _valider(chemin, uri) for chemin, uri in cibles(report)}
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = argv or sys.argv[1:]
     if not argv:
@@ -70,24 +93,15 @@ def main(argv: list[str] | None = None) -> int:
     if not (report / "definition.pbir").exists():
         sys.exit(f"{report} ne ressemble pas a un dossier .Report (definition.pbir absent)")
 
-    cibles: list[tuple[Path, str]] = []
-    for rel, sch in FICHIERS_FIXES.items():
-        if (report / rel).exists():
-            cibles.append((report / rel, BASE + sch + "/schema.json"))
-    for pj in sorted(report.glob("definition/pages/*/page.json")):
-        cibles.append((pj, BASE + "definition/page/2.0.0/schema.json"))
-    for vj in sorted(report.glob("definition/pages/*/visuals/*/visual.json")):
-        cibles.append((vj, BASE + "definition/visualContainer/2.4.0/schema.json"))
-
+    resultats = valider_dossier(report)
     total = 0
-    for chemin, uri in cibles:
-        erreurs = _valider(chemin, uri)
-        print(f"[{'OK  ' if not erreurs else 'FAIL'}] {chemin.relative_to(report)}")
+    for rel, erreurs in resultats.items():
+        print(f"[{'OK  ' if not erreurs else 'FAIL'}] {rel}")
         for e in erreurs:
             print(f"        - {e}")
         total += len(erreurs)
 
-    print(f"\n{total} erreur(s) de schema sur {len(cibles)} fichier(s).")
+    print(f"\n{total} erreur(s) de schema sur {len(resultats)} fichier(s).")
     return 1 if total else 0
 
 
