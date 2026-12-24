@@ -143,10 +143,6 @@ class DictionnaireDico(BaseModel):
     def dimensions_de(self, table: str) -> list[DimensionDico]:
         return [d for d in self.dimensions if d.table == table]
 
-    def mesures_de(self, table: str) -> list[MesureDico]:
-        return [m for m in self.mesures if m.table == table]
-
-
 def depuis_v2(brut: dict) -> dict:
     """Convertit un dictionnaire v2 (une table) en structure v3, sans perte.
 

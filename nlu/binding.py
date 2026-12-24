@@ -80,9 +80,6 @@ class Binding:
     def non_resolues(self) -> list[Correspondance]:
         return [c for c in self.correspondances.values() if not c.resolue]
 
-    def approximatives(self) -> list[Correspondance]:
-        return [c for c in self.correspondances.values() if c.methode == METHODE_APPROCHE]
-
     def ambigues(self) -> list[Correspondance]:
         return [c for c in self.correspondances.values() if c.ambigue]
 

@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import json
 import shutil
-from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
@@ -25,6 +24,7 @@ from generator.errors import GenerationError, GenerationVisuelError
 from generator.fields import entite, nom_reel_dimension, nom_reel_mesure
 from generator.layout import calculer_positions
 from generator.names import Nommeur, est_nom_valide, slugifier
+from generator.pbir import Valideur
 from generator.report_files import (
     definition_pbir,
     page_json,
@@ -173,7 +173,7 @@ def generer_depuis_besoin(
     corriger: bool = False,
     max_tours: int = 3,
     mode: str = "pipeline",
-    valideur_pbir: Callable[[Path], tuple[bool | None, str]] | None = None,
+    valideur_pbir: Valideur | None = None,
 ) -> RapportGenere:
     """Chaine complete : besoin metier FR -> extraction -> validation -> rapport PBIR.
 
@@ -232,18 +232,16 @@ def _generer_par_agent(
     modele_nom: str,
     champs_modele: list[str] | None,
     max_boucles: int,
-    valideur_pbir: Callable[[Path], tuple[bool | None, str]] | None,
+    valideur_pbir: Valideur | None,
 ) -> RapportGenere:
-    from agents import AgentError, orchestrer, rendre_trace_agent
+    from agents import orchestrer, rendre_trace_agent
 
     try:
         resultat = orchestrer(
             description, dico=dico, champs_reels=champs_modele, max_boucles=max_boucles,
             valideur_pbir=valideur_pbir,
         )
-    except AgentError as exc:
-        raise GenerationError(str(exc)) from exc
-    except ExtractionError as exc:
+    except ExtractionError as exc:  # AgentError comprise
         raise GenerationError(str(exc)) from exc
     if not resultat.critique.validation.ok:
         raise GenerationError(f"Spec invalide. {resultat.message_echec()}")

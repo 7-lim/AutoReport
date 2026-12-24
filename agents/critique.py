@@ -11,10 +11,10 @@ Phase 2 : controles deterministes seulement (pas d'appel LLM).
 from __future__ import annotations
 
 import tempfile
-from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from generator.pbir import Valideur as ValideurPbir
 from nlu.binding import Binding, reconcilier_dimensions
 from nlu.correction import problemes_binding, suggestions
 from nlu.dictionary import DataDictionary
@@ -38,7 +38,6 @@ _AVERTISSEMENTS_CORRIGIBLES = (
 )
 
 #: (dossier du rapport) -> (ok ou None si indisponible, detail)
-ValideurPbir = Callable[[Path], "tuple[bool | None, str]"]
 
 
 @dataclass
