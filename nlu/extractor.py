@@ -31,22 +31,33 @@ def _nettoyer_json(texte: str) -> str:
     return t.strip()
 
 
-def _extraire_en_ligne(
-    description: str,
-    dico: DataDictionary,
+def extraire_depuis_prompt(
+    prompt: str,
+    *,
     settings: Settings,
-    trace_appel: dict | None = None,
     session: llm.SessionLLM | None = None,
+    trace_appel: dict | None = None,
 ) -> RapportSpec:
-    prompt = construire_prompt(description, dico)
+    """Envoie un prompt deja construit (extraction ou correction) et renvoie la
+    spec completee. Erreurs LLM converties en ExtractionError / QuotaEpuiseError."""
     try:
-        return llm.generer_structure(
+        spec = llm.generer_structure(
             prompt, RapportSpec, settings=settings, session=session, trace=trace_appel
         )
     except llm.QuotaEpuiseError as exc:
         raise QuotaEpuiseError(str(exc)) from exc
     except llm.AppelLLMError as exc:
         raise ExtractionError(f"Extraction impossible : {exc}") from exc
+    return completer_spec(spec)
+
+
+def verifier_cle(settings: Settings) -> None:
+    """Leve ExtractionError si aucun modele de la chaine n'a de cle."""
+    if not settings.peut_appeler_llm:
+        raise ExtractionError(
+            "Aucune cle API configuree (GROQ_API_KEY ou GEMINI_API_KEY) : "
+            "impossible d'appeler un LLM."
+        )
 
 
 # --------------------------------------------------------------------------- #
@@ -71,14 +82,11 @@ def extraire_spec(
 
     settings = settings or load_settings()
     dico = dico or load_dictionary()
-    if not settings.peut_appeler_llm:
-        raise ExtractionError(
-            "Aucune cle API configuree (GROQ_API_KEY ou GEMINI_API_KEY) : "
-            "impossible d'appeler un LLM."
-        )
-    spec = _extraire_en_ligne(description, dico, settings, trace_appel, session)
-
-    return completer_spec(spec)
+    verifier_cle(settings)
+    return extraire_depuis_prompt(
+        construire_prompt(description, dico),
+        settings=settings, session=session, trace_appel=trace_appel,
+    )
 
 
 def extraire_et_valider(

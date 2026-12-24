@@ -98,3 +98,18 @@ Ce que les phases suivantes doivent battre :
   (03, 07, 09).
 - Temps : 3 à 5 s par extraction, jusqu'à 36 s quand Groq impose d'attendre
   (limite de 8 000 jetons/minute du palier gratuit).
+
+## Phase 1 : boucle d'auto-correction
+
+`python scripts/evaluer_agent.py --mode correction` (rejeu, 2026-12-24) : **mêmes
+résultats que la référence**, 10/10 partout, 0 tour de correction, 10 appels,
+pertinence 0.85 / 0.90 / 0.65. Le premier tour envoie le prompt du pipeline et
+rejoue donc ses enregistrements ; aucune spec de référence n'ayant d'erreur ni de
+dimension absente du modèle, la boucle ne relance jamais le LLM.
+
+La boucle est donc sans coût quand tout va bien, et ne corrige que la validité
+(clés, binding), pas la pertinence. Vérification en ligne (fixture 1, modèle sans la
+colonne du type de contrat) : 2 tours, 2 appels Groq, 23 s ; le second tour remplace
+`contrat` par une dimension présente (`tranche_anciennete`), et la trace le montre.
+Ce remplacement change le sens du besoin : en Phase 5, l'Analyste devra plutôt poser
+la question ou noter une hypothèse explicite.

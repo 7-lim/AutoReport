@@ -61,6 +61,17 @@ sollicité pendant l'exécution. Chaque requête compte dans un budget
 KPIs, dimensions, filtres et visualisations. `nlu/validation.py` refuse les clés qui
 n'existent pas dans le dictionnaire.
 
+Avec `--corriger`, `nlu/correction.py` ajoute une boucle d'auto-correction :
+extraction, puis `valider_spec`, puis (si `--champs-modele`) rapprochement des
+dimensions avec le modèle. Tant qu'il reste un problème (clé hors dictionnaire,
+dimension absente, ambiguë ou en collision), le LLM reçoit un prompt de correction :
+la spec refusée, chaque problème et les clés valides les plus proches. La boucle
+s'arrête au succès, après 3 tours, quand le budget d'appels est épuisé ou quand le
+LLM renvoie la même spec. Le premier tour envoie le prompt du pipeline : une spec
+correcte coûte un seul appel, comme sans correction. Seules les dimensions sont
+rapprochées, comme le fait le générateur : les mesures sont référencées par leur nom
+du dictionnaire.
+
 Quand aucun LLM n'est disponible, le mode fixtures rejoue les dix cas de
 `tests/fixtures/`. Ce mode est déterministe et permet de préparer une démonstration
 hors-ligne.
@@ -124,6 +135,7 @@ artefacts applicatifs à versionner. Le fichier `.env` ne doit jamais être comm
 - `nlu/prompt.py` construit le contexte et les consignes en français.
 - `nlu/schema.py` définit le contrat JSON de la réponse.
 - `nlu/extractor.py` construit le prompt et appelle `nlu/llm.py`.
+- `nlu/correction.py` : boucle d'auto-correction (`--corriger`).
 - `nlu/validation.py` applique le garde-fou anti-hallucination.
 - `nlu/binding.py` résout les noms canoniques vers les champs du modèle.
 - `dictionary_builder/model_reader.py` lit l'inventaire d'un modèle TMDL ou de CSV.

@@ -230,6 +230,28 @@ def reconcilier_pour_spec(dico: DataDictionary, spec, champs_reels: Iterable[str
     return reconcilier(dico, champs_reels, concepts=cles)
 
 
+def concepts_dimension(spec) -> set[str]:
+    """Dimensions referencees par une spec (liste, axes, legendes, filtres)."""
+    cles = set(spec.dimensions)
+    for v in spec.visualisations:
+        if v.axe:
+            cles.add(v.axe)
+        if v.legende:
+            cles.add(v.legende)
+    for f in spec.filtres:
+        cles.add(f.champ)
+    return cles
+
+
+def reconcilier_dimensions(dico: DataDictionary, spec, champs_reels: Iterable[str]) -> Binding:
+    """Reconciliation des seules dimensions d'une spec : celle du generateur.
+
+    Les mesures ne sont pas rapprochees : le generateur les reference par leur nom
+    de mesure du dictionnaire, et une liste de colonnes (entete CSV) n'en contient pas.
+    """
+    return reconcilier(dico, champs_reels, concepts=concepts_dimension(spec))
+
+
 def appliquer_binding(spec, binding: Binding):
     """Renvoie une copie de la spec ou toutes les cles canoniques sont remplacees
     par les noms reels du modele. Leve BindingIncomplet si un concept utilise
