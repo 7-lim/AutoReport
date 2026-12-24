@@ -373,7 +373,8 @@ def test_trace_de_l_agent(llm_scripte, dico):
     assert "- Boucles : 2 / 3 au plus  —  arret : succes" in texte
     assert "- Boucle 1 (Groq (m1), 2 appel(s)) : 1 correctif(s)" in texte
     assert "    - change : visuels : -bar_chart(revenu_total par contrat)" in texte
-    assert "## Budget\n- Appels LLM : 3 / 8\n- Modeles : Groq (m1) x2 boucle(s)" in texte
+    assert "## Budget\n- Appels LLM : 3 / 8\n- Jetons : " in texte
+    assert "hors cache\n- Modeles : Groq (m1) x2 boucle(s)" in texte
     assert "## Hypothèses" not in texte  # Phase 5
 
 

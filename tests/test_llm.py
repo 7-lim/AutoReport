@@ -302,3 +302,31 @@ def test_decrire_erreur_sans_message_du_serveur(erreur, attendu):
     texte = llm.decrire_erreur(erreur)
     assert texte == attendu
     assert "123456789" not in texte
+
+
+def test_jetons_hors_cache():
+    from pydantic_ai.usage import RequestUsage
+
+    jetons = llm.Jetons()
+    jetons.ajouter(RequestUsage(input_tokens=2000, cache_read_tokens=1792, output_tokens=80))
+    jetons.ajouter(RequestUsage(input_tokens=2100, cache_read_tokens=1792, output_tokens=60))
+    jetons.ajouter(None)  # reponse sans usage (rejeu au format 1)
+    assert (jetons.entree, jetons.cache, jetons.sortie) == (4100, 3584, 140)
+    assert jetons.comptes == 656
+    assert jetons.lisible() == "4100 en entree (dont 3584 en cache), 140 en sortie : 656 hors cache"
+    assert not llm.Jetons() and (jetons + llm.Jetons(1, 0, 1)).comptes == 658
+
+
+def test_la_session_compte_les_jetons(llm_simule, monkeypatch):
+    monkeypatch.setenv("GROQ_API_KEY", "cle-de-test")
+    llm_simule(lambda nom, prompt: {"pays": "France", "capitale": "Paris"})
+    session = llm.SessionLLM(max_appels=2)
+    from pydantic import BaseModel
+
+    class Capitale(BaseModel):
+        pays: str
+        capitale: str
+
+    from nlu.config import load_settings
+    llm.generer_structure("Capitale de la France ?", Capitale, settings=load_settings(), session=session)
+    assert session.jetons.entree > 0 and session.jetons.sortie > 0

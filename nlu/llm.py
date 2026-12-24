@@ -61,6 +61,39 @@ class BudgetLLMEpuise(AppelLLMError):
 
 
 @dataclass
+class Jetons:
+    """Jetons consommes, tels que les fournisseurs les declarent.
+
+    Chez Groq, les jetons d'entree servis depuis le cache (prefixe identique :
+    instructions, outils) ne comptent pas dans les limites : `comptes` est ce qui
+    pese sur le quota (entree hors cache + sortie)."""
+
+    entree: int = 0
+    cache: int = 0
+    sortie: int = 0
+
+    def ajouter(self, usage: Any) -> None:
+        self.entree += getattr(usage, "input_tokens", 0) or 0
+        self.cache += getattr(usage, "cache_read_tokens", 0) or 0
+        self.sortie += getattr(usage, "output_tokens", 0) or 0
+
+    def __add__(self, autre: "Jetons") -> "Jetons":
+        return Jetons(self.entree + autre.entree, self.cache + autre.cache,
+                      self.sortie + autre.sortie)
+
+    def __bool__(self) -> bool:
+        return bool(self.entree or self.sortie)
+
+    @property
+    def comptes(self) -> int:
+        return self.entree - self.cache + self.sortie
+
+    def lisible(self) -> str:
+        return (f"{self.entree} en entree (dont {self.cache} en cache), {self.sortie} en "
+                f"sortie : {self.comptes} hors cache")
+
+
+@dataclass
 class SessionLLM:
     """Etat partage par les appels LLM d'une execution."""
 
@@ -75,6 +108,8 @@ class SessionLLM:
     #: modele de la derniere requete envoyee
     dernier_modele: str | None = None
     tentative: int = 1
+    #: jetons des reponses recues
+    jetons: Jetons = field(default_factory=Jetons)
 
 
 # --------------------------------------------------------------------------- #
@@ -190,6 +225,7 @@ def _modele_compte(modele: Model, nom: str, session: SessionLLM) -> Model:
             session.dernier_modele = nom
             reponse = await super().request(*args, **kwargs)
             session.reponses.append(nom)
+            session.jetons.ajouter(getattr(reponse, "usage", None))
             return reponse
 
     return ModeleCompte(modele)

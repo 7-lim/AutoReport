@@ -144,6 +144,14 @@ Groq `openai/gpt-oss-120b` pour les 32 requêtes) :
   d'outil est une requête. Un premier essai (titre par `definir_rapport`, une carte
   par appel) coûtait 3 à 8 requêtes et épuisait le budget de 8 sur la vue d'ensemble ;
   `ajouter_cartes_kpi` et le titre passé à `terminer` ramènent à 2 à 4.
+- Jetons : 66 479 en entrée, dont 43 520 servis depuis le cache de Groq (préfixe
+  identique d'une requête à l'autre : instructions et définitions d'outils), et 3 440
+  en sortie. Chez Groq, les jetons en cache ne comptent pas dans les limites : l'enregistrement
+  des 10 besoins pèse environ 26 000 jetons sur le quota journalier (200 000), soit
+  2 600 par rapport. La limite qui compte est celle des requêtes (100 par jour). Pour
+  garder le cache : ne rien mettre de variable (date, identifiant) dans les instructions,
+  et laisser le besoin dans le message utilisateur, après le préfixe fixe. Le tableau
+  et la section « Budget » de la trace affichent ces jetons.
 - Le Critique n'a relancé aucune boucle : les outils refusent déjà les clés inconnues
   et les doublons, et aucune spec n'avait de dimension absente du modèle. Ses boucles
   sont couvertes par les tests (`tests/test_agents.py`).

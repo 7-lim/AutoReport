@@ -249,6 +249,7 @@ class Enregistreur:
         self.appels_reels = 0
         self.duree_rejouee = 0.0
         self.modeles: list[str] = []
+        self.jetons = llm.Jetons()
         self.incidents: list[str] = []
         self._incidents_en_attente: dict[str, list[str]] = {}
         self.modifiee = False
@@ -284,7 +285,9 @@ class Enregistreur:
             if rep.message is not None:
                 from pydantic_ai.messages import ModelMessagesTypeAdapter
 
-                return ModelMessagesTypeAdapter.validate_python([rep.message])[0]
+                reponse = ModelMessagesTypeAdapter.validate_python([rep.message])[0]
+                self.jetons.ajouter(reponse.usage)
+                return reponse
             contenu = rep.reponse if rep.reponse is not None else (rep.texte or "")
             return llm.construire_reponse(contenu, parametres, rep.modele)
 
@@ -313,6 +316,7 @@ class Enregistreur:
         self.appels += 1
         self.appels_reels += 1
         self.modeles.append(modele)
+        self.jetons.ajouter(getattr(reponse, "usage", None))
         if getattr(parametres, "function_tools", None):
             # agent : reponse gardee en entier (plusieurs appels d'outils)
             from pydantic_ai.messages import ModelMessagesTypeAdapter
@@ -458,6 +462,8 @@ class LigneEvaluation:
     temps_s: float = 0.0
     modeles: list[str] = field(default_factory=list)
     incidents: list[str] = field(default_factory=list)
+    #: jetons declares par le fournisseur (reponses d'agent ; 0 pour le format 1)
+    jetons: llm.Jetons = field(default_factory=llm.Jetons)
     notes: list[str] = field(default_factory=list)
 
 
@@ -521,6 +527,7 @@ def executer_mode(
     ligne.appels_llm = enregistreur.appels
     ligne.appels_reels = enregistreur.appels_reels
     ligne.modeles = list(enregistreur.modeles)
+    ligne.jetons = enregistreur.jetons
     ligne.incidents = list(enregistreur.incidents)
     if resultat is not None:
         ligne.tours_correction = resultat.tours_correction
@@ -728,6 +735,9 @@ def rendre_markdown(
         "- Modèles ayant répondu : "
         + (", ".join(f"{m} ({n})" for m, n in modeles.most_common()) or "(aucun)")
     )
+    jetons = sum((l.jetons for l in lignes), llm.Jetons())
+    if jetons:
+        L.append(f"- Jetons (déclarés à l'enregistrement) : {jetons.lisible()}")
     if source_champs:
         L.append(f"- Champs du modèle (binding) : `{source_champs}` ({nb_champs} champs)")
     else:

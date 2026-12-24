@@ -12,7 +12,7 @@ quota, budget AUTOREPORT_MAX_APPELS partage par toute l'execution).
 from __future__ import annotations
 
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from agents import concepteur
 from agents.critique import ResultatCritique, ValideurPbir, critiquer
@@ -57,6 +57,7 @@ class ResultatAgent:
     appels: int
     max_appels: int | None
     erreur_llm: str | None = None
+    jetons: llm.Jetons = field(default_factory=llm.Jetons)
 
     @property
     def ok(self) -> bool:
@@ -191,6 +192,7 @@ def orchestrer(
         max_boucles=max_boucles,
         appels=session.appels,
         max_appels=session.max_appels,
+        jetons=session.jetons,
         erreur_llm=erreur_llm,
     )
 
@@ -239,6 +241,8 @@ def rendre_trace_agent(resultat: ResultatAgent) -> list[str]:
     L.append("## Budget")
     limite = f" / {resultat.max_appels}" if resultat.max_appels else ""
     L.append(f"- Appels LLM : {resultat.appels}{limite}")
+    if resultat.jetons:
+        L.append(f"- Jetons : {resultat.jetons.lisible()}")
     modeles = Counter(b.modele for b in etat.boucles if b.modele)
     if modeles:
         L.append("- Modeles : " + ", ".join(
