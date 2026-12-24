@@ -1,10 +1,10 @@
 """Score de pertinence de l'extraction IA sur les 10 besoins de reference.
 
-Compare la spec produite par Gemini a la spec attendue de chaque fixture
+Compare la spec produite par le LLM a la spec attendue de chaque fixture
 (indice de Jaccard sur les KPIs, les dimensions et les types de visuel), et
 verifie qu'aucune spec ne reference un champ hors dictionnaire.
 
-    python scripts/score_extraction.py              # appel reel a Gemini
+    python scripts/score_extraction.py              # appel reel au LLM
 
 Attention au quota : le palier gratuit Google AI Studio est limite a
 20 requetes/jour et par modele. Un passage complet consomme 10 requetes.

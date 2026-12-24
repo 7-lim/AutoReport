@@ -1,10 +1,10 @@
 """Vérification de bout en bout du POC — une commande, un tableau de résultats.
 
-    python scripts/verifier.py            # appelle Gemini sur les 10 besoins
+    python scripts/verifier.py            # appelle le LLM sur les 10 besoins
 
 Rejoue, sur les 10 besoins métier de référence :
     1. la suite de tests pytest ;
-    2. l'extraction IA Gemini + garde-fou anti-hallucination ;
+    2. l'extraction IA (LLM) + garde-fou anti-hallucination ;
   3. la génération de la couche rapport PBIR ;
   4. la conformité des fichiers générés aux schémas PBIR Microsoft ;
 
@@ -69,7 +69,7 @@ def etape_tests() -> bool:
 
 
 def etape_extraction(dico) -> bool:
-    _titre(2, "Extraction Gemini + garde-fou (10 besoins)")
+    _titre(2, "Extraction LLM + garde-fou (10 besoins)")
     fixtures = _fixtures()
     hallucinations = 0
     invalides = 0
@@ -148,7 +148,7 @@ def main(argv: list[str] | None = None) -> int:
     with tempfile.TemporaryDirectory() as tmp:
         sortie = Path(tmp)
         resultats["Tests pytest"] = etape_tests()
-        resultats["Extraction Gemini + garde-fou"] = etape_extraction(dico)
+        resultats["Extraction LLM + garde-fou"] = etape_extraction(dico)
         ok_gen, dossiers = etape_generation(dico, sortie)
         resultats["Génération PBIR"] = ok_gen
         resultats["Conformité schémas PBIR"] = etape_schemas(dossiers) if dossiers else False
