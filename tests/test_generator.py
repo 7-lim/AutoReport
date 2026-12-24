@@ -241,3 +241,59 @@ def test_cli_accepte_dictionnaire_personnalise(tmp_path, dico, monkeypatch):
             "--dictionnaire", str(chemin),
         ])
     assert exc.value.code == 0
+
+
+# --------------------------------------------------------------------------- #
+# Boucle d'auto-correction (--corriger)
+# --------------------------------------------------------------------------- #
+def _llm_qui_se_corrige(llm_simule, monkeypatch, fixture: dict) -> list[str]:
+    """Le LLM invente une mesure, puis la corrige. Renvoie les modeles appeles."""
+    monkeypatch.setenv("GROQ_API_KEY", "cle-de-test")
+    monkeypatch.setenv("AUTOREPORT_MAX_APPELS", "8")
+    bonne = fixture["spec_attendu"]
+    fausse = json.loads(json.dumps(bonne))
+    fausse["kpis"][0] = "churn_rate"
+    fausse["visualisations"][0]["mesures"] = ["churn_rate"]
+    reponses = iter([fausse, bonne])
+    return llm_simule(lambda nom, prompt: next(reponses))
+
+
+def test_corriger_ecrit_la_boucle_dans_la_trace(tmp_path, llm_simule, monkeypatch, fixtures_metier):
+    from generator.__main__ import main
+
+    fixture = fixtures_metier[0]
+    appels = _llm_qui_se_corrige(llm_simule, monkeypatch, fixture)
+    assert main(["--fixture", "1", "--sortie", str(tmp_path), "--nom", "f1", "--corriger"]) == 0
+    assert len(appels) == 2
+    trace = (tmp_path / "f1.trace.md").read_text(encoding="utf-8")
+    assert "## Boucle de correction" in trace
+    assert "- Tours : 2 / 3 au plus  —  arret : succes" in trace
+    assert "mesure inconnue du dictionnaire : 'churn_rate'" in trace
+    assert "change : kpis : -churn_rate +taux_resiliation" in trace
+    assert "## Budget\n- Appels LLM : 2 / 8" in trace
+    # sections dans l'ordre : existantes, puis correction, puis fichiers generes
+    assert trace.index("## Visualisations") < trace.index("## Boucle de correction")
+    assert trace.index("## Budget") < trace.index("## Fichiers generes")
+
+
+def test_sans_corriger_le_chemin_historique_ne_change_pas(
+    tmp_path, llm_simule, monkeypatch, fixtures_metier
+):
+    from generator import generer_depuis_besoin
+
+    monkeypatch.setenv("GROQ_API_KEY", "cle-de-test")
+    fixture = fixtures_metier[0]
+    appels = llm_simule(lambda nom, prompt: fixture["spec_attendu"])
+    res = generer_depuis_besoin(fixture["description_metier"], sortie=tmp_path, nom_rapport="f1")
+    assert len(appels) == 1
+    assert "Boucle de correction" not in res.trace.read_text(encoding="utf-8")
+
+
+def test_sans_corriger_une_spec_invalide_echoue(tmp_path, llm_simule, monkeypatch, fixtures_metier):
+    from generator import GenerationError, generer_depuis_besoin
+
+    fixture = fixtures_metier[0]
+    appels = _llm_qui_se_corrige(llm_simule, monkeypatch, fixture)
+    with pytest.raises(GenerationError, match="churn_rate"):
+        generer_depuis_besoin(fixture["description_metier"], sortie=tmp_path)
+    assert len(appels) == 1  # pas de second appel sans --corriger

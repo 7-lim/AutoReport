@@ -4,6 +4,7 @@ Exemples :
     python -m generator --fixture 1 --sortie out/
     python -m generator "Taux de resiliation par type de contrat" --sortie out/ --nom "Churn contrat"
     python -m generator --fixture 2 --sortie out/ --modele Telco --champs-modele data/telco_churn_fr.csv
+    python -m generator --fixture 1 --sortie out/ --corriger --champs-modele data/telco_churn_fr.csv
 """
 
 from __future__ import annotations
@@ -45,6 +46,13 @@ def main(argv: list[str] | None = None) -> int:
         help="Dictionnaire JSON a utiliser (defaut : data_dictionary/telco_dictionary.json).",
     )
     p.add_argument("--champs-modele", metavar="SOURCE", help="Champs reels du modele (.csv / .txt / liste).")
+    p.add_argument(
+        "--corriger", action="store_true",
+        help="Boucle d'auto-correction : le LLM corrige sa spec si elle a des erreurs "
+        "ou des dimensions absentes du modele (--champs-modele).",
+    )
+    p.add_argument("--max-tours", type=int, default=3, metavar="N",
+                   help="Tours de la boucle de correction, extraction comprise (defaut : 3).")
     args = p.parse_args(argv)
 
     if args.fixture is not None:
@@ -65,6 +73,8 @@ def main(argv: list[str] | None = None) -> int:
             modele_nom=args.modele,
             champs_modele=champs,
             dico=dico,
+            corriger=args.corriger,
+            max_tours=args.max_tours,
         )
     except GenerationError as exc:
         print(f"ERREUR : {exc}", file=sys.stderr)
