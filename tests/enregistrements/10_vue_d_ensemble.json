@@ -1,0 +1,43 @@
+{
+  "format": 1,
+  "fixture": 10,
+  "nom": "vue_d_ensemble",
+  "reponses": {
+    "ecae64c49ea9462d": [
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-120b",
+        "sortie": "native",
+        "duree_s": 34.52,
+        "enregistre_le": "2026-12-24",
+        "fin_du_prompt": " d'ensemble : nombre total de clients, taux de churn global, revenu mensuel moyen et anciennete moyenne.\"\"\"\n\nProduis la specification de rapport au format JSON.",
+        "reponse": {
+          "titre_rapport": "Vue d'ensemble des indicateurs clients",
+          "reformulation": "Présentation du nombre total de clients, du taux de churn, du revenu mensuel moyen et de l'ancienneté moyenne.",
+          "kpis": [
+            "nb_clients",
+            "taux_resiliation",
+            "arpu",
+            "anciennete_moyenne"
+          ],
+          "dimensions": [],
+          "filtres": [],
+          "visualisations": [
+            {
+              "type": "table",
+              "titre": "Indicateurs clés des clients",
+              "mesures": [
+                "nb_clients",
+                "taux_resiliation",
+                "arpu",
+                "anciennete_moyenne"
+              ],
+              "axe": null,
+              "legende": null
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

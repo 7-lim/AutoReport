@@ -1,0 +1,49 @@
+{
+  "format": 1,
+  "fixture": 8,
+  "nom": "facturation_dematerialisee_et_churn",
+  "reponses": {
+    "632795f2bfab607d": [
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-120b",
+        "sortie": "native",
+        "duree_s": 2.02,
+        "enregistre_le": "2026-12-24",
+        "fin_du_prompt": "\"Suivi des clients en facturation dematerialisee versus facturation papier, et leur taux de resiliation.\"\"\"\n\nProduis la specification de rapport au format JSON.",
+        "reponse": {
+          "titre_rapport": "Suivi de la facturation dématérialisée vs papier et taux de résiliation",
+          "reformulation": "Comparer le nombre de clients et le taux de résiliation selon qu'ils reçoivent leurs factures en format dématérialisé ou papier.",
+          "kpis": [
+            "nb_clients",
+            "taux_resiliation"
+          ],
+          "dimensions": [
+            "facturation_dematerialisee"
+          ],
+          "filtres": [],
+          "visualisations": [
+            {
+              "type": "bar_chart",
+              "titre": "Nombre de clients par type de facturation",
+              "axe": "facturation_dematerialisee",
+              "legende": null,
+              "mesures": [
+                "nb_clients"
+              ]
+            },
+            {
+              "type": "bar_chart",
+              "titre": "Taux de résiliation par type de facturation",
+              "axe": "facturation_dematerialisee",
+              "legende": null,
+              "mesures": [
+                "taux_resiliation"
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  }
+}
