@@ -6,14 +6,11 @@ from pathlib import Path
 
 import pytest
 
-from dictionary_builder import critic as critic_mod
 from dictionary_builder.critic import boucle_correction, critiquer
 from dictionary_builder.enrich import ReponseLinguiste, assembler_dictionnaire
 from dictionary_builder.model_reader import (
     ColonneModele,
     InventaireModele,
-    MesureModele,
-    RelationModele,
     TableModele,
     inventaire_depuis_csv,
     lire_modele,
@@ -200,10 +197,10 @@ def test_critique_teleco_sans_erreur():
 # Boucle de correction
 # --------------------------------------------------------------------------- #
 @besoin_telecom
-def test_boucle_correction_s_arrete_quand_le_dictionnaire_est_complet():
+def test_boucle_correction_s_arrete_quand_le_dictionnaire_est_complet(profils_csv):
     mapping = {"clients": CLIENTS}
     inv = inventaire_depuis_csv(mapping)
-    profils = profiler_tables(mapping)
+    profils = profils_csv(mapping)
     res = boucle_correction(inv, profils, langue_donnees="en", max_tours=3)
     assert res.tours >= 1
 

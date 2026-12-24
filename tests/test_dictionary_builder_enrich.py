@@ -85,10 +85,10 @@ def test_enrichit_operateurs():
 
 
 @besoin_telecom
-def test_assemblage_telecom_from_scratch_se_valide():
+def test_assemblage_telecom_from_scratch_se_valide(profils_csv):
     mapping = {"clients": CLIENTS, "operateurs": OPERATEURS, "usage": USAGE}
     inv = inventaire_depuis_csv(mapping)
-    profils = profiler_tables(mapping)
+    profils = profils_csv(mapping)
     dico = assembler_dictionnaire(
         inv, profils, nom_modele="TelecomChurn", langue_donnees="en"
     )
@@ -150,14 +150,14 @@ def test_role_dimension_depuis_relation():
 
 
 @besoin_telecom
-def test_assemblage_multi_tables_telecom_avec_relations():
+def test_assemblage_multi_tables_telecom_avec_relations(profils_csv):
     mapping = {"clients": CLIENTS, "operateurs": OPERATEURS, "usage": USAGE}
     inv = inventaire_depuis_csv(mapping)
     inv.relations = [
         RelationModele("clients", "telecom_partner", "operateurs", "telecom_partner"),
         RelationModele("usage", "customer_id", "clients", "customer_id", "un-vers-un"),
     ]
-    profils = profiler_tables(mapping)
+    profils = profils_csv(mapping)
 
     dico = assembler_dictionnaire(
         inv, profils, nom_modele="TelecomChurn", langue_donnees="en"
