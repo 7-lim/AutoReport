@@ -13,9 +13,10 @@ from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
 
-from nlu.binding import Binding, reconcilier
+from nlu.binding import Binding, reconcilier_dimensions
+from nlu.correction import ResultatCorrection, extraire_avec_correction, rendre_boucle_correction
 from nlu.dictionary import DataDictionary, load_dictionary
-from nlu.extractor import extraire_et_valider
+from nlu.extractor import ExtractionError, extraire_et_valider
 from nlu.schema import RapportSpec
 from nlu.validation import valider_spec
 
@@ -76,18 +77,6 @@ def _preparer_dossier(dossier: Path) -> None:
     shutil.rmtree(dossier)
 
 
-def _concepts_dimension(spec: RapportSpec) -> set[str]:
-    cles = set(spec.dimensions)
-    for v in spec.visualisations:
-        if v.axe:
-            cles.add(v.axe)
-        if v.legende:
-            cles.add(v.legende)
-    for f in spec.filtres:
-        cles.add(f.champ)
-    return cles
-
-
 def generer_rapport(
     spec: RapportSpec,
     *,
@@ -97,8 +86,12 @@ def generer_rapport(
     modele_nom: str = "Telco",
     champs_modele: list[str] | None = None,
     nettoyer: bool = True,
+    correction: ResultatCorrection | None = None,
 ) -> RapportGenere:
-    """Ecrit <sortie>/<slug>.Report/ pour une RapportSpec deja validee."""
+    """Ecrit <sortie>/<slug>.Report/ pour une RapportSpec deja validee.
+
+    `correction` : resultat de la boucle d'auto-correction, rendu dans la trace.
+    """
     dico = dico or load_dictionary()
 
     resultat = valider_spec(spec, dico)
@@ -110,7 +103,7 @@ def generer_rapport(
 
     binding: Binding | None = None
     if champs_modele:
-        binding = reconcilier(dico, champs_modele, concepts=_concepts_dimension(spec))
+        binding = reconcilier_dimensions(dico, spec, champs_modele)
 
     sortie = Path(sortie)
     dossier = sortie / f"{slugifier(nom_rapport, defaut='rapport')}.Report"
@@ -156,7 +149,10 @@ def generer_rapport(
     # -- trace lisible ------------------------------------------------
     trace = dossier.parent / f"{dossier.stem}.trace.md"
     trace.write_text(
-        _rendre_trace(spec, dico, nom_rapport, modele_nom, binding, visuels_info, fichiers, dossier),
+        _rendre_trace(
+            spec, dico, nom_rapport, modele_nom, binding, visuels_info, fichiers, dossier,
+            correction,
+        ),
         encoding="utf-8",
     )
 
@@ -171,13 +167,34 @@ def generer_depuis_besoin(
     modele_nom: str = "Telco",
     champs_modele: list[str] | None = None,
     dico: DataDictionary | None = None,
+    corriger: bool = False,
+    max_tours: int = 3,
 ) -> RapportGenere:
-    """Chaine complete : besoin metier FR -> extraction -> validation -> rapport PBIR."""
+    """Chaine complete : besoin metier FR -> extraction -> validation -> rapport PBIR.
+
+    `corriger` : boucle d'auto-correction (le LLM corrige sa spec tant qu'elle a
+    des erreurs ou des dimensions absentes du modele), au plus `max_tours` tours.
+    """
     dico = dico or load_dictionary()
-    spec, resultat = extraire_et_valider(description, dico=dico)
-    if not resultat.ok:
-        details = "; ".join(str(p) for p in resultat.erreurs)
-        raise GenerationError(f"Extraction invalide : {details}")
+    correction: ResultatCorrection | None = None
+    if corriger:
+        try:
+            correction = extraire_avec_correction(
+                description, dico=dico, champs_reels=champs_modele, max_tours=max_tours
+            )
+        except ExtractionError as exc:
+            raise GenerationError(str(exc)) from exc
+        spec = correction.spec
+        if not correction.validation.ok:
+            raise GenerationError(f"Extraction invalide. {correction.message_echec()}")
+    else:
+        try:
+            spec, resultat = extraire_et_valider(description, dico=dico)
+        except ExtractionError as exc:
+            raise GenerationError(str(exc)) from exc
+        if not resultat.ok:
+            details = "; ".join(str(p) for p in resultat.erreurs)
+            raise GenerationError(f"Extraction invalide : {details}")
     return generer_rapport(
         spec,
         dico=dico,
@@ -185,6 +202,7 @@ def generer_depuis_besoin(
         nom_rapport=nom_rapport or spec.titre_rapport,
         modele_nom=modele_nom,
         champs_modele=champs_modele,
+        correction=correction,
     )
 
 
@@ -197,6 +215,7 @@ def _rendre_trace(
     visuels_info: list[tuple[str, str]],
     fichiers: list[Path],
     dossier: Path,
+    correction: ResultatCorrection | None = None,
 ) -> str:
     entity = entite(dico)
     L: list[str] = []
@@ -258,6 +277,9 @@ def _rendre_trace(
         if binding.collisions:
             L.append(f"- COLLISIONS : {binding.collisions}")
         L.append("")
+
+    if correction is not None:
+        L.extend(rendre_boucle_correction(correction))
 
     L.append("## Fichiers generes")
     for p in fichiers:

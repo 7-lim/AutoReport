@@ -56,3 +56,39 @@ def construire_prompt(description_metier: str, dico: DataDictionary) -> str:
         f'"""{description_metier.strip()}"""\n\n'
         "Produis la specification de rapport au format JSON."
     )
+
+
+CONSIGNES_CORRECTION = """\
+CORRECTION DEMANDEE
+Ta specification precedente (ci-dessous) a ete refusee par les controles automatiques.
+Corrige-la en respectant toutes les REGLES STRICTES :
+- remplace chaque cle ou champ fautif par une cle valide du DICTIONNAIRE (les cles
+  valides les plus proches sont proposees plus bas) ;
+- si une dimension n'existe pas dans le modele cible, choisis une dimension presente
+  dans le modele ou retire le visuel concerne ;
+- garde tout ce qui etait correct ; ne change pas le sens du besoin.
+Reponds par la specification COMPLETE corrigee, au meme format JSON.
+"""
+
+
+def construire_prompt_correction(
+    description_metier: str,
+    dico: DataDictionary,
+    *,
+    spec_precedente: str,
+    problemes: list[str],
+    suggestions: list[str],
+) -> str:
+    """Prompt d'un tour de correction : prompt initial + spec refusee + problemes."""
+    lignes_problemes = "\n".join(f"- {p}" for p in problemes)
+    lignes_suggestions = "\n".join(f"- {s}" for s in suggestions) or "- (aucune)"
+    return (
+        f"{construire_prompt(description_metier, dico)}\n\n"
+        f"{CONSIGNES_CORRECTION}\n"
+        "SPECIFICATION PRECEDENTE (refusee) :\n"
+        f"{spec_precedente}\n\n"
+        "PROBLEMES DETECTES :\n"
+        f"{lignes_problemes}\n\n"
+        "CLES VALIDES PROCHES :\n"
+        f"{lignes_suggestions}\n"
+    )
