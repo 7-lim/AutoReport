@@ -72,6 +72,30 @@ correcte coûte un seul appel, comme sans correction. Seules les dimensions sont
 rapprochées, comme le fait le générateur : les mesures sont référencées par leur nom
 du dictionnaire.
 
+Avec `--mode agent`, `agents/` remplace l'extraction en un appel (le pipeline reste
+le défaut) :
+
+- `agents/orchestrateur.py` tient l'état partagé (`EtatAgent`, `agents/etat.py`),
+  enchaîne Concepteur puis Critique, 3 boucles au plus, et s'arrête au succès, quand
+  la spec ne change plus, quand le budget d'appels est épuisé ou à la dernière boucle ;
+- `agents/concepteur.py` est un agent Pydantic AI. Il reçoit le besoin et un index
+  compact du dictionnaire (clés et libellés, environ 1 500 caractères), et construit la
+  spec par outils (`agents/outils.py`) : `rechercher_dictionnaire`,
+  `valeurs_dimension`, `ajouter_visuel`, `ajouter_cartes_kpi` (toutes les cartes en un
+  appel), `retirer_visuel`, `ajouter_filtre`, `retirer_filtre`, puis
+  `terminer(titre, reformulation)`. Chaque outil vérifie les clés
+  contre le dictionnaire et renvoie une erreur lisible avec les clés proches ;
+- `agents/critique.py` ne fait aucun appel LLM : `valider_spec`, règles de conception
+  (doublons, table qui répète un graphique, plus de 3 graphiques), rapprochement des
+  dimensions avec le modèle, génération d'essai et schémas PBIR. Ses correctifs
+  repartent au Concepteur dans la même conversation.
+
+Groq `openai/gpt-oss-120b` ne fait pas d'appels d'outils parallèles : chaque appel
+d'outil coûte une requête. D'où `ajouter_cartes_kpi` (toutes les cartes en un appel)
+et le titre passé à `terminer` : 2 à 4 requêtes par besoin quand la première
+proposition passe la Critique. Les outils sont séquentiels : l'ordre des visuels
+suit l'ordre des appels.
+
 Quand aucun LLM n'est disponible, le mode fixtures rejoue les dix cas de
 `tests/fixtures/`. Ce mode est déterministe et permet de préparer une démonstration
 hors-ligne.
@@ -104,6 +128,7 @@ manuellement dans Power BI.
 | `data_dictionary/` | Dictionnaire métier utilisé comme contrat d'extraction. |
 | `dictionary_builder/` | Construction et contrôle de dictionnaires depuis TMDL ou CSV. |
 | `nlu/` | Compréhension du langage naturel, validation et réconciliation. |
+| `agents/` | Mode agent : orchestrateur, Concepteur (outils) et Critique. |
 | `templates/` | Squelettes JSON des visuels PBIR. |
 | `generator/` | Assemblage des pages, visuels et métadonnées PBIR. |
 | `scripts/` | Conversion, validation, scoring et vérifications de bout en bout. |
@@ -151,6 +176,7 @@ artefacts applicatifs à versionner. Le fichier `.env` ne doit jamais être comm
 - `generator/layout.py` calcule la disposition de la page.
 - `generator/report_files.py` écrit `definition.pbir`, les pages et les visuels.
 - `generator/build.py` expose l'orchestration publique et écrit la trace.
+- `generator/pbir.py` enveloppe la validation des schémas PBIR Microsoft.
 - `generator/assets/` contient le thème Power BI réutilisé par les rapports.
 
 ### Vérification
@@ -184,6 +210,9 @@ python -m nlu --fixture 1 --champs-modele data/telco_churn_fr.csv
 
 # Génération d'un rapport
 python -m generator --fixture 1 --sortie out/ --nom "Churn contrat"
+
+# Génération par les agents (Concepteur + Critique)
+python -m generator --fixture 1 --sortie out/ --mode agent
 
 # Construction d'un dictionnaire depuis des CSV
 python -m dictionary_builder --csv clients=data/telecom_clients.csv `

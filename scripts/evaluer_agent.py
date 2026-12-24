@@ -17,7 +17,8 @@ Reponses LLM :
   dans la limite de --max-appels-reels.
 
 Un mode = une fonction de EXECUTEURS : `pipeline` (une extraction),
-`correction` (boucle d'auto-correction, Phase 1). `agent` (Phase 2) s'y ajoutera.
+`correction` (boucle d'auto-correction, Phase 1), `agent` (Concepteur + Critique,
+Phase 2).
 """
 
 from __future__ import annotations
@@ -43,6 +44,7 @@ RACINE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RACINE))
 
 from generator import GenerationError, generer_rapport  # noqa: E402
+from generator.pbir import valideur_pbir_microsoft  # noqa: E402
 from nlu import correction, extractor, llm  # noqa: E402
 from nlu.binding import champs_depuis_source  # noqa: E402
 from nlu.config import FIXTURES_DIR, Settings, fournisseur_de, load_settings  # noqa: E402
@@ -51,10 +53,11 @@ from nlu.schema import RapportSpec  # noqa: E402
 from nlu.validation import valider_spec  # noqa: E402
 
 MODES = ("pipeline", "correction", "agent")
-PHASE_DES_MODES = {"agent": "Phase 2"}
+PHASE_DES_MODES: dict[str, str] = {}
 DOSSIER_ENREGISTREMENTS = RACINE / "tests" / "enregistrements"
 CHAMPS_MODELE_DEFAUT = FIXTURES_DIR / "champs_modele_telco.txt"
-FORMAT_FICHE = 1
+#: 2 : reponses d'agent (appels d'outils) gardees en entier dans `message`
+FORMAT_FICHE = 2
 PLAFOND_APPELS_REELS = 15
 
 STATUT_OK = "ok"
@@ -110,6 +113,11 @@ class ReponseEnregistree(BaseModel):
     )
     reponse: dict[str, Any] | None = Field(default=None, description="Reponse, si objet JSON.")
     texte: str | None = Field(default=None, description="Reponse brute, sinon.")
+    message: dict[str, Any] | None = Field(
+        default=None,
+        description="Reponse complete (ModelResponse serialisee), pour les requetes avec "
+        "outils : plusieurs appels d'outils par reponse.",
+    )
 
     def texte_brut(self) -> str:
         if self.reponse is not None:
@@ -129,6 +137,27 @@ class FicheEnregistrement(BaseModel):
 def empreinte(prompt: str) -> str:
     """Empreinte courte d'un prompt : cle de rejeu, partagee entre les modes."""
     return hashlib.sha256(prompt.encode("utf-8")).hexdigest()[:16]
+
+
+def texte_empreinte(messages: list, parametres: Any) -> str:
+    """Ce qui identifie une conversation : le premier prompt utilisateur, et pour
+    un agent ses instructions et ses outils (un changement d'instructions ou
+    d'outils doit invalider les reponses enregistrees). Sans instructions ni
+    outils (pipeline, correction), c'est le prompt seul."""
+    prompt = llm.prompt_utilisateur(messages)
+    instructions = next((getattr(m, "instructions", None) for m in messages
+                         if getattr(m, "instructions", None)), None)
+    outils = [*(getattr(parametres, "function_tools", None) or []),
+              *(getattr(parametres, "output_tools", None) or [])]
+    if not instructions and not getattr(parametres, "function_tools", None):
+        return prompt
+    definitions = [
+        {"nom": t.name, "description": t.description, "parametres": t.parameters_json_schema}
+        for t in outils
+    ]
+    entete = json.dumps({"instructions": instructions, "outils": definitions},
+                        ensure_ascii=False, sort_keys=True)
+    return f"{entete}\n{prompt}"
 
 
 #: motifs de cles API reconnaissables (Google AI Studio, Groq, style OpenAI, xAI)
@@ -220,6 +249,7 @@ class Enregistreur:
         self.appels_reels = 0
         self.duree_rejouee = 0.0
         self.modeles: list[str] = []
+        self.jetons = llm.Jetons()
         self.incidents: list[str] = []
         self._incidents_en_attente: dict[str, list[str]] = {}
         self.modifiee = False
@@ -242,7 +272,7 @@ class Enregistreur:
     async def requete(self, nom: str, reel: Any, messages, reglages, parametres) -> Any:
         fournisseur, _, modele = nom.partition(":")
         prompt = llm.prompt_utilisateur(messages)
-        cle = empreinte(prompt)
+        cle = empreinte(texte_empreinte(messages, parametres))
         deja = self._servies.get(cle, 0)
         enregistrees = self.fiche.reponses.get(cle, [])
         if deja < len(enregistrees):
@@ -252,6 +282,12 @@ class Enregistreur:
             self.duree_rejouee += rep.duree_s
             self.modeles.append(rep.modele)
             self.incidents.extend(rep.incidents or [])
+            if rep.message is not None:
+                from pydantic_ai.messages import ModelMessagesTypeAdapter
+
+                reponse = ModelMessagesTypeAdapter.validate_python([rep.message])[0]
+                self.jetons.ajouter(reponse.usage)
+                return reponse
             contenu = rep.reponse if rep.reponse is not None else (rep.texte or "")
             return llm.construire_reponse(contenu, parametres, rep.modele)
 
@@ -280,18 +316,28 @@ class Enregistreur:
         self.appels += 1
         self.appels_reels += 1
         self.modeles.append(modele)
-        contenu = llm.contenu_de_reponse(reponse)
+        self.jetons.ajouter(getattr(reponse, "usage", None))
+        if getattr(parametres, "function_tools", None):
+            # agent : reponse gardee en entier (plusieurs appels d'outils)
+            from pydantic_ai.messages import ModelMessagesTypeAdapter
+
+            message = ModelMessagesTypeAdapter.dump_python([reponse], mode="json")[0]
+            contenu: dict[str, Any] | str | None = None
+        else:
+            message = None
+            contenu = llm.contenu_de_reponse(reponse)
         self.fiche.reponses.setdefault(cle, []).append(
             ReponseEnregistree(
                 fournisseur=fournisseur,
                 modele=modele,
-                sortie=_sortie(parametres),
+                sortie="outils" if message is not None else _sortie(parametres),
                 duree_s=round(duree, 2),
                 enregistre_le=date.today().isoformat(),
                 fin_du_prompt=prompt.strip()[-160:],
                 incidents=self._incidents_en_attente.pop(cle, None),
                 reponse=contenu if isinstance(contenu, dict) else None,
                 texte=contenu if isinstance(contenu, str) else None,
+                message=message,
             )
         )
         self._servies[cle] = deja + 1
@@ -369,9 +415,26 @@ def executer_correction(
     return ResultatMode(spec=res.spec, tours_correction=res.tours_correction, notes=notes)
 
 
+def executer_agent_mode(
+    description: str, dico: DataDictionary, settings: Settings, champs: list[str] | None
+) -> ResultatMode:
+    """Agents (Phase 2) : Concepteur + Critique. La Critique ne valide pas les
+    schemas PBIR (le harnais le fait apres, sur le rapport genere)."""
+    from agents import orchestrer
+
+    res = orchestrer(description, dico=dico, champs_reels=champs, settings=settings)
+    notes = [f"agent : boucle {b.numero} : {c}" for b in res.etat.boucles for c in b.correctifs]
+    notes += [f"agent : boucle {b.numero} change {c}"
+              for b in res.etat.boucles for c in b.changements]
+    if not res.ok:
+        notes.append(f"agent : {res.message_echec().splitlines()[0]}")
+    return ResultatMode(spec=res.spec, tours_correction=res.tours_correction, notes=notes)
+
+
 EXECUTEURS: dict[str, Executeur] = {
     "pipeline": executer_pipeline,
     "correction": executer_correction,
+    "agent": executer_agent_mode,
 }
 
 
@@ -399,6 +462,8 @@ class LigneEvaluation:
     temps_s: float = 0.0
     modeles: list[str] = field(default_factory=list)
     incidents: list[str] = field(default_factory=list)
+    #: jetons declares par le fournisseur (reponses d'agent ; 0 pour le format 1)
+    jetons: llm.Jetons = field(default_factory=llm.Jetons)
     notes: list[str] = field(default_factory=list)
 
 
@@ -430,25 +495,6 @@ def comparer(
 Valideur = Callable[[Path], tuple[bool | None, str]]
 
 
-def valideur_pbir_microsoft() -> Valideur:
-    """Validation par scripts/valider_pbir.py ; (None, raison) si elle est impossible."""
-    dossier_scripts = str(RACINE / "scripts")
-    if dossier_scripts not in sys.path:
-        sys.path.insert(0, dossier_scripts)
-    try:
-        import valider_pbir  # type: ignore[import-not-found]
-    except SystemExit:  # jsonschema absent
-        return lambda dossier: (None, "jsonschema absent (pip install jsonschema)")
-
-    def valider(dossier: Path) -> tuple[bool | None, str]:
-        try:
-            resultats = valider_pbir.valider_dossier(dossier)
-        except Exception as exc:  # noqa: BLE001 - schemas inaccessibles (reseau, cache vide)
-            return None, f"schemas PBIR inaccessibles : {exc}"
-        erreurs = [f"{rel.as_posix()} : {e}" for rel, liste in resultats.items() for e in liste]
-        return not erreurs, "; ".join(erreurs[:3])
-
-    return valider
 
 
 def executer_mode(
@@ -481,6 +527,7 @@ def executer_mode(
     ligne.appels_llm = enregistreur.appels
     ligne.appels_reels = enregistreur.appels_reels
     ligne.modeles = list(enregistreur.modeles)
+    ligne.jetons = enregistreur.jetons
     ligne.incidents = list(enregistreur.incidents)
     if resultat is not None:
         ligne.tours_correction = resultat.tours_correction
@@ -688,6 +735,9 @@ def rendre_markdown(
         "- Modèles ayant répondu : "
         + (", ".join(f"{m} ({n})" for m, n in modeles.most_common()) or "(aucun)")
     )
+    jetons = sum((l.jetons for l in lignes), llm.Jetons())
+    if jetons:
+        L.append(f"- Jetons (déclarés à l'enregistrement) : {jetons.lisible()}")
     if source_champs:
         L.append(f"- Champs du modèle (binding) : `{source_champs}` ({nb_champs} champs)")
     else:
@@ -812,7 +862,7 @@ def main(argv: list[str] | None = None) -> int:
     args = p.parse_args(argv)
 
     if args.mode not in EXECUTEURS:
-        print(f"Mode {args.mode!r} pas encore disponible ({PHASE_DES_MODES[args.mode]}).",
+        print(f"Mode {args.mode!r} pas encore disponible ({PHASE_DES_MODES.get(args.mode, "inconnu")}).",
               file=sys.stderr)
         return 2
     try:

@@ -1,0 +1,252 @@
+"""Orchestrateur : enchaine Concepteur et Critique, tient l'etat et les limites.
+
+    Concepteur (LLM + outils) -> Critique (controles deterministes)
+        -> correctifs ? le Concepteur reprend la meme conversation avec eux
+    Arret : la Critique ne trouve plus rien, 3 boucles, budget d'appels epuise,
+    ou spec inchangee apres correctifs.
+
+Toutes les requetes passent par la couche LLM commune (repli entre fournisseurs,
+quota, budget AUTOREPORT_MAX_APPELS partage par toute l'execution).
+"""
+
+from __future__ import annotations
+
+from collections import Counter
+from dataclasses import dataclass, field
+
+from agents import concepteur
+from agents.critique import ResultatCritique, ValideurPbir, critiquer
+from agents.etat import BoucleCritique, EtatAgent
+from agents.outils import resume_brouillon
+from nlu import llm
+from nlu.config import Settings, load_settings
+from nlu.correction import decrire_changements
+from nlu.dictionary import DataDictionary, load_dictionary
+from nlu.extractor import ExtractionError, verifier_cle
+from nlu.schema import RapportSpec
+
+AGENT = "orchestrateur"
+MAX_BOUCLES_DEFAUT = 3
+
+ARRET_SUCCES = "succes"
+ARRET_MAX_BOUCLES = "max_boucles"
+ARRET_BUDGET = "budget"
+ARRET_STAGNATION = "spec_inchangee"
+ARRET_ECHEC_LLM = "echec_llm"
+
+_LIBELLES_ARRET = {
+    ARRET_SUCCES: "succes",
+    ARRET_MAX_BOUCLES: "nombre maximal de boucles atteint",
+    ARRET_BUDGET: "budget d'appels LLM epuise",
+    ARRET_STAGNATION: "spec inchangee apres les correctifs",
+    ARRET_ECHEC_LLM: "appel LLM impossible",
+}
+
+
+class AgentError(ExtractionError):
+    """Le Concepteur n'a produit aucune spec (premier run en echec)."""
+
+
+@dataclass
+class ResultatAgent:
+    spec: RapportSpec
+    etat: EtatAgent
+    critique: ResultatCritique
+    arret: str
+    max_boucles: int
+    appels: int
+    max_appels: int | None
+    erreur_llm: str | None = None
+    jetons: llm.Jetons = field(default_factory=llm.Jetons)
+
+    @property
+    def ok(self) -> bool:
+        return self.arret == ARRET_SUCCES
+
+    @property
+    def boucles(self) -> int:
+        return len(self.etat.boucles)
+
+    @property
+    def tours_correction(self) -> int:
+        """Boucles de correction apres la premiere conception."""
+        return max(0, self.boucles - 1)
+
+    def message_echec(self) -> str:
+        if self.ok:
+            return ""
+        lignes = [
+            f"Agent arrete apres {self.boucles} boucle(s) : "
+            f"{_LIBELLES_ARRET.get(self.arret, self.arret)}."
+        ]
+        if self.erreur_llm:
+            lignes.append(f"Erreur LLM : {self.erreur_llm.splitlines()[0]}")
+        if self.critique.correctifs:
+            lignes.append("Correctifs restants :")
+            lignes.extend(f"- {c}" for c in self.critique.correctifs)
+        return "\n".join(lignes)
+
+
+def retour_critique(correctifs: list[str], etat: EtatAgent) -> str:
+    """Message du Critique au Concepteur : correctifs concrets + brouillon actuel."""
+    lignes = "\n".join(f"- {c}" for c in correctifs)
+    return (
+        "RETOUR DU CRITIQUE : le rapport doit etre corrige.\n"
+        f"{lignes}\n\n"
+        "BROUILLON ACTUEL :\n"
+        f"{resume_brouillon(etat)}\n\n"
+        "Corrige avec les outils (retirer_visuel, ajouter_visuel, ajouter_cartes_kpi, "
+        "ajouter_filtre, retirer_filtre), puis appelle terminer(titre, reformulation)."
+    )
+
+
+def orchestrer(
+    besoin: str,
+    *,
+    dico: DataDictionary | None = None,
+    champs_reels: list[str] | None = None,
+    settings: Settings | None = None,
+    session: llm.SessionLLM | None = None,
+    max_boucles: int = MAX_BOUCLES_DEFAUT,
+    valideur_pbir: ValideurPbir | None = None,
+) -> ResultatAgent:
+    """Execute l'agent sur un besoin. Leve AgentError si aucune spec n'est produite."""
+    if not besoin or not besoin.strip():
+        raise AgentError("Description metier vide.")
+    settings = settings or load_settings()
+    dico = dico or load_dictionary()
+    verifier_cle(settings)
+    session = session if session is not None else llm.SessionLLM(max_appels=settings.max_appels)
+    max_boucles = max(1, max_boucles)
+
+    etat = EtatAgent(besoin=besoin.strip())
+    etat.noter(AGENT, "plan", f"concepteur puis critique, {max_boucles} boucle(s) au plus, "
+                              f"budget {session.max_appels or 'illimite'} appel(s)")
+    agent = concepteur.creer_concepteur()
+    prompt = concepteur.prompt_initial(besoin)
+    messages: list | None = None
+    critique: ResultatCritique | None = None
+    arret = ARRET_MAX_BOUCLES
+    erreur_llm: str | None = None
+    spec_precedente: RapportSpec | None = None
+
+    for numero in range(1, max_boucles + 1):
+        depart = etat.model_copy(deep=True)
+        trace_appel: dict = {}
+        try:
+            run = llm.executer_agent(
+                agent,
+                prompt,
+                nouvelles_deps=lambda: concepteur.ContexteConcepteur(
+                    etat=depart.model_copy(deep=True), dico=dico
+                ),
+                message_history=messages,
+                settings=settings,
+                session=session,
+                trace=trace_appel,
+            )
+        except llm.AppelLLMError as exc:
+            for incident in trace_appel.get("incidents", []):
+                etat.noter(AGENT, "incident", incident)
+            if etat.spec is None:
+                raise AgentError(f"Agent impossible : {exc}") from exc
+            arret = ARRET_BUDGET if isinstance(exc, llm.BudgetLLMEpuise) else ARRET_ECHEC_LLM
+            erreur_llm = str(exc)
+            etat.noter(AGENT, "arret", _LIBELLES_ARRET[arret])
+            break
+
+        etat = run.deps.etat
+        messages = run.messages
+        for incident in trace_appel.get("incidents", []):
+            etat.noter(AGENT, "incident", incident)
+        spec: RapportSpec = run.sortie
+        boucle = BoucleCritique(numero=numero, modele=run.modele, appels=run.appels)
+        if spec_precedente is not None:
+            boucle.changements = decrire_changements(spec_precedente, spec)
+
+        critique = critiquer(spec, dico, champs_reels=champs_reels, valideur_pbir=valideur_pbir)
+        boucle.correctifs = list(critique.correctifs)
+        etat.boucles.append(boucle)
+        etat.noter("critique", " + ".join(critique.controles),
+                   "ok" if critique.ok else f"{len(critique.correctifs)} correctif(s)")
+
+        if critique.ok:
+            arret = ARRET_SUCCES
+            break
+        if spec_precedente is not None and spec == spec_precedente:
+            arret = ARRET_STAGNATION
+            break
+        spec_precedente = spec
+        if numero < max_boucles:
+            prompt = retour_critique(critique.correctifs, etat)
+            etat.noter(AGENT, "renvoi au concepteur", f"{len(critique.correctifs)} correctif(s)")
+
+    if arret != ARRET_SUCCES:
+        etat.noter(AGENT, "arret", _LIBELLES_ARRET[arret])
+    assert etat.spec is not None and critique is not None
+    return ResultatAgent(
+        spec=etat.spec,
+        etat=etat,
+        critique=critique,
+        arret=arret,
+        max_boucles=max_boucles,
+        appels=session.appels,
+        max_appels=session.max_appels,
+        jetons=session.jetons,
+        erreur_llm=erreur_llm,
+    )
+
+
+# --------------------------------------------------------------------------- #
+# Trace lisible (<Nom>.trace.md)
+# --------------------------------------------------------------------------- #
+def rendre_trace_agent(resultat: ResultatAgent) -> list[str]:
+    """Sections "Hypotheses", "Questions / reponses" (si renseignees), "Etapes de
+    l'agent", "Boucles de correction" et "Budget"."""
+    etat = resultat.etat
+    L: list[str] = []
+    if etat.hypotheses:
+        L.append("## Hypothèses")
+        L.extend(f"- {h}" for h in etat.hypotheses)
+        L.append("")
+    if etat.questions_reponses:
+        L.append("## Questions / réponses")
+        L.extend(f"- Q : {q}\n  R : {r}" for q, r in etat.questions_reponses)
+        L.append("")
+
+    L.append("## Étapes de l'agent")
+    for i, e in enumerate(etat.evenements, start=1):
+        L.append(f"{i}. {e.agent} · {e.outil} → {e.resultat}")
+    L.append("")
+
+    L.append("## Boucles de correction")
+    L.append(
+        f"- Boucles : {resultat.boucles} / {resultat.max_boucles} au plus  —  "
+        f"arret : {_LIBELLES_ARRET.get(resultat.arret, resultat.arret)}"
+    )
+    for b in etat.boucles:
+        modele = f" ({llm.modele_lisible(b.modele)}, {b.appels} appel(s))" if b.modele else ""
+        etat_critique = (
+            "critique ok" if not b.correctifs else f"{len(b.correctifs)} correctif(s)"
+        )
+        L.append(f"- Boucle {b.numero}{modele} : {etat_critique}")
+        for c in b.changements:
+            L.append(f"    - change : {c}")
+        for c in b.correctifs:
+            L.append(f"    - correctif : {c}")
+    if resultat.erreur_llm:
+        L.append(f"- Erreur LLM : {resultat.erreur_llm.splitlines()[0]}")
+    L.append("")
+
+    L.append("## Budget")
+    limite = f" / {resultat.max_appels}" if resultat.max_appels else ""
+    L.append(f"- Appels LLM : {resultat.appels}{limite}")
+    if resultat.jetons:
+        L.append(f"- Jetons : {resultat.jetons.lisible()}")
+    modeles = Counter(b.modele for b in etat.boucles if b.modele)
+    if modeles:
+        L.append("- Modeles : " + ", ".join(
+            f"{llm.modele_lisible(m)} x{n} boucle(s)" for m, n in modeles.items()
+        ))
+    L.append("")
+    return L

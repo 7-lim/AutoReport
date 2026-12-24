@@ -226,9 +226,65 @@ def test_pertinence_meme_methode_que_score_extraction():
     assert ecarts == ["kpis attendu=['arpu', 'taux_resiliation'] obtenu=['taux_resiliation']"]
 
 
-def test_mode_pas_encore_disponible(capsys):
-    assert ev.main(["--mode", "agent"]) == 2
-    assert "Phase 2" in capsys.readouterr().err
+def test_mode_inconnu(tmp_path):
+    with pytest.raises(ev.ModeIndisponible):
+        _evaluer(tmp_path, [1], mode="inexistant")
+
+
+def _script_agent(fixture_id: int) -> list:
+    """Reponses d'un Concepteur qui reconstruit la spec attendue en une requete."""
+    from pydantic_ai.messages import ToolCallPart
+
+    spec = _spec_attendue(fixture_id)
+    parts = []
+    for v in spec["visualisations"]:
+        args = {"type": v["type"], "titre": v["titre"], "mesures": v["mesures"]}
+        if v.get("axe"):
+            args["axe"] = v["axe"]
+        parts.append(ToolCallPart("ajouter_visuel", args))
+    parts.append(ToolCallPart("terminer", {"titre": spec["titre_rapport"],
+                                           "reformulation": spec["reformulation"]}))
+    return parts
+
+
+def test_agent_enregistre_puis_rejoue(tmp_path, llm_scripte):
+    appels = llm_scripte(_script_agent(1))
+    (enregistree,) = _evaluer(tmp_path, [1], enregistrer=True, mode="agent")
+    assert appels == ["groq:m1"]
+    assert enregistree.statut == ev.STATUT_OK
+    assert (enregistree.spec_valide, enregistree.binding_ok, enregistree.pbir_ok) == (True, True, True)
+    assert enregistree.pertinence == (1.0, 1.0, 1.0)
+
+    fiche = json.loads((tmp_path / "enregistrements" / FICHE_1).read_text(encoding="utf-8"))
+    assert fiche["format"] == 2
+    ((reponse,),) = fiche["reponses"].values()
+    assert reponse["sortie"] == "outils" and "reponse" not in reponse
+    noms = [p["tool_name"] for p in reponse["message"]["parts"]]
+    assert noms == ["ajouter_visuel", "ajouter_visuel", "terminer"]
+
+    llm_scripte()  # plus aucune reponse : un appel reel ferait echouer le test
+    (rejouee,) = _evaluer(tmp_path, [1], mode="agent")
+    assert (rejouee.statut, rejouee.appels_llm, rejouee.appels_reels) == (ev.STATUT_OK, 1, 0)
+    assert rejouee.pertinence == (1.0, 1.0, 1.0)
+
+
+def test_agent_et_pipeline_n_ont_pas_la_meme_empreinte(tmp_path, faux_llm, llm_scripte):
+    """Les reponses du pipeline ne doivent pas etre servies a l'agent."""
+    _evaluer(tmp_path, [1], enregistrer=True)
+    llm_scripte()
+    (ligne,) = _evaluer(tmp_path, [1], mode="agent")
+    assert ligne.statut == ev.STATUT_SANS_ENREGISTREMENT
+
+
+def test_changer_les_instructions_invalide_les_enregistrements(tmp_path, llm_scripte, monkeypatch):
+    from agents import concepteur
+
+    llm_scripte(_script_agent(1))
+    _evaluer(tmp_path, [1], enregistrer=True, mode="agent")
+    monkeypatch.setattr(concepteur, "METHODE", concepteur.METHODE + "Nouvelle consigne.\n")
+    llm_scripte()
+    (ligne,) = _evaluer(tmp_path, [1], mode="agent")
+    assert ligne.statut == ev.STATUT_SANS_ENREGISTREMENT
 
 
 def test_correction_rejoue_les_enregistrements_du_pipeline(tmp_path, faux_llm, llm_simule):

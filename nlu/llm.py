@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import os
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, TypeVar
 
@@ -60,6 +61,39 @@ class BudgetLLMEpuise(AppelLLMError):
 
 
 @dataclass
+class Jetons:
+    """Jetons consommes, tels que les fournisseurs les declarent.
+
+    Chez Groq, les jetons d'entree servis depuis le cache (prefixe identique :
+    instructions, outils) ne comptent pas dans les limites : `comptes` est ce qui
+    pese sur le quota (entree hors cache + sortie)."""
+
+    entree: int = 0
+    cache: int = 0
+    sortie: int = 0
+
+    def ajouter(self, usage: Any) -> None:
+        self.entree += getattr(usage, "input_tokens", 0) or 0
+        self.cache += getattr(usage, "cache_read_tokens", 0) or 0
+        self.sortie += getattr(usage, "output_tokens", 0) or 0
+
+    def __add__(self, autre: "Jetons") -> "Jetons":
+        return Jetons(self.entree + autre.entree, self.cache + autre.cache,
+                      self.sortie + autre.sortie)
+
+    def __bool__(self) -> bool:
+        return bool(self.entree or self.sortie)
+
+    @property
+    def comptes(self) -> int:
+        return self.entree - self.cache + self.sortie
+
+    def lisible(self) -> str:
+        return (f"{self.entree} en entree (dont {self.cache} en cache), {self.sortie} en "
+                f"sortie : {self.comptes} hors cache")
+
+
+@dataclass
 class SessionLLM:
     """Etat partage par les appels LLM d'une execution."""
 
@@ -74,6 +108,8 @@ class SessionLLM:
     #: modele de la derniere requete envoyee
     dernier_modele: str | None = None
     tentative: int = 1
+    #: jetons des reponses recues
+    jetons: Jetons = field(default_factory=Jetons)
 
 
 # --------------------------------------------------------------------------- #
@@ -189,6 +225,7 @@ def _modele_compte(modele: Model, nom: str, session: SessionLLM) -> Model:
             session.dernier_modele = nom
             reponse = await super().request(*args, **kwargs)
             session.reponses.append(nom)
+            session.jetons.ajouter(getattr(reponse, "usage", None))
             return reponse
 
     return ModeleCompte(modele)
@@ -207,10 +244,15 @@ def _reglages_requete(settings: Settings) -> dict[str, Any]:
 
 
 def _executer(
-    noms: list[str], prompt: str, schema: type[T], settings: Settings, session: SessionLLM
-) -> tuple[T, str]:
-    """Un passage sur `noms` via FallbackModel. Renvoie (sortie, modele qui a repondu)."""
-    from pydantic_ai import Agent, NativeOutput
+    agent: Any,
+    noms: list[str],
+    prompt: str,
+    deps: Any,
+    message_history: list[Any] | None,
+    settings: Settings,
+    session: SessionLLM,
+) -> Any:
+    """Un passage de `agent` sur `noms` via FallbackModel. Renvoie le resultat du run."""
     from pydantic_ai.exceptions import ModelAPIError
     from pydantic_ai.models.fallback import FallbackModel
 
@@ -224,28 +266,51 @@ def _executer(
         return True
 
     modeles = [_modele_compte(_construire_modele(n, settings), n, session) for n in noms]
-    agent = Agent(
-        FallbackModel(*modeles, fallback_on=sur_erreur),
-        output_type=NativeOutput(schema),
-        retries=_REESSAIS_SORTIE,
+    return agent.run_sync(
+        prompt,
+        model=FallbackModel(*modeles, fallback_on=sur_erreur),
+        deps=deps,
+        message_history=message_history,
+        model_settings=_reglages_requete(settings),
     )
-    resultat = agent.run_sync(prompt, model_settings=_reglages_requete(settings))
-    return resultat.output, session.reponses[-1]
 
 
-def generer_structure(
+@dataclass
+class ResultatAgentLLM:
+    """Resultat d'un run d'agent sur la chaine de modeles."""
+
+    sortie: Any
+    #: etat (deps) du run qui a abouti
+    deps: Any
+    #: conversation complete, a repasser en `message_history` pour la poursuivre
+    messages: list[Any]
+    #: "fournisseur:modele" de la derniere reponse
+    modele: str
+    #: requetes envoyees pendant ce run (reessais et replis compris)
+    appels: int
+
+
+def executer_agent(
+    agent: Any,
     prompt: str,
-    schema: type[T],
     *,
+    nouvelles_deps: Callable[[], Any] | None = None,
+    message_history: list[Any] | None = None,
     settings: Settings | None = None,
     session: SessionLLM | None = None,
     trace: dict | None = None,
-) -> T:
-    """Envoie `prompt` a la chaine de modeles et renvoie une instance de `schema`.
+) -> ResultatAgentLLM:
+    """Lance un agent Pydantic AI (sans modele fixe) sur la chaine de modeles.
+
+    - repli entre modeles sur erreur d'API, modele hors quota ecarte pour la
+      session, budget d'appels, delai par requete (voir le module) ;
+    - reponse non conforme malgre les reessais (schema, outil) : on relance le
+      run sur le modele suivant ;
+    - `nouvelles_deps` fournit un etat neuf a chaque relance : un run abandonne
+      ne doit pas laisser ses modifications (visuels ajoutes...) au suivant.
 
     `trace` (optionnel) recoit : fournisseur, modele, tentative, appels,
-    incidents. Leve `QuotaEpuiseError` si tous les modeles sont hors quota,
-    `BudgetLLMEpuise` si le budget est atteint, `AppelLLMError` sinon.
+    incidents. Leve `QuotaEpuiseError`, `BudgetLLMEpuise` ou `AppelLLMError`.
     """
     from pydantic_ai.exceptions import (
         FallbackExceptionGroup,
@@ -279,10 +344,13 @@ def generer_structure(
         while restants := [
             n for n in chaine if n not in session.hors_quota and n not in non_conformes
         ]:
+            deps = nouvelles_deps() if nouvelles_deps is not None else None
             try:
-                sortie, nom = _executer(restants, prompt, schema, settings, session)
+                resultat = _executer(
+                    agent, restants, prompt, deps, message_history, settings, session
+                )
             except UnexpectedModelBehavior as exc:
-                # reponse hors schema malgre le reessai : modele suivant
+                # reponse hors schema ou outil mal appele malgre les reessais
                 nom = session.dernier_modele or restants[0]
                 session.incidents.append(
                     f"[{tentative}] {nom} : reponse non conforme ({exc.message[:120]})"
@@ -291,10 +359,17 @@ def generer_structure(
                 continue
             except (FallbackExceptionGroup, ModelAPIError):
                 break  # tous les modeles restants en erreur (incidents deja notes)
+            nom = session.reponses[-1]
             fournisseur, _, modele = nom.partition(":")
             remplir_trace(fournisseur=fournisseur, modele=modele, mode="structure",
                           tentative=tentative)
-            return sortie
+            return ResultatAgentLLM(
+                sortie=resultat.output,
+                deps=deps,
+                messages=resultat.all_messages(),
+                modele=nom,
+                appels=session.appels - appels_avant,
+            )
 
         if set(chaine) <= session.hors_quota:
             break  # tous les modeles a sec : reessayer ne sert a rien
@@ -315,6 +390,29 @@ def generer_structure(
         f"Appel LLM impossible apres {settings.tentatives} passage(s) sur : "
         f"{', '.join(chaine)}\n- " + "\n- ".join(incidents or ["(aucun detail)"])
     )
+
+
+def generer_structure(
+    prompt: str,
+    schema: type[T],
+    *,
+    settings: Settings | None = None,
+    session: SessionLLM | None = None,
+    trace: dict | None = None,
+) -> T:
+    """Envoie `prompt` a la chaine de modeles et renvoie une instance de `schema`
+    (sortie structuree native, un reessai si la reponse ne valide pas).
+
+    `trace` (optionnel) recoit : fournisseur, modele, tentative, appels,
+    incidents. Leve `QuotaEpuiseError` si tous les modeles sont hors quota,
+    `BudgetLLMEpuise` si le budget est atteint, `AppelLLMError` sinon.
+    """
+    from pydantic_ai import Agent, NativeOutput
+
+    agent = Agent(output_type=NativeOutput(schema), retries=_REESSAIS_SORTIE)
+    return executer_agent(
+        agent, prompt, settings=settings, session=session, trace=trace
+    ).sortie
 
 
 # --------------------------------------------------------------------------- #
@@ -381,7 +479,9 @@ __all__ = [
     "BudgetLLMEpuise",
     "QuotaEpuiseError",
     "SessionLLM",
+    "ResultatAgentLLM",
     "decrire_erreur",
+    "executer_agent",
     "fournisseur_de",
     "generer_structure",
     "modele_lisible",

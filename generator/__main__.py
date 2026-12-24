@@ -5,6 +5,7 @@ Exemples :
     python -m generator "Taux de resiliation par type de contrat" --sortie out/ --nom "Churn contrat"
     python -m generator --fixture 2 --sortie out/ --modele Telco --champs-modele data/telco_churn_fr.csv
     python -m generator --fixture 1 --sortie out/ --corriger --champs-modele data/telco_churn_fr.csv
+    python -m generator "Taux de resiliation par type de contrat" --sortie out/ --mode agent
 """
 
 from __future__ import annotations
@@ -18,6 +19,7 @@ from nlu.config import FIXTURES_DIR
 from nlu.dictionary import load_dictionary
 
 from generator.build import GenerationError, generer_depuis_besoin
+from generator.pbir import valideur_pbir_microsoft
 
 for _flux in (sys.stdout, sys.stderr):
     try:
@@ -52,8 +54,20 @@ def main(argv: list[str] | None = None) -> int:
         "ou des dimensions absentes du modele (--champs-modele).",
     )
     p.add_argument("--max-tours", type=int, default=3, metavar="N",
-                   help="Tours de la boucle de correction, extraction comprise (defaut : 3).")
+                   help="Tours de la boucle de correction, extraction comprise (defaut : 3) ; "
+                   "en mode agent : boucles Concepteur -> Critique.")
+    p.add_argument(
+        "--mode", choices=("pipeline", "agent"), default="pipeline",
+        help="pipeline : une extraction (defaut) ; agent : Concepteur + Critique (agents/).",
+    )
+    p.add_argument(
+        "--sans-schemas-pbir", action="store_true",
+        help="Mode agent : la Critique ne valide pas les schemas PBIR Microsoft "
+        "(telecharges puis mis en cache).",
+    )
     args = p.parse_args(argv)
+    if args.mode == "agent" and args.corriger:
+        p.error("--corriger concerne le mode pipeline : le mode agent a sa propre boucle")
 
     if args.fixture is not None:
         description = _fixture(args.fixture)
@@ -75,6 +89,11 @@ def main(argv: list[str] | None = None) -> int:
             dico=dico,
             corriger=args.corriger,
             max_tours=args.max_tours,
+            mode=args.mode,
+            valideur_pbir=(
+                None if args.mode != "agent" or args.sans_schemas_pbir
+                else valideur_pbir_microsoft()
+            ),
         )
     except GenerationError as exc:
         print(f"ERREUR : {exc}", file=sys.stderr)

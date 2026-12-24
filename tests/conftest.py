@@ -79,6 +79,44 @@ def dico() -> DataDictionary:
     return load_dictionary()
 
 
+Etape = Callable[[list, Any], "list | Any"]
+
+
+@pytest.fixture
+def llm_scripte(monkeypatch: pytest.MonkeyPatch) -> Callable[..., list[str]]:
+    """Remplace les vrais modeles par un script d'appels d'outils (agents).
+
+    `llm_scripte(etape1, etape2, ...)` : chaque etape est une liste de parties de
+    reponse (`ToolCallPart`, `TextPart`), ou une fonction (messages, info) qui la
+    renvoie, ou une exception a lever. Une etape par requete, dans l'ordre, tous
+    modeles confondus. Renvoie la liste des modeles sollicites.
+    """
+    from pydantic_ai.messages import ModelResponse
+    from pydantic_ai.models.function import AgentInfo, FunctionModel
+
+    appels: list[str] = []
+
+    def installer(*etapes: Any) -> list[str]:
+        suite = iter(etapes)
+
+        def construire(nom: str, settings: Any) -> FunctionModel:
+            def fonction(messages: list, info: AgentInfo) -> ModelResponse:
+                appels.append(nom)
+                etape = next(suite)
+                if isinstance(etape, BaseException):
+                    raise etape
+                parts = etape(messages, info) if callable(etape) else etape
+                return ModelResponse(parts=list(parts), model_name=nom)
+
+            return FunctionModel(fonction, model_name=nom)
+
+        monkeypatch.setattr(llm, "_construire_modele", construire)
+        monkeypatch.setattr(llm, "_DELAI_REESSAI", 0.0)
+        return appels
+
+    return installer
+
+
 def charger_fixtures() -> list[dict]:
     donnees = []
     for chemin in FIXTURE_FILES:

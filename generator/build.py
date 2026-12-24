@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import shutil
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
@@ -87,10 +88,12 @@ def generer_rapport(
     champs_modele: list[str] | None = None,
     nettoyer: bool = True,
     correction: ResultatCorrection | None = None,
+    sections_trace: list[str] | None = None,
 ) -> RapportGenere:
     """Ecrit <sortie>/<slug>.Report/ pour une RapportSpec deja validee.
 
     `correction` : resultat de la boucle d'auto-correction, rendu dans la trace.
+    `sections_trace` : lignes Markdown ajoutees a la trace (sections de l'agent).
     """
     dico = dico or load_dictionary()
 
@@ -151,7 +154,7 @@ def generer_rapport(
     trace.write_text(
         _rendre_trace(
             spec, dico, nom_rapport, modele_nom, binding, visuels_info, fichiers, dossier,
-            correction,
+            correction, sections_trace,
         ),
         encoding="utf-8",
     )
@@ -169,13 +172,27 @@ def generer_depuis_besoin(
     dico: DataDictionary | None = None,
     corriger: bool = False,
     max_tours: int = 3,
+    mode: str = "pipeline",
+    valideur_pbir: Callable[[Path], tuple[bool | None, str]] | None = None,
 ) -> RapportGenere:
     """Chaine complete : besoin metier FR -> extraction -> validation -> rapport PBIR.
 
-    `corriger` : boucle d'auto-correction (le LLM corrige sa spec tant qu'elle a
-    des erreurs ou des dimensions absentes du modele), au plus `max_tours` tours.
+    `mode` : "pipeline" (une extraction, chemin historique) ou "agent"
+    (Concepteur + Critique, `agents/`). En mode agent, `max_tours` borne les
+    boucles Concepteur -> Critique et `valideur_pbir` sert a la Critique.
+    `corriger` (mode pipeline) : boucle d'auto-correction (le LLM corrige sa spec
+    tant qu'elle a des erreurs ou des dimensions absentes du modele), au plus
+    `max_tours` tours.
     """
     dico = dico or load_dictionary()
+    if mode == "agent":
+        return _generer_par_agent(
+            description, dico=dico, sortie=sortie, nom_rapport=nom_rapport,
+            modele_nom=modele_nom, champs_modele=champs_modele, max_boucles=max_tours,
+            valideur_pbir=valideur_pbir,
+        )
+    if mode != "pipeline":
+        raise GenerationError(f"mode inconnu : {mode!r} (pipeline ou agent)")
     correction: ResultatCorrection | None = None
     if corriger:
         try:
@@ -206,6 +223,41 @@ def generer_depuis_besoin(
     )
 
 
+def _generer_par_agent(
+    description: str,
+    *,
+    dico: DataDictionary,
+    sortie: str | Path,
+    nom_rapport: str | None,
+    modele_nom: str,
+    champs_modele: list[str] | None,
+    max_boucles: int,
+    valideur_pbir: Callable[[Path], tuple[bool | None, str]] | None,
+) -> RapportGenere:
+    from agents import AgentError, orchestrer, rendre_trace_agent
+
+    try:
+        resultat = orchestrer(
+            description, dico=dico, champs_reels=champs_modele, max_boucles=max_boucles,
+            valideur_pbir=valideur_pbir,
+        )
+    except AgentError as exc:
+        raise GenerationError(str(exc)) from exc
+    except ExtractionError as exc:
+        raise GenerationError(str(exc)) from exc
+    if not resultat.critique.validation.ok:
+        raise GenerationError(f"Spec invalide. {resultat.message_echec()}")
+    return generer_rapport(
+        resultat.spec,
+        dico=dico,
+        sortie=sortie,
+        nom_rapport=nom_rapport or resultat.spec.titre_rapport,
+        modele_nom=modele_nom,
+        champs_modele=champs_modele,
+        sections_trace=rendre_trace_agent(resultat),
+    )
+
+
 def _rendre_trace(
     spec: RapportSpec,
     dico: DataDictionary,
@@ -216,6 +268,7 @@ def _rendre_trace(
     fichiers: list[Path],
     dossier: Path,
     correction: ResultatCorrection | None = None,
+    sections_trace: list[str] | None = None,
 ) -> str:
     entity = entite(dico)
     L: list[str] = []
@@ -280,6 +333,8 @@ def _rendre_trace(
 
     if correction is not None:
         L.extend(rendre_boucle_correction(correction))
+    if sections_trace:
+        L.extend(sections_trace)
 
     L.append("## Fichiers generes")
     for p in fichiers:
