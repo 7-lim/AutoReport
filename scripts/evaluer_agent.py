@@ -44,7 +44,7 @@ RACINE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RACINE))
 
 from generator import GenerationError, generer_rapport  # noqa: E402
-from generator.pbir import valideur_pbir_microsoft  # noqa: E402
+from generator.pbir import Valideur, valideur_pbir_microsoft  # noqa: E402
 from nlu import correction, extractor, llm  # noqa: E402
 from nlu.binding import champs_depuis_source  # noqa: E402
 from nlu.config import FIXTURES_DIR, Settings, fournisseur_de, load_settings  # noqa: E402
@@ -118,12 +118,6 @@ class ReponseEnregistree(BaseModel):
         description="Reponse complete (ModelResponse serialisee), pour les requetes avec "
         "outils : plusieurs appels d'outils par reponse.",
     )
-
-    def texte_brut(self) -> str:
-        if self.reponse is not None:
-            return json.dumps(self.reponse, ensure_ascii=False)
-        return self.texte or ""
-
 
 class FicheEnregistrement(BaseModel):
     """Reponses d'un besoin : empreinte du prompt -> reponses, dans l'ordre d'appel."""
@@ -480,8 +474,8 @@ def _types(spec: RapportSpec) -> set[str]:
 def comparer(
     attendu: RapportSpec, obtenu: RapportSpec
 ) -> tuple[tuple[float, float, float], list[str]]:
-    """Pertinence (indice de Jaccard, meme methode que scripts/score_extraction.py)
-    sur les KPIs, les dimensions et les types de visuel, et ecarts lisibles."""
+    """Pertinence (indice de Jaccard) sur les KPIs, les dimensions et les types de
+    visuel, et ecarts lisibles."""
     paires = (
         ("kpis", set(attendu.kpis), set(obtenu.kpis)),
         ("dimensions", set(attendu.dimensions), set(obtenu.dimensions)),
@@ -491,8 +485,6 @@ def comparer(
     ecarts = [f"{nom} attendu={sorted(a)} obtenu={sorted(o)}" for nom, a, o in paires if a != o]
     return (k, d, v), ecarts
 
-
-Valideur = Callable[[Path], tuple[bool | None, str]]
 
 
 
@@ -769,7 +761,7 @@ def rendre_markdown(
     L.append("")
     L.append(
         "- *Pertinence* : indice de Jaccard entre la spec obtenue et `spec_attendu` "
-        "(KPIs / dimensions / types de visuel), même méthode que `scripts/score_extraction.py`. "
+        "(KPIs / dimensions / types de visuel). "
         "Total = moyenne sur les besoins évalués, un échec d'extraction compte 0."
     )
     L.append(

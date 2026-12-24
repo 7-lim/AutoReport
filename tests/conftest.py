@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import copy
+import functools
 import json
 import os
 from collections.abc import Callable
@@ -115,6 +117,26 @@ def llm_scripte(monkeypatch: pytest.MonkeyPatch) -> Callable[..., list[str]]:
         return appels
 
     return installer
+
+
+@functools.lru_cache(maxsize=None)
+def _profil_en_cache(nom: str, chemin: str) -> Any:
+    from dictionary_builder.profiler import profiler_table
+
+    return profiler_table(nom, chemin)
+
+
+@pytest.fixture
+def profils_csv() -> Callable[[dict], dict]:
+    """`profiler_tables` partage entre les tests : chaque CSV n'est profile qu'une
+    fois par session (les CSV telecom font 243 000 lignes) ; chaque test recoit
+    sa propre copie."""
+
+    def profiler(mapping: dict) -> dict:
+        return {nom: copy.deepcopy(_profil_en_cache(nom, str(chemin)))
+                for nom, chemin in mapping.items()}
+
+    return profiler
 
 
 def charger_fixtures() -> list[dict]:

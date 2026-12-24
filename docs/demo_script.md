@@ -80,4 +80,4 @@ python -m nlu --fixture 10
 python -m generator --fixture 1 --sortie out/
 ```
 
-Voir [score_extraction.md](score_extraction.md) pour les chiffres de pertinence.
+Voir [evaluation.md](evaluation.md) pour les chiffres de pertinence.

@@ -21,16 +21,6 @@ class QuotaEpuiseError(ExtractionError):
     """Quota epuise sur tous les modeles de la chaine (paliers gratuits)."""
 
 
-def _nettoyer_json(texte: str) -> str:
-    """Retire un eventuel encadrement Markdown ```json ... ``` autour du JSON."""
-    t = texte.strip()
-    if t.startswith("```"):
-        t = t.split("\n", 1)[-1] if "\n" in t else t[3:]
-        if t.rstrip().endswith("```"):
-            t = t.rstrip()[:-3]
-    return t.strip()
-
-
 def extraire_depuis_prompt(
     prompt: str,
     *,

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from nlu.binding import _norme_technique
-from nlu.dictionary import load_dictionary, normaliser
+from nlu.dictionary import normaliser
 
 # Colonnes du CSV francise (data/telco_churn_fr.csv, genere par scripts/franciser_dataset.py).
 COLONNES_CSV = {

@@ -170,14 +170,11 @@ python scripts/evaluer_agent.py --mode pipeline   # évaluation sur les 10 besoi
 python scripts/evaluer_agent.py --mode agent      # idem pour le mode agent
 pytest -m live tests/test_agents_live.py          # un run agent réel (besoin 1, ~5 appels Groq)
 PBIR_SCHEMA_VALIDATION=1 pytest -m pbir_schema   # conformité PBIR (réseau + jsonschema)
-
-python scripts/score_extraction.py            # score détaillé (10 appels LLM)
 ```
 
 Quotas gratuits (décembre 2026) : Groq ~100 requêtes/jour et 8 000 jetons/minute par
-modèle ; Gemini **20 requêtes/jour et par modèle**. Résultats mesurés et pièges de l'API
-Gemini (modèles retirés, 503) : [docs/score_extraction.md](docs/score_extraction.md).
-Harnais d'évaluation, enregistrements et chiffres de référence :
+modèle ; Gemini **20 requêtes/jour et par modèle**. Harnais d'évaluation, enregistrements,
+chiffres de référence et historique des mesures Gemini :
 [docs/evaluation.md](docs/evaluation.md).
 
 ## Principe de conception

@@ -57,10 +57,3 @@ class EtatAgent(BaseModel):
                 visualisations=list(self.visualisations),
             )
         )
-
-    def charger_spec(self, spec: RapportSpec) -> None:
-        """Remplace le brouillon par `spec` (reprise d'une spec existante)."""
-        self.titre_rapport = spec.titre_rapport
-        self.reformulation = spec.reformulation
-        self.visualisations = list(spec.visualisations)
-        self.filtres = list(spec.filtres)

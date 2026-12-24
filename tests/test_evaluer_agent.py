@@ -218,7 +218,7 @@ def test_enregistrements_versionnes_lisibles_et_sans_cle():
         assert chemin.name.startswith(f"{fiche.fixture:02d}_")
 
 
-def test_pertinence_meme_methode_que_score_extraction():
+def test_pertinence_indice_de_jaccard():
     attendu = RapportSpec.model_validate(_spec_attendue(1))
     partiel = attendu.model_copy(update={"kpis": ["taux_resiliation"]})
     (k, d, v), ecarts = ev.comparer(attendu, partiel)

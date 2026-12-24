@@ -53,10 +53,6 @@ class ProfilColonne:
     moyenne: float | None = None
     anomalies: list[str] = field(default_factory=list)
 
-    @property
-    def enumerable(self) -> bool:
-        return bool(self.valeurs_distinctes)
-
 
 @dataclass
 class ProfilTable:
@@ -103,18 +99,24 @@ def _en_nombre(v: str) -> float:
     return float(v.replace(",", ".") if v.count(",") == 1 and "." not in v else v)
 
 
-def _deviner_nature(nom: str, non_vides: list[str], n_distinct: int) -> str:
-    if not non_vides:
+def _deviner_nature(nom: str, distinct: list[str], n_non_vides: int) -> str:
+    """Nature d'une colonne d'apres ses valeurs distinctes non vides.
+
+    Les tests de type ne dependent que de la valeur : les faire sur les valeurs
+    distinctes plutot que sur chaque ligne (centaines de milliers) donne le meme
+    resultat, beaucoup plus vite."""
+    if not distinct:
         return "texte_libre"
 
     nom_bas = nom.lower()
     ressemble_id = nom_bas in {"id", "code"} or nom_bas.endswith("_id") or nom_bas.startswith("id_") \
         or nom_bas.endswith("_code") or nom_bas.startswith("code_")
 
-    tout_unique = n_distinct == len(non_vides)
+    n_distinct = len(distinct)
+    tout_unique = n_distinct == n_non_vides
 
-    if all(_est_entier(v) for v in non_vides):
-        valeurs = {int(v) for v in non_vides}
+    if all(_est_entier(v) for v in distinct):
+        valeurs = {int(v) for v in distinct}
         if valeurs <= {0, 1} and n_distinct == 2:
             return "booleen"
         if ressemble_id and tout_unique:
@@ -123,14 +125,14 @@ def _deviner_nature(nom: str, non_vides: list[str], n_distinct: int) -> str:
             return "numerique_discret"
         return "numerique_continu"
 
-    if all(_est_flottant(v) for v in non_vides):
+    if all(_est_flottant(v) for v in distinct):
         return "numerique_continu"
 
-    if all(_est_date(v) for v in non_vides):
+    if all(_est_date(v) for v in distinct):
         return "date"
 
     # Texte
-    if tout_unique and (ressemble_id or len(non_vides) > 20):
+    if tout_unique and (ressemble_id or n_non_vides > 20):
         return "identifiant"
     if n_distinct == 2:
         return "booleen"
@@ -142,22 +144,26 @@ def _deviner_nature(nom: str, non_vides: list[str], n_distinct: int) -> str:
 def profiler_table(nom: str, chemin_csv: str | Path, *, encoding: str = "utf-8-sig") -> ProfilTable:
     chemin = Path(chemin_csv)
     with chemin.open(encoding=encoding, newline="") as f:
-        lecteur = csv.DictReader(f)
-        entetes = lecteur.fieldnames or []
-        lignes = list(lecteur)
+        lecteur = csv.reader(f)
+        entetes = next(lecteur, [])
+        largeur = len(entetes)
+        # comme DictReader : lignes vides ignorees, champs manquants = ""
+        lignes = [r if len(r) == largeur else (r + [""] * largeur)[:largeur]
+                  for r in lecteur if r]
 
     n = len(lignes)
     table = ProfilTable(nom=nom, chemin=chemin, n_lignes=n)
+    colonnes = list(zip(*lignes)) if lignes else [()] * largeur
+    # en-tete en double : la derniere colonne de ce nom l'emporte (comme DictReader)
+    indices = {col: i for i, col in enumerate(entetes)}
 
     for col in entetes:
-        brut = [(r.get(col) or "") for r in lignes]
-        strippes = [v.strip() for v in brut]
-        non_vides = [v for v in strippes if v != ""]
+        non_vides = [v for v in map(str.strip, colonnes[indices[col]]) if v]
         n_vides = n - len(non_vides)
         distinct = sorted(set(non_vides))
         n_distinct = len(distinct)
 
-        nature = _deviner_nature(col, non_vides, n_distinct)
+        nature = _deviner_nature(col, distinct, len(non_vides))
 
         pc = ProfilColonne(
             table=nom,
@@ -173,7 +179,8 @@ def profiler_table(nom: str, chemin_csv: str | Path, *, encoding: str = "utf-8-s
             pc.valeurs_distinctes = distinct
 
         if nature in {"numerique_continu", "numerique_discret"} and non_vides:
-            nums = [_en_nombre(v) for v in non_vides]
+            en_nombre = {v: _en_nombre(v) for v in distinct}
+            nums = [en_nombre[v] for v in non_vides]  # ordre des lignes : moyenne identique
             pc.minimum = min(nums)
             pc.maximum = max(nums)
             pc.moyenne = sum(nums) / len(nums)

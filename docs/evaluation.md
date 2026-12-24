@@ -32,7 +32,7 @@ Phase 2).
 | Schéma PBIR OK | rapport généré conforme aux schémas Microsoft (`scripts/valider_pbir.py`) ; `n/d` si les schémas sont inaccessibles |
 | Tours de correction | 0 pour `pipeline` ; pour `agent`, boucles Concepteur → Critique au-delà de la première |
 | Appels LLM | requêtes auxquelles un modèle a répondu, donc ce qui consomme le quota ; les erreurs 429/503 ne comptent pas |
-| Pertinence | indice de Jaccard KPIs / dimensions / types de visuel par rapport à `spec_attendu`, même méthode que `scripts/score_extraction.py` |
+| Pertinence | indice de Jaccard KPIs / dimensions / types de visuel par rapport à `spec_attendu`, moyenné sur les besoins |
 | Temps | durée du mode ; en rejeu, latence LLM enregistrée + traitement local |
 
 Champs du modèle : par défaut `tests/fixtures/champs_modele_telco.txt`, la liste
@@ -155,3 +155,21 @@ Groq `openai/gpt-oss-120b` pour les 32 requêtes) :
 - Le Critique n'a relancé aucune boucle : les outils refusent déjà les clés inconnues
   et les doublons, et aucune spec n'avait de dimension absente du modèle. Ses boucles
   sont couvertes par les tests (`tests/test_agents.py`).
+
+## Historique : mesures Gemini (août 2026)
+
+Avant le harnais, l'ancien script `score_extraction.py` (10 appels réels, remplacé
+par `--mode pipeline`) mesurait la même pertinence avec Gemini :
+
+| Configuration | KPIs | Dimensions | Types de visuel | Latence / besoin |
+| --- | --- | --- | --- | --- |
+| `gemini-3.6-flash`, réflexion par défaut | 0,84 | 0,85 | 0,42 | 11 – 108 s |
+| `gemini-3.5-flash`, réflexion désactivée | 0,97 | 0,90 | 0,68 | ~7,5 s |
+
+- Aucune hallucination de champ : le garde-fou n'a jamais eu à rejeter une spec.
+- Sans réflexion, le modèle est environ 12 fois plus rapide pour une qualité égale
+  ou meilleure sur cette tâche guidée par un schéma strict : d'où
+  `AUTOREPORT_REFLEXION=0` par défaut.
+- Le type de visuel est le score le plus bas parce que le modèle ajoute des visuels
+  que les fixtures, volontairement minimales, n'attendent pas (carte KPI de
+  synthèse, table de détail).

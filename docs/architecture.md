@@ -183,7 +183,6 @@ artefacts applicatifs à versionner. Le fichier `.env` ne doit jamais être comm
 
 - `scripts/verifier.py` exécute les contrôles principaux en une commande.
 - `scripts/valider_pbir.py` valide une sortie contre les schémas PBIR Microsoft.
-- `scripts/score_extraction.py` mesure la qualité de l'extraction sur les fixtures.
 - `scripts/evaluer_agent.py` évalue un mode de génération sur les 10 fixtures, en
   rejouant les réponses LLM de `tests/enregistrements/` (voir `docs/evaluation.md`).
 - `scripts/score_dictionnaire.py` compare un dictionnaire généré à une référence.

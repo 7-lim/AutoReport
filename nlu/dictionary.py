@@ -97,20 +97,6 @@ class DataDictionary:
     def mesure_keys(self) -> set[str]:
         return set(self._mes_par_cle)
 
-    def colonnes_dataset(self) -> set[str]:
-        """Colonnes reellement presentes dans le CSV source (hors colonnes derivees)."""
-        cols: set[str] = set()
-        for d in self.dimensions:
-            if not d.derive:
-                cols.add(d.champ)
-        for d in self.dimensions:
-            cols.update(d.colonnes_sources)
-        for m in self.mesures:
-            cols.update(m.colonnes_sources)
-        # les colonnes derivees ne sont pas des colonnes source
-        cols -= {d.champ for d in self.dimensions if d.derive}
-        return cols
-
     # -- acces unitaire -------------------------------------------------
     def get_dimension(self, champ: str) -> Dimension | None:
         return self._dim_par_champ.get(champ)
