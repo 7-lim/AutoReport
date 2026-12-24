@@ -1,0 +1,220 @@
+"""Agent Concepteur : construit la RapportSpec outil par outil.
+
+Il cherche les notions du besoin dans le dictionnaire (index compact dans ses
+instructions, details par `rechercher_dictionnaire`), puis ajoute titre, visuels et
+filtres avec des outils qui verifient chaque cle. L'outil final `terminer` assemble
+la spec en Python : le LLM n'ecrit jamais le JSON de la spec.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from functools import lru_cache
+from typing import Any
+
+from nlu import llm  # noqa: F401 - avant pydantic_ai : ni banniere ni verification reseau
+from pydantic_ai import Agent, ModelRetry, RunContext, ToolOutput
+
+from agents import outils
+from agents.etat import EtatAgent
+from nlu.dictionary import DataDictionary
+from nlu.prompt import REGLE_CHOIX_VISUELS, REGLE_ECONOMIE, REGLE_FILTRES, ROLE
+from nlu.schema import Operateur, RapportSpec, TypeVisuel
+
+AGENT = "concepteur"
+
+#: reessais par outil mal appele (et pour `terminer` refuse)
+REESSAIS = 2
+
+METHODE = """\
+METHODE (outils)
+1. Repere les notions du besoin : mesures, axes d'analyse, restrictions de population.
+   Si la cle d'une notion n'est pas evidente dans l'INDEX, appelle rechercher_dictionnaire
+   (plusieurs appels dans la meme reponse si besoin).
+2. Appelle definir_rapport (titre, reformulation), puis ajouter_visuel pour chaque visuel,
+   et ajouter_filtre si le besoin restreint la population (valeurs : valeurs_dimension).
+   Regroupe ces appels dans une meme reponse.
+3. Si un outil repond ERREUR, corrige-toi avec l'appel suivant.
+4. Appelle terminer quand le rapport est complet.
+Chaque reponse coute un appel au LLM et le budget est bas : vise 2 a 3 reponses au total.
+"""
+
+REGLES = (
+    """\
+REGLES STRICTES
+1. N'utilise QUE les cles de l'INDEX ci-dessous (mesures : cle ; dimensions : champ).
+   N'invente jamais une cle. Si une notion du besoin n'existe pas dans le dictionnaire,
+   choisis l'element existant le plus proche, ou ignore la notion.
+2. Tous les textes visibles (titre, reformulation, titres de visuels) sont en FRANCAIS.
+3. Choix des visuels :
+"""
+    + REGLE_CHOIX_VISUELS
+    + "4. Economie de visuels : "
+    + REGLE_ECONOMIE
+    + "5. "
+    + REGLE_FILTRES
+)
+
+
+def instructions(dico: DataDictionary) -> str:
+    return (
+        f"{ROLE}\n{METHODE}\n{REGLES}\n"
+        "INDEX DU DICTIONNAIRE (source de verite) :\n"
+        f"{outils.index_compact(dico)}\n"
+    )
+
+
+def prompt_initial(besoin: str) -> str:
+    return f'BESOIN METIER A ANALYSER :\n"""{besoin.strip()}"""'
+
+
+@dataclass
+class ContexteConcepteur:
+    """Dependances des outils : l'etat a modifier et le dictionnaire."""
+
+    etat: EtatAgent
+    dico: DataDictionary
+
+
+def _court(texte: str, n: int = 140) -> str:
+    texte = " ".join(texte.split())
+    return texte if len(texte) <= n else texte[: n - 1] + "…"
+
+
+@lru_cache(maxsize=1)
+def creer_concepteur() -> Any:
+    """Agent Pydantic AI du Concepteur (sans modele : la couche LLM le fournit)."""
+    agent = Agent(
+        deps_type=ContexteConcepteur,
+        retries=REESSAIS,
+        # tous les outils d'une reponse s'executent, `terminer` en dernier : le
+        # LLM peut ajouter ses visuels et terminer dans la meme reponse
+        end_strategy="exhaustive",
+        output_type=ToolOutput(_terminer, name="terminer"),
+    )
+
+    @agent.instructions
+    def _instructions(ctx: RunContext[ContexteConcepteur]) -> str:
+        return instructions(ctx.deps.dico)
+
+    @agent.tool
+    def rechercher_dictionnaire(ctx: RunContext[ContexteConcepteur], requete: str) -> list[dict]:
+        """Cherche dans le dictionnaire les mesures et dimensions proches d'une notion du besoin.
+
+        Args:
+            requete: notion en francais, par exemple "taux de resiliation" ou "type de contrat".
+        """
+        resultats = outils.rechercher_dictionnaire(ctx.deps.dico, requete)
+        cles = [r.get("cle") or r.get("champ") for r in resultats]
+        ctx.deps.etat.noter(AGENT, f"rechercher_dictionnaire({requete!r})",
+                            ", ".join(cles) or "aucun resultat")
+        return resultats
+
+    @agent.tool
+    def valeurs_dimension(ctx: RunContext[ContexteConcepteur], champ: str) -> dict | str:
+        """Detail d'une dimension : description et valeurs possibles (pour un filtre).
+
+        Args:
+            champ: champ de la dimension, tel que dans l'INDEX.
+        """
+        resultat = outils.valeurs_dimension(ctx.deps.dico, champ)
+        apercu = resultat if isinstance(resultat, str) else ", ".join(resultat.get("valeurs", []))
+        ctx.deps.etat.noter(AGENT, f"valeurs_dimension({champ!r})", _court(apercu or "ok"))
+        return resultat
+
+    @agent.tool
+    def definir_rapport(ctx: RunContext[ContexteConcepteur], titre: str, reformulation: str) -> str:
+        """Fixe le titre du rapport et la reformulation du besoin (une phrase), en francais.
+
+        Args:
+            titre: titre du rapport.
+            reformulation: reformulation courte du besoin.
+        """
+        resultat = outils.definir_rapport(ctx.deps.etat, titre, reformulation)
+        ctx.deps.etat.noter(AGENT, "definir_rapport", _court(resultat))
+        return resultat
+
+    @agent.tool
+    def ajouter_visuel(
+        ctx: RunContext[ContexteConcepteur],
+        type: TypeVisuel,
+        titre: str,
+        mesures: list[str],
+        axe: str | None = None,
+        legende: str | None = None,
+    ) -> str:
+        """Ajoute un visuel au rapport.
+
+        Args:
+            type: carte_kpi, bar_chart, line_chart ou table.
+            titre: titre affiche, en francais.
+            mesures: cles de mesures de l'INDEX (une seule pour une carte_kpi).
+            axe: champ de dimension en axe (obligatoire pour bar_chart et line_chart).
+            legende: champ de dimension secondaire (serie / couleur), optionnel.
+        """
+        resultat = outils.ajouter_visuel(
+            ctx.deps.etat, ctx.deps.dico, _valeur(type), titre, mesures, axe, legende
+        )
+        ctx.deps.etat.noter(AGENT, "ajouter_visuel", _court(resultat))
+        return resultat
+
+    @agent.tool
+    def retirer_visuel(ctx: RunContext[ContexteConcepteur], numero: int) -> str:
+        """Retire le visuel numero `numero` (1 = le premier).
+
+        Args:
+            numero: numero du visuel, tel que donne par ajouter_visuel.
+        """
+        resultat = outils.retirer_visuel(ctx.deps.etat, numero)
+        ctx.deps.etat.noter(AGENT, "retirer_visuel", _court(resultat))
+        return resultat
+
+    @agent.tool
+    def ajouter_filtre(
+        ctx: RunContext[ContexteConcepteur],
+        champ: str,
+        operateur: Operateur,
+        valeurs: list[str],
+    ) -> str:
+        """Ajoute un filtre qui restreint la population du rapport.
+
+        Args:
+            champ: champ de dimension de l'INDEX.
+            operateur: egal, different, dans, superieur, inferieur ou entre.
+            valeurs: libelles francais des valeurs (voir valeurs_dimension).
+        """
+        resultat = outils.ajouter_filtre(
+            ctx.deps.etat, ctx.deps.dico, champ, _valeur(operateur), valeurs
+        )
+        ctx.deps.etat.noter(AGENT, "ajouter_filtre", _court(resultat))
+        return resultat
+
+    @agent.tool
+    def retirer_filtre(ctx: RunContext[ContexteConcepteur], numero: int) -> str:
+        """Retire le filtre numero `numero` (1 = le premier).
+
+        Args:
+            numero: numero du filtre, tel que donne par ajouter_filtre.
+        """
+        resultat = outils.retirer_filtre(ctx.deps.etat, numero)
+        ctx.deps.etat.noter(AGENT, "retirer_filtre", _court(resultat))
+        return resultat
+
+    return agent
+
+
+def _valeur(x: Any) -> str:
+    return x.value if hasattr(x, "value") else str(x)
+
+
+def _terminer(ctx: RunContext[ContexteConcepteur]) -> RapportSpec:
+    """Termine le rapport : a appeler quand le titre et les visuels sont en place."""
+    etat: EtatAgent = ctx.deps.etat
+    if not etat.visualisations:
+        raise ModelRetry("aucun visuel : appelle ajouter_visuel avant terminer")
+    if not etat.titre_rapport:
+        raise ModelRetry("pas de titre : appelle definir_rapport avant terminer")
+    spec = etat.assembler_spec()
+    etat.spec = spec
+    etat.noter(AGENT, "terminer", f"{len(spec.visualisations)} visuel(s), {len(spec.filtres)} filtre(s)")
+    return spec
