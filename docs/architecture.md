@@ -11,7 +11,7 @@ PBIR, qui sera ouverte à côté d'un modèle Power BI existant.
 Besoin métier en français
           |
           v
-  nlu/ : extraction structurée par Gemini
+  nlu/ : extraction structurée par un LLM (Groq, Gemini en secours)
           |
           v
   validation contre data_dictionary/
@@ -49,12 +49,19 @@ le dictionnaire dans le pipeline principal.
 
 ### Étape 2 : comprendre le besoin
 
-`nlu/extractor.py` envoie le besoin et le contexte du dictionnaire à Gemini avec une
-sortie JSON structurée. `nlu/schema.py` décrit cette sortie (`RapportSpec`) : titre,
+`nlu/extractor.py` envoie le besoin et le contexte du dictionnaire au LLM avec une
+sortie JSON structurée, via `nlu/llm.py`, la seule couche qui parle aux LLM (Pydantic
+AI). Elle parcourt la chaine de modèles `AUTOREPORT_MODELE` puis
+`AUTOREPORT_MODELES_SECOURS` (par défaut Groq `openai/gpt-oss-120b`, puis
+`gpt-oss-20b`, puis des modèles Gemini) : un modèle hors quota, saturé ou plus lent que
+`AUTOREPORT_DELAI_S` passe la main au suivant, et un modèle hors quota n'est plus
+sollicité pendant l'exécution. Chaque requête compte dans un budget
+(`AUTOREPORT_MAX_APPELS`, 8 par défaut). Le constructeur de dictionnaire
+(`dictionary_builder/llm.py`) passe par la même couche. `nlu/schema.py` décrit cette sortie (`RapportSpec`) : titre,
 KPIs, dimensions, filtres et visualisations. `nlu/validation.py` refuse les clés qui
 n'existent pas dans le dictionnaire.
 
-Quand l'API Gemini n'est pas disponible, le mode fixtures rejoue les dix cas de
+Quand aucun LLM n'est disponible, le mode fixtures rejoue les dix cas de
 `tests/fixtures/`. Ce mode est déterministe et permet de préparer une démonstration
 hors-ligne.
 
@@ -106,15 +113,17 @@ artefacts applicatifs à versionner. Le fichier `.env` ne doit jamais être comm
 - `README.md` contient le démarrage rapide et les commandes usuelles.
 - `CLAUDE.md` contient le cadrage projet, les contraintes Power BI et la feuille de
   route de la démonstration.
-- `.env` contient `GEMINI_API_KEY` localement et reste hors du contrôle de version.
+- `.env` contient les clés (`GROQ_API_KEY`, `GEMINI_API_KEY`) localement et reste hors du
+  contrôle de version ; `.env.example` liste toutes les variables.
 
 ### Compréhension et dictionnaire
 
-- `nlu/config.py` centralise les chemins et réglages Gemini.
+- `nlu/config.py` centralise les chemins, les clés par fournisseur et la chaine de modèles.
+- `nlu/llm.py` : couche LLM unique (Pydantic AI, repli entre fournisseurs, quota, budget).
 - `nlu/dictionary.py` charge le dictionnaire et expose ses concepts.
 - `nlu/prompt.py` construit le contexte et les consignes en français.
 - `nlu/schema.py` définit le contrat JSON de la réponse.
-- `nlu/extractor.py` gère Gemini, les modèles de repli et les fixtures.
+- `nlu/extractor.py` construit le prompt et appelle `nlu/llm.py`.
 - `nlu/validation.py` applique le garde-fou anti-hallucination.
 - `nlu/binding.py` résout les noms canoniques vers les champs du modèle.
 - `dictionary_builder/model_reader.py` lit l'inventaire d'un modèle TMDL ou de CSV.
@@ -172,7 +181,7 @@ python -m dictionary_builder --csv clients=data/telecom_clients.csv `
 python scripts/valider_pbir.py out/Churn\ contrat.Report
 ```
 
-Pour une exécution réelle Gemini, `GEMINI_API_KEY` doit être présent dans `.env`.
+Pour une exécution réelle, `GROQ_API_KEY` (ou `GEMINI_API_KEY`) doit être présent dans `.env`.
 Pour ouvrir le résultat, placer `<Nom>.Report/` à côté de
 `<Nom>.SemanticModel/`, puis ouvrir `definition.pbir` dans Power BI Desktop.
 

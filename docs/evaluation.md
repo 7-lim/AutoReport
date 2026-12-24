@@ -49,7 +49,12 @@ autre `.csv` (en-tête), `.txt` ou une liste séparée par des virgules ;
   économise le quota.
 - Pour un même prompt, les réponses sont gardées dans l'ordre d'appel : une
   réponse non conforme suivie d'une réponse conforme est rejouée telle quelle.
-- Contenu : fournisseur, modèle, sortie (`structure` ou `json`), durée, date,
+- Les requêtes passent par la couche LLM (`nlu/llm.py`) : le harnais enveloppe
+  chaque modèle qu'elle construit, et le rejeu ne contacte aucun fournisseur.
+  Une réponse rejouée est servie par le premier modèle de la chaîne mais garde,
+  dans le tableau, le modèle qui l'avait donnée.
+- Contenu : fournisseur (`groq`, `google`), modèle, sortie (`native` : schéma
+  JSON imposé), durée, date,
   fin du prompt, réponse. **Jamais de clé API** : l'écriture est refusée si la
   valeur d'une variable `*_API_KEY` ou un motif de clé apparaît, et
   `tests/test_evaluer_agent.py` vérifie les fiches versionnées.

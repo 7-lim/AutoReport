@@ -15,7 +15,7 @@ Pour comprendre le flux, les dossiers et le rôle des fichiers, voir
 | Dictionnaire de données FR : concepts + `alias` + `synonymes` + DAX (`data_dictionary/`) | fait |
 | Jeu de test : 10 besoins métier + specs attendues (`tests/fixtures/`) | fait |
 | Compréhension IA : prompt FR + schéma strict + validation (`nlu/`) | fait |
-| Extraction Gemini (Google AI Studio) | fait |
+| Extraction LLM multi-fournisseurs : Groq (principal), Gemini (secours), via Pydantic AI (`nlu/llm.py`) | fait |
 | Réconciliation concept ↔ nom de colonne réel (`nlu/binding.py`) | fait |
 | Templates PBIR + génération du dossier `<Nom>.Report/` (`generator/`) | fait |
 | Conformité aux schémas PBIR Microsoft (`scripts/valider_pbir.py`) | vérifiée |
@@ -30,19 +30,23 @@ Pour comprendre le flux, les dossiers et le rôle des fichiers, voir
 python -m venv .venv
 .venv\Scripts\Activate.ps1        # Windows PowerShell
 pip install -r requirements.txt
-copy .env.example .env            # puis coller la clé GEMINI_API_KEY
+copy .env.example .env            # puis coller GROQ_API_KEY (et GEMINI_API_KEY en secours)
 python scripts/franciser_dataset.py   # génère data/telco_churn_fr.csv
 ```
 
-Clé Gemini : https://aistudio.google.com/apikey
+Clés (paliers gratuits) : Groq https://console.groq.com/keys, Gemini
+https://aistudio.google.com/apikey. Modèle principal et secours : `AUTOREPORT_MODELE`,
+`AUTOREPORT_MODELES_SECOURS` (voir `.env.example`). Quand un modèle est hors quota,
+saturé ou trop lent (90 s), le suivant prend le relais ; la trace indique quel
+fournisseur et quel modèle ont répondu.
 
 ## Utilisation
 
 ```bash
-# Appel Gemini sur une fixture (clé GEMINI_API_KEY requise) :
+# Appel LLM sur une fixture (clé GROQ_API_KEY ou GEMINI_API_KEY requise) :
 python -m nlu --fixture 1
 
-# Appel réel à Gemini (nécessite GEMINI_API_KEY dans .env) :
+# Appel réel sur un besoin libre :
 python -m nlu "Taux de résiliation par type de contrat, avec le revenu mensuel moyen."
 
 # Réconciliation avec les vrais noms de colonnes du modèle ouvert :
@@ -56,7 +60,7 @@ réconciliation éventuelle, rapport de validation.
 ### Tout vérifier en une commande
 
 ```bash
-python scripts/verifier.py            # tests + Gemini + génération + schémas PBIR
+python scripts/verifier.py            # tests + LLM + génération + schémas PBIR
 ```
 
 Imprime un tableau OK/NON par étape et un verdict global.
@@ -133,17 +137,18 @@ python scripts/valider_pbir.py out/<Nom>.Report
 ## Tests
 
 ```bash
-pytest                 # suite de tests (les appels Gemini sont simulés)
-pytest -m live         # score de pertinence sur un vrai appel Gemini (clé requise)
+pytest                 # suite de tests (LLM simulé, aucun appel réseau)
+pytest -m live tests/test_llm_live.py   # 1 appel réel par fournisseur + 1 extraction Groq
+pytest -m live         # + score de pertinence sur 10 vrais appels (clés requises)
 python scripts/evaluer_agent.py --mode pipeline   # évaluation sur les 10 besoins, rejouée sans réseau
 PBIR_SCHEMA_VALIDATION=1 pytest -m pbir_schema   # conformité PBIR (réseau + jsonschema)
 
-python scripts/score_extraction.py            # score détaillé (10 requêtes Gemini)
-python scripts/score_extraction.py            # 10 appels Gemini
+python scripts/score_extraction.py            # score détaillé (10 appels LLM)
 ```
 
-Résultats mesurés et pièges de l'API Gemini (modèles retirés, 503, quota gratuit de
-**20 requêtes/jour et par modèle**) : [docs/score_extraction.md](docs/score_extraction.md).
+Quotas gratuits (décembre 2026) : Groq ~100 requêtes/jour et 8 000 jetons/minute par
+modèle ; Gemini **20 requêtes/jour et par modèle**. Résultats mesurés et pièges de l'API
+Gemini (modèles retirés, 503) : [docs/score_extraction.md](docs/score_extraction.md).
 Harnais d'évaluation, enregistrements et chiffres de référence :
 [docs/evaluation.md](docs/evaluation.md).
 
