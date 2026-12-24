@@ -16,8 +16,8 @@ Reponses LLM :
   pour les prompts sans reponse et sauvegarde ces reponses (jamais de cle API),
   dans la limite de --max-appels-reels.
 
-Un mode = une fonction de EXECUTEURS. `correction` (Phase 1) et `agent`
-(Phase 2) s'y ajouteront.
+Un mode = une fonction de EXECUTEURS : `pipeline` (une extraction),
+`correction` (boucle d'auto-correction, Phase 1). `agent` (Phase 2) s'y ajoutera.
 """
 
 from __future__ import annotations
@@ -43,7 +43,7 @@ RACINE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RACINE))
 
 from generator import GenerationError, generer_rapport  # noqa: E402
-from nlu import extractor, llm  # noqa: E402
+from nlu import correction, extractor, llm  # noqa: E402
 from nlu.binding import champs_depuis_source  # noqa: E402
 from nlu.config import FIXTURES_DIR, Settings, fournisseur_de, load_settings  # noqa: E402
 from nlu.dictionary import DataDictionary, load_dictionary  # noqa: E402
@@ -51,7 +51,7 @@ from nlu.schema import RapportSpec  # noqa: E402
 from nlu.validation import valider_spec  # noqa: E402
 
 MODES = ("pipeline", "correction", "agent")
-PHASE_DES_MODES = {"correction": "Phase 1", "agent": "Phase 2"}
+PHASE_DES_MODES = {"agent": "Phase 2"}
 DOSSIER_ENREGISTREMENTS = RACINE / "tests" / "enregistrements"
 CHAMPS_MODELE_DEFAUT = FIXTURES_DIR / "champs_modele_telco.txt"
 FORMAT_FICHE = 1
@@ -335,17 +335,44 @@ class ResultatMode:
 
     spec: RapportSpec
     tours_correction: int = 0
+    #: lignes ajoutees aux Details du tableau (tours de correction...)
+    notes: list[str] = field(default_factory=list)
 
 
-Executeur = Callable[[str, DataDictionary, Settings], ResultatMode]
+#: (besoin, dictionnaire, reglages, champs reels du modele) -> resultat
+Executeur = Callable[[str, DataDictionary, Settings, "list[str] | None"], ResultatMode]
 
 
-def executer_pipeline(description: str, dico: DataDictionary, settings: Settings) -> ResultatMode:
+def executer_pipeline(
+    description: str, dico: DataDictionary, settings: Settings, champs: list[str] | None
+) -> ResultatMode:
     """Chemin historique : une extraction, sans boucle de correction."""
     return ResultatMode(spec=extractor.extraire_spec(description, settings=settings, dico=dico))
 
 
-EXECUTEURS: dict[str, Executeur] = {"pipeline": executer_pipeline}
+def executer_correction(
+    description: str, dico: DataDictionary, settings: Settings, champs: list[str] | None
+) -> ResultatMode:
+    """Boucle d'auto-correction (Phase 1) : le premier tour envoie le prompt du
+    pipeline, et rejoue donc ses enregistrements."""
+    res = correction.extraire_avec_correction(
+        description, dico=dico, champs_reels=champs, settings=settings
+    )
+    notes = [
+        f"correction : tour {t.numero} : {p}" for t in res.tours for p in t.problemes
+    ]
+    notes += [
+        f"correction : tour {t.numero} change {c}" for t in res.tours for c in t.changements
+    ]
+    if not res.ok:
+        notes.append(f"correction : {res.message_echec().splitlines()[0]}")
+    return ResultatMode(spec=res.spec, tours_correction=res.tours_correction, notes=notes)
+
+
+EXECUTEURS: dict[str, Executeur] = {
+    "pipeline": executer_pipeline,
+    "correction": executer_correction,
+}
 
 
 # --------------------------------------------------------------------------- #
@@ -372,6 +399,7 @@ class LigneEvaluation:
     temps_s: float = 0.0
     modeles: list[str] = field(default_factory=list)
     incidents: list[str] = field(default_factory=list)
+    notes: list[str] = field(default_factory=list)
 
 
 def jaccard(a: set[str], b: set[str]) -> float:
@@ -430,6 +458,7 @@ def executer_mode(
     dico: DataDictionary,
     settings: Settings,
     enregistreur: Enregistreur,
+    champs: list[str] | None = None,
 ) -> tuple[LigneEvaluation, ResultatMode | None]:
     """Execute le mode sur un besoin, appels LLM branches sur `enregistreur`."""
     ligne = LigneEvaluation(id=fixture["id"], nom=fixture["nom"])
@@ -437,7 +466,7 @@ def executer_mode(
     debut = time.perf_counter()
     try:
         with brancher(enregistreur):
-            resultat = EXECUTEURS[mode](fixture["description_metier"], dico, settings)
+            resultat = EXECUTEURS[mode](fixture["description_metier"], dico, settings, champs)
     except EnregistrementManquant as exc:
         ligne.statut, ligne.message = STATUT_SANS_ENREGISTREMENT, str(exc)
     except BudgetAtteint as exc:
@@ -455,6 +484,7 @@ def executer_mode(
     ligne.incidents = list(enregistreur.incidents)
     if resultat is not None:
         ligne.tours_correction = resultat.tours_correction
+        ligne.notes = list(resultat.notes)
     return ligne, resultat
 
 
@@ -545,7 +575,8 @@ def evaluer(
         fiche = charger_fiche(dossier_enregistrements, chemin, fixture)
         enregistreur = Enregistreur(fiche, enregistrer=enregistrer, budget=budget)
         ligne, resultat = executer_mode(
-            fixture, mode=mode, dico=dico, settings=settings, enregistreur=enregistreur
+            fixture, mode=mode, dico=dico, settings=settings, enregistreur=enregistreur,
+            champs=champs,
         )
         if enregistreur.modifiee:
             sauvegarder_fiche(fiche, chemin_fiche(dossier_enregistrements, chemin))
@@ -713,6 +744,7 @@ def rendre_markdown(
         points.extend(l.avertissements)
         if l.pbir_detail:
             points.append(f"PBIR : {l.pbir_detail}")
+        points.extend(l.notes)
         points.extend(f"pertinence : {e}" for e in l.ecarts)
         if l.incidents:
             points.append("incident(s) API : " + " ; ".join(l.incidents))

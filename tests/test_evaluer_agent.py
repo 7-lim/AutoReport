@@ -45,11 +45,11 @@ def _spec_attendue(fixture_id: int) -> dict:
 
 def _evaluer(
     tmp_path: Path, ids: list[int], *, enregistrer: bool = False,
-    settings: Settings | None = None, **kw,
+    settings: Settings | None = None, mode: str = "pipeline", **kw,
 ):
     return ev.evaluer(
         ev.charger_fixtures_metier(ids),
-        mode="pipeline",
+        mode=mode,
         enregistrer=enregistrer,
         dico=load_dictionary(),
         champs=champs_depuis_source(ev.CHAMPS_MODELE_DEFAUT),
@@ -227,8 +227,41 @@ def test_pertinence_meme_methode_que_score_extraction():
 
 
 def test_mode_pas_encore_disponible(capsys):
-    assert ev.main(["--mode", "correction"]) == 2
-    assert "Phase 1" in capsys.readouterr().err
+    assert ev.main(["--mode", "agent"]) == 2
+    assert "Phase 2" in capsys.readouterr().err
+
+
+def test_correction_rejoue_les_enregistrements_du_pipeline(tmp_path, faux_llm, llm_simule):
+    """Meme prompt au premier tour : le mode correction rejoue la reponse du
+    pipeline, sans appel reel ni tour de correction si la spec est bonne."""
+    _evaluer(tmp_path, [1], enregistrer=True)
+    llm_simule(_interdit)
+    (ligne,) = _evaluer(tmp_path, [1], mode="correction")
+    assert ligne.statut == ev.STATUT_OK
+    assert (ligne.tours_correction, ligne.appels_llm, ligne.appels_reels) == (0, 1, 0)
+    assert ligne.spec_valide and ligne.binding_ok
+
+
+def test_correction_enregistre_les_tours(tmp_path, llm_simule):
+    """Spec inventee puis corrigee : 2 reponses enregistrees (2 prompts), 1 tour
+    de correction, puis meme resultat au rejeu."""
+    bonne = _spec_attendue(1)
+    fausse = json.loads(json.dumps(bonne))
+    fausse["kpis"][0] = "churn_rate"
+    fausse["visualisations"][0]["mesures"] = ["churn_rate"]
+    reponses = iter([fausse, bonne])
+    llm_simule(lambda nom, prompt: next(reponses))
+    (enregistree,) = _evaluer(tmp_path, [1], enregistrer=True, mode="correction")
+    assert (enregistree.tours_correction, enregistree.appels_llm) == (1, 2)
+    assert enregistree.spec_valide is True
+    assert any("tour 1 : kpis[0]" in n for n in enregistree.notes)
+
+    fiche = json.loads((tmp_path / "enregistrements" / FICHE_1).read_text(encoding="utf-8"))
+    assert len(fiche["reponses"]) == 2  # un prompt d'extraction, un de correction
+
+    llm_simule(_interdit)
+    (rejouee,) = _evaluer(tmp_path, [1], mode="correction")
+    assert (rejouee.tours_correction, rejouee.appels_llm, rejouee.spec_valide) == (1, 2, True)
 
 
 def test_main_enregistre_puis_rejoue_et_ecrit_le_tableau(
