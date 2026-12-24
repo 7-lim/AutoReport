@@ -135,6 +135,7 @@ python scripts/valider_pbir.py out/<Nom>.Report
 ```bash
 pytest                 # suite de tests (les appels Gemini sont simulés)
 pytest -m live         # score de pertinence sur un vrai appel Gemini (clé requise)
+python scripts/evaluer_agent.py --mode pipeline   # évaluation sur les 10 besoins, rejouée sans réseau
 PBIR_SCHEMA_VALIDATION=1 pytest -m pbir_schema   # conformité PBIR (réseau + jsonschema)
 
 python scripts/score_extraction.py            # score détaillé (10 requêtes Gemini)
@@ -143,6 +144,8 @@ python scripts/score_extraction.py            # 10 appels Gemini
 
 Résultats mesurés et pièges de l'API Gemini (modèles retirés, 503, quota gratuit de
 **20 requêtes/jour et par modèle**) : [docs/score_extraction.md](docs/score_extraction.md).
+Harnais d'évaluation, enregistrements et chiffres de référence :
+[docs/evaluation.md](docs/evaluation.md).
 
 ## Principe de conception
 

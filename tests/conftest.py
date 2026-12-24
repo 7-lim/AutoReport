@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -12,6 +13,22 @@ from nlu.dictionary import DataDictionary, load_dictionary
 from nlu.schema import RapportSpec
 
 FIXTURE_FILES = sorted(FIXTURES_DIR.glob("[0-9]*.json"))
+
+
+@pytest.fixture(autouse=True)
+def _sans_cle_llm(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Invariant : `pytest` par defaut ne fait aucun appel reseau.
+
+    `nlu/config.py` charge `.env` a l'import. Sans ce masquage, tout code qui
+    appelle `load_settings()` sans reglages de test (le constructeur de
+    dictionnaire, par exemple) appellerait le vrai LLM avec la cle de `.env`.
+    Les tests `live` gardent leurs cles.
+    """
+    if request.node.get_closest_marker("live"):
+        return
+    for nom in list(os.environ):
+        if nom.upper().endswith("_API_KEY"):
+            monkeypatch.delenv(nom, raising=False)
 
 
 @pytest.fixture(scope="session")
