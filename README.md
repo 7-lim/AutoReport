@@ -16,6 +16,7 @@ Pour comprendre le flux, les dossiers et le rôle des fichiers, voir
 | Jeu de test : 10 besoins métier + specs attendues (`tests/fixtures/`) | fait |
 | Compréhension IA : prompt FR + schéma strict + validation (`nlu/`) | fait |
 | Extraction LLM multi-fournisseurs : Groq (principal), Gemini (secours), via Pydantic AI (`nlu/llm.py`) | fait |
+| Boucle d'auto-correction de la spec (`nlu/correction.py`, `--corriger`) | fait |
 | Réconciliation concept ↔ nom de colonne réel (`nlu/binding.py`) | fait |
 | Templates PBIR + génération du dossier `<Nom>.Report/` (`generator/`) | fait |
 | Conformité aux schémas PBIR Microsoft (`scripts/valider_pbir.py`) | vérifiée |
@@ -75,6 +76,17 @@ python -m generator "Taux de résiliation par type de contrat" --sortie out/ --n
 Produit `out/<Nom>.Report/` (couche rapport PBIR) + `out/<Nom>.trace.md`. Placer ce
 dossier à côté de `<modèle>.SemanticModel/`, puis ouvrir
 `out/<Nom>.Report/definition.pbir` dans Power BI Desktop.
+
+Boucle d'auto-correction (désactivée par défaut) : si la spec cite une clé absente du
+dictionnaire, ou une dimension absente du modèle (`--champs-modele`), le LLM reçoit la
+spec refusée, chaque problème et les clés valides les plus proches, puis la corrige
+(3 tours au plus, extraction comprise, dans le budget `AUTOREPORT_MAX_APPELS`). La
+trace gagne les sections « Boucle de correction » et « Budget ».
+
+```bash
+python -m generator --fixture 1 --sortie out/ --corriger --champs-modele data/telco_churn_fr.csv
+python -m nlu --fixture 1 --corriger --max-tours 2
+```
 
 Pour un modèle différent, fournir son dictionnaire et son nom PBIP :
 
