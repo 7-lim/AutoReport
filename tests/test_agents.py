@@ -34,14 +34,13 @@ def appel(nom: str, **args) -> ToolCallPart:
 RECHERCHES = [appel("rechercher_dictionnaire", requete="taux de resiliation"),
               appel("rechercher_dictionnaire", requete="type de contrat")]
 CONSTRUCTION = [
-    appel("definir_rapport", titre="Resiliation et revenu par type de contrat",
-          reformulation="Comparer le taux de resiliation et l'ARPU selon le contrat."),
     appel("ajouter_visuel", type="bar_chart", titre="Taux de resiliation par contrat",
           mesures=["taux_resiliation"], axe="contrat"),
     appel("ajouter_visuel", type="bar_chart", titre="Revenu mensuel moyen par contrat",
           mesures=["arpu"], axe="contrat"),
 ]
-TERMINER = [appel("terminer")]
+TERMINER = [appel("terminer", titre="Resiliation et revenu par type de contrat",
+                  reformulation="Comparer le taux de resiliation et l'ARPU selon le contrat.")]
 
 
 def _retours(messages) -> list[str]:
@@ -188,7 +187,7 @@ def test_agent_construit_la_spec_par_les_outils(llm_scripte, dico):
     assert outils_appeles == [
         "rechercher_dictionnaire('taux de resiliation')",
         "rechercher_dictionnaire('type de contrat')",
-        "definir_rapport", "ajouter_visuel", "ajouter_visuel", "terminer",
+        "ajouter_visuel", "ajouter_visuel", "terminer",
     ]
 
 
@@ -224,8 +223,8 @@ def test_erreur_d_outil_corrigee_dans_le_meme_run(llm_scripte, dico):
                       mesures=["taux_resiliation"], axe="contrat"), *TERMINER]
 
     llm_scripte(
-        [CONSTRUCTION[0], appel("ajouter_visuel", type="bar_chart", titre="Taux",
-                                mesures=["churn_rate"], axe="contrat")],
+        [appel("ajouter_visuel", type="bar_chart", titre="Taux",
+               mesures=["churn_rate"], axe="contrat")],
         apres_erreur,
     )
     res = orchestrer(BESOIN, dico=dico, settings=_settings())
@@ -235,9 +234,43 @@ def test_erreur_d_outil_corrigee_dans_le_meme_run(llm_scripte, dico):
 
 
 def test_terminer_sans_visuel_est_refuse(llm_scripte, dico):
-    llm_scripte([CONSTRUCTION[0], *TERMINER], CONSTRUCTION[1:] + TERMINER)
+    llm_scripte(TERMINER, CONSTRUCTION + TERMINER)
     res = orchestrer(BESOIN, dico=dico, settings=_settings())
     assert res.ok and res.appels == 2 and len(res.spec.visualisations) == 2
+
+
+def test_terminer_porte_titre_et_reformulation(llm_scripte, dico):
+    llm_scripte(CONSTRUCTION + TERMINER)
+    res = orchestrer(BESOIN, dico=dico, settings=_settings())
+    assert res.spec.titre_rapport == "Resiliation et revenu par type de contrat"
+    assert res.spec.reformulation.startswith("Comparer le taux")
+
+
+def test_terminer_sans_titre_est_refuse(llm_scripte, dico):
+    llm_scripte(CONSTRUCTION + [appel("terminer", titre="  ")], TERMINER)
+    res = orchestrer(BESOIN, dico=dico, settings=_settings())
+    assert res.ok and res.appels == 2
+
+
+def test_cartes_kpi_en_un_seul_appel(llm_scripte, dico):
+    """Vue d'ensemble : 4 cartes en un appel d'outil, puis terminer."""
+    cartes = appel("ajouter_cartes_kpi",
+                   mesures=["nb_clients", "taux_resiliation", "arpu", "anciennete_moyenne"])
+    appels = llm_scripte([cartes], TERMINER)
+    res = orchestrer("Vue d'ensemble", dico=dico, champs_reels=CHAMPS, settings=_settings())
+    assert res.ok and len(appels) == 2
+    assert [v.type for v in res.spec.visualisations] == ["carte_kpi"] * 4
+    assert res.spec.visualisations[0].titre == dico.get_mesure("nb_clients").nom
+
+
+def test_ajouter_cartes_kpi_signale_chaque_erreur(dico):
+    etat = EtatAgent(besoin=BESOIN)
+    resultat = outils.ajouter_cartes_kpi(etat, dico, ["nb_clients", "churn_rate"])
+    lignes = resultat.splitlines()
+    assert lignes[0].startswith("ok : visuel 1 = carte_kpi(nb_clients)")
+    assert lignes[1].startswith("ERREUR : mesure inconnue du dictionnaire : 'churn_rate'")
+    assert len(etat.visualisations) == 1
+    assert outils.ajouter_cartes_kpi(etat, dico, []).startswith("ERREUR")
 
 
 #: deux graphiques de plus : 4 graphiques, admis par l'outil, refuses par la Critique
@@ -321,8 +354,7 @@ def test_run_relance_repart_d_un_etat_propre(llm_scripte, dico):
     """m1 ajoute des visuels puis ne repond plus que du texte : le run est relance
     sur g2 avec un etat neuf (les visuels de m1 ne restent pas)."""
     texte = [TextPart("Voici le rapport.")]
-    une_carte = [CONSTRUCTION[0],
-                 appel("ajouter_visuel", type="carte_kpi", titre="Clients", mesures=["nb_clients"]),
+    une_carte = [appel("ajouter_visuel", type="carte_kpi", titre="Clients", mesures=["nb_clients"]),
                  *TERMINER]
     llm_scripte(CONSTRUCTION, texte, texte, texte, une_carte)
     res = orchestrer(BESOIN, dico=dico, settings=_deux_fournisseurs())

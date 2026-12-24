@@ -309,15 +309,14 @@ def _concepteur_scripte(llm_scripte, monkeypatch, fixture: dict) -> list[str]:
     monkeypatch.setenv("GROQ_API_KEY", "cle-de-test")
     monkeypatch.setenv("AUTOREPORT_MAX_APPELS", "8")
     spec = fixture["spec_attendu"]
-    parts = [ToolCallPart("rechercher_dictionnaire", {"requete": "resiliation"}),
-             ToolCallPart("definir_rapport", {"titre": spec["titre_rapport"],
-                                              "reformulation": spec["reformulation"]})]
+    parts = [ToolCallPart("rechercher_dictionnaire", {"requete": "resiliation"})]
     for v in spec["visualisations"]:
         args = {"type": v["type"], "titre": v["titre"], "mesures": v["mesures"]}
         if v.get("axe"):
             args["axe"] = v["axe"]
         parts.append(ToolCallPart("ajouter_visuel", args))
-    parts.append(ToolCallPart("terminer", {}))
+    parts.append(ToolCallPart("terminer", {"titre": spec["titre_rapport"],
+                                           "reformulation": spec["reformulation"]}))
     return llm_scripte(parts)
 
 

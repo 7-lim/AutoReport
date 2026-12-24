@@ -18,7 +18,7 @@ from pydantic_ai import Agent, ModelRetry, RunContext, ToolOutput
 from agents import outils
 from agents.etat import EtatAgent
 from nlu.dictionary import DataDictionary
-from nlu.prompt import REGLE_CHOIX_VISUELS, REGLE_ECONOMIE, REGLE_FILTRES, ROLE
+from nlu.prompt import REGLE_CHOIX_VISUELS, REGLE_FILTRES, ROLE
 from nlu.schema import Operateur, RapportSpec, TypeVisuel
 
 AGENT = "concepteur"
@@ -27,16 +27,25 @@ AGENT = "concepteur"
 REESSAIS = 2
 
 METHODE = """\
-METHODE (outils)
+METHODE (outils) - chaque appel d'outil coute un appel au LLM et le budget est bas.
 1. Repere les notions du besoin : mesures, axes d'analyse, restrictions de population.
-   Si la cle d'une notion n'est pas evidente dans l'INDEX, appelle rechercher_dictionnaire
-   (plusieurs appels dans la meme reponse si besoin).
-2. Appelle definir_rapport (titre, reformulation), puis ajouter_visuel pour chaque visuel,
-   et ajouter_filtre si le besoin restreint la population (valeurs : valeurs_dimension).
-   Regroupe ces appels dans une meme reponse.
+   Si la cle d'une notion n'est pas evidente dans l'INDEX, appelle rechercher_dictionnaire.
+2. Ajoute les visuels : ajouter_cartes_kpi pour TOUTES les cartes KPI en un seul appel,
+   ajouter_visuel pour chaque graphique ou table, et ajouter_filtre si le besoin restreint
+   la population (valeurs : valeurs_dimension).
 3. Si un outil repond ERREUR, corrige-toi avec l'appel suivant.
-4. Appelle terminer quand le rapport est complet.
-Chaque reponse coute un appel au LLM et le budget est bas : vise 2 a 3 reponses au total.
+4. Des que les visuels sont en place, appelle terminer(titre, reformulation).
+   N'appelle retirer_visuel que pour corriger une ERREUR ou un RETOUR DU CRITIQUE.
+"""
+
+#: regle d'economie de l'agent : celle du Critique (cartes KPI non comptees). Celle du
+#: pipeline (nlu/prompt.py) reste inchangee pour ne pas invalider ses enregistrements.
+REGLE_ECONOMIE_AGENT = f"""\
+1 a 3 graphiques ou tables, une seule idee par visuel, et
+   AUCUN doublon - deux visuels ne doivent pas montrer le meme couple (mesure, dimension).
+   Les cartes KPI ne comptent pas dans ces 3 : une carte par mesure, seulement si le
+   besoin demande des valeurs globales (vue d'ensemble, chiffres cles).
+   {outils.MAX_VISUELS} visuels au plus en tout. En cas de doute, produis moins de visuels.
 """
 
 REGLES = (
@@ -50,7 +59,7 @@ REGLES STRICTES
 """
     + REGLE_CHOIX_VISUELS
     + "4. Economie de visuels : "
-    + REGLE_ECONOMIE
+    + REGLE_ECONOMIE_AGENT
     + "5. "
     + REGLE_FILTRES
 )
@@ -89,6 +98,8 @@ def creer_concepteur() -> Any:
         retries=REESSAIS,
         # tous les outils d'une reponse s'executent, `terminer` en dernier : le
         # LLM peut ajouter ses visuels et terminer dans la meme reponse
+        # (outils `sequential` : ils modifient l'etat partage, l'ordre des visuels
+        # doit suivre l'ordre des appels)
         end_strategy="exhaustive",
         output_type=ToolOutput(_terminer, name="terminer"),
     )
@@ -97,7 +108,7 @@ def creer_concepteur() -> Any:
     def _instructions(ctx: RunContext[ContexteConcepteur]) -> str:
         return instructions(ctx.deps.dico)
 
-    @agent.tool
+    @agent.tool(sequential=True)
     def rechercher_dictionnaire(ctx: RunContext[ContexteConcepteur], requete: str) -> list[dict]:
         """Cherche dans le dictionnaire les mesures et dimensions proches d'une notion du besoin.
 
@@ -110,7 +121,7 @@ def creer_concepteur() -> Any:
                             ", ".join(cles) or "aucun resultat")
         return resultats
 
-    @agent.tool
+    @agent.tool(sequential=True)
     def valeurs_dimension(ctx: RunContext[ContexteConcepteur], champ: str) -> dict | str:
         """Detail d'une dimension : description et valeurs possibles (pour un filtre).
 
@@ -122,19 +133,18 @@ def creer_concepteur() -> Any:
         ctx.deps.etat.noter(AGENT, f"valeurs_dimension({champ!r})", _court(apercu or "ok"))
         return resultat
 
-    @agent.tool
-    def definir_rapport(ctx: RunContext[ContexteConcepteur], titre: str, reformulation: str) -> str:
-        """Fixe le titre du rapport et la reformulation du besoin (une phrase), en francais.
+    @agent.tool(sequential=True)
+    def ajouter_cartes_kpi(ctx: RunContext[ContexteConcepteur], mesures: list[str]) -> str:
+        """Ajoute une carte KPI par mesure, en un seul appel (titre : libelle de la mesure).
 
         Args:
-            titre: titre du rapport.
-            reformulation: reformulation courte du besoin.
+            mesures: cles de mesures de l'INDEX, une carte par mesure.
         """
-        resultat = outils.definir_rapport(ctx.deps.etat, titre, reformulation)
-        ctx.deps.etat.noter(AGENT, "definir_rapport", _court(resultat))
+        resultat = outils.ajouter_cartes_kpi(ctx.deps.etat, ctx.deps.dico, mesures)
+        ctx.deps.etat.noter(AGENT, "ajouter_cartes_kpi", _court(resultat.replace("\n", " ; ")))
         return resultat
 
-    @agent.tool
+    @agent.tool(sequential=True)
     def ajouter_visuel(
         ctx: RunContext[ContexteConcepteur],
         type: TypeVisuel,
@@ -158,7 +168,7 @@ def creer_concepteur() -> Any:
         ctx.deps.etat.noter(AGENT, "ajouter_visuel", _court(resultat))
         return resultat
 
-    @agent.tool
+    @agent.tool(sequential=True)
     def retirer_visuel(ctx: RunContext[ContexteConcepteur], numero: int) -> str:
         """Retire le visuel numero `numero` (1 = le premier).
 
@@ -169,7 +179,7 @@ def creer_concepteur() -> Any:
         ctx.deps.etat.noter(AGENT, "retirer_visuel", _court(resultat))
         return resultat
 
-    @agent.tool
+    @agent.tool(sequential=True)
     def ajouter_filtre(
         ctx: RunContext[ContexteConcepteur],
         champ: str,
@@ -189,7 +199,7 @@ def creer_concepteur() -> Any:
         ctx.deps.etat.noter(AGENT, "ajouter_filtre", _court(resultat))
         return resultat
 
-    @agent.tool
+    @agent.tool(sequential=True)
     def retirer_filtre(ctx: RunContext[ContexteConcepteur], numero: int) -> str:
         """Retire le filtre numero `numero` (1 = le premier).
 
@@ -207,13 +217,18 @@ def _valeur(x: Any) -> str:
     return x.value if hasattr(x, "value") else str(x)
 
 
-def _terminer(ctx: RunContext[ContexteConcepteur]) -> RapportSpec:
-    """Termine le rapport : a appeler quand le titre et les visuels sont en place."""
+def _terminer(ctx: RunContext[ContexteConcepteur], titre: str, reformulation: str = "") -> RapportSpec:
+    """Termine le rapport, quand les visuels sont en place.
+
+    Args:
+        titre: titre du rapport, en francais.
+        reformulation: reformulation du besoin en une phrase, en francais.
+    """
     etat: EtatAgent = ctx.deps.etat
     if not etat.visualisations:
         raise ModelRetry("aucun visuel : appelle ajouter_visuel avant terminer")
-    if not etat.titre_rapport:
-        raise ModelRetry("pas de titre : appelle definir_rapport avant terminer")
+    if outils.definir_rapport(etat, titre, reformulation or etat.reformulation).startswith("ERREUR"):
+        raise ModelRetry("titre vide : donne un titre de rapport a terminer")
     spec = etat.assembler_spec()
     etat.spec = spec
     etat.noter(AGENT, "terminer", f"{len(spec.visualisations)} visuel(s), {len(spec.filtres)} filtre(s)")

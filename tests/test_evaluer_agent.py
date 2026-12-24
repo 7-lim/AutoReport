@@ -236,14 +236,14 @@ def _script_agent(fixture_id: int) -> list:
     from pydantic_ai.messages import ToolCallPart
 
     spec = _spec_attendue(fixture_id)
-    parts = [ToolCallPart("definir_rapport", {"titre": spec["titre_rapport"],
-                                              "reformulation": spec["reformulation"]})]
+    parts = []
     for v in spec["visualisations"]:
         args = {"type": v["type"], "titre": v["titre"], "mesures": v["mesures"]}
         if v.get("axe"):
             args["axe"] = v["axe"]
         parts.append(ToolCallPart("ajouter_visuel", args))
-    parts.append(ToolCallPart("terminer", {}))
+    parts.append(ToolCallPart("terminer", {"titre": spec["titre_rapport"],
+                                           "reformulation": spec["reformulation"]}))
     return parts
 
 
@@ -260,7 +260,7 @@ def test_agent_enregistre_puis_rejoue(tmp_path, llm_scripte):
     ((reponse,),) = fiche["reponses"].values()
     assert reponse["sortie"] == "outils" and "reponse" not in reponse
     noms = [p["tool_name"] for p in reponse["message"]["parts"]]
-    assert noms == ["definir_rapport", "ajouter_visuel", "ajouter_visuel", "terminer"]
+    assert noms == ["ajouter_visuel", "ajouter_visuel", "terminer"]
 
     llm_scripte()  # plus aucune reponse : un appel reel ferait echouer le test
     (rejouee,) = _evaluer(tmp_path, [1], mode="agent")

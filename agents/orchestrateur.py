@@ -94,8 +94,8 @@ def retour_critique(correctifs: list[str], etat: EtatAgent) -> str:
         f"{lignes}\n\n"
         "BROUILLON ACTUEL :\n"
         f"{resume_brouillon(etat)}\n\n"
-        "Corrige avec les outils (retirer_visuel, ajouter_visuel, ajouter_filtre, "
-        "retirer_filtre, definir_rapport), puis appelle terminer."
+        "Corrige avec les outils (retirer_visuel, ajouter_visuel, ajouter_cartes_kpi, "
+        "ajouter_filtre, retirer_filtre), puis appelle terminer(titre, reformulation)."
     )
 
 

@@ -176,9 +176,21 @@ def ajouter_visuel(
                 f"{', '.join(sorted(doublon))} sur le meme axe"
             )
     if len(etat.visualisations) >= MAX_VISUELS:
-        return f"ERREUR : deja {MAX_VISUELS} visuels, maximum atteint (regle : 1 a 3)"
+        return f"ERREUR : deja {MAX_VISUELS} visuels, maximum atteint (cartes KPI comprises)"
     etat.visualisations.append(visuel)
     return f"ok : visuel {len(etat.visualisations)} = {_resume_visuel(visuel)}"
+
+
+def ajouter_cartes_kpi(etat: EtatAgent, dico: DataDictionary, mesures: list[str]) -> str:
+    """Une carte KPI par mesure ; une ligne de resultat par carte."""
+    if not mesures:
+        return "ERREUR : au moins une mesure est requise"
+    lignes = []
+    for cle in mesures:
+        mesure = dico.get_mesure(cle)
+        titre = mesure.nom if mesure is not None else cle
+        lignes.append(ajouter_visuel(etat, dico, TypeVisuel.CARTE_KPI.value, titre, [cle]))
+    return "\n".join(lignes)
 
 
 def retirer_visuel(etat: EtatAgent, numero: int) -> str:
