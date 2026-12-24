@@ -19,8 +19,9 @@ Sorties :
   nommés par numéro (`01.Report`, `01.trace.md`) pour rester sous la limite de
   260 caractères des chemins Windows.
 
-Modes : `pipeline` (chemin historique, une extraction sans boucle). Les modes
-`correction` (Phase 1) et `agent` (Phase 2) s'ajouteront dans `EXECUTEURS`.
+Modes (`EXECUTEURS`) : `pipeline` (chemin historique, une extraction sans boucle),
+`correction` (boucle d'auto-correction, Phase 1) et `agent` (Concepteur + Critique,
+Phase 2).
 
 ## Ce qui est mesuré
 
@@ -29,7 +30,7 @@ Modes : `pipeline` (chemin historique, une extraction sans boucle). Les modes
 | Spec valide | `valider_spec` sans erreur (garde-fou anti-hallucination) |
 | Binding OK | dimensions de la spec rapprochées des champs du modèle, comme le fait `generer_rapport` |
 | Schéma PBIR OK | rapport généré conforme aux schémas Microsoft (`scripts/valider_pbir.py`) ; `n/d` si les schémas sont inaccessibles |
-| Tours de correction | 0 pour `pipeline` |
+| Tours de correction | 0 pour `pipeline` ; pour `agent`, boucles Concepteur → Critique au-delà de la première |
 | Appels LLM | requêtes auxquelles un modèle a répondu, donc ce qui consomme le quota ; les erreurs 429/503 ne comptent pas |
 | Pertinence | indice de Jaccard KPIs / dimensions / types de visuel par rapport à `spec_attendu`, même méthode que `scripts/score_extraction.py` |
 | Temps | durée du mode ; en rejeu, latence LLM enregistrée + traitement local |
@@ -54,8 +55,12 @@ autre `.csv` (en-tête), `.txt` ou une liste séparée par des virgules ;
   Une réponse rejouée est servie par le premier modèle de la chaîne mais garde,
   dans le tableau, le modèle qui l'avait donnée.
 - Contenu : fournisseur (`groq`, `google`), modèle, sortie (`native` : schéma
-  JSON imposé), durée, date,
-  fin du prompt, réponse. **Jamais de clé API** : l'écriture est refusée si la
+  JSON imposé ; `outils` : réponse d'agent), durée, date,
+  fin du prompt, réponse. Format 2 : une réponse d'agent est gardée en entier
+  (`message`, tous ses appels d'outils) ; les fiches au format 1 restent lisibles.
+- Pour un agent, l'empreinte couvre aussi ses instructions et la définition de ses
+  outils : les modifier invalide ses enregistrements. Pour le pipeline, elle reste
+  celle du prompt seul. **Jamais de clé API** : l'écriture est refusée si la
   valeur d'une variable `*_API_KEY` ou un motif de clé apparaît, et
   `tests/test_evaluer_agent.py` vérifie les fiches versionnées.
 - `--enregistrer` rejoue d'abord ce qui existe et n'appelle le vrai LLM que pour
@@ -113,3 +118,32 @@ colonne du type de contrat) : 2 tours, 2 appels Groq, 23 s ; le second tour remp
 `contrat` par une dimension présente (`tranche_anciennete`), et la trace le montre.
 Ce remplacement change le sens du besoin : en Phase 5, l'Analyste devra plutôt poser
 la question ou noter une hypothèse explicite.
+
+## Phase 2 : mode agent (Concepteur + Critique)
+
+`python scripts/evaluer_agent.py --mode agent` (rejeu, enregistré le 2026-12-24,
+Groq `openai/gpt-oss-120b` pour les 32 requêtes) :
+
+| Mesure | Référence (pipeline) | Agent |
+| --- | --- | --- |
+| Spec valide / binding / PBIR | 10/10 / 10/10 / 10/10 | 10/10 / 10/10 / 10/10 |
+| Pertinence KPI / dim / visuel | 0.85 / 0.90 / 0.65 | **0.87 / 1.00** / 0.60 |
+| Appels LLM | 10 | 32 (2 à 4 par besoin) |
+| Boucles du Critique au-delà de la première | — | 0 |
+
+- Mieux : les dimensions sont toutes justes (02 prend `tranche_anciennete`), la vue
+  d'ensemble (10) donne enfin les 4 cartes KPI attendues, et les KPIs progressent.
+- Moins bien : le type de visuel (0.60). Le Concepteur ajoute une carte KPI en plus
+  des graphiques dans 8 besoins « X par Y » sur 9, et en 03 / 04 il met en carte une
+  mesure qui devait avoir son graphique. Cause probable : la méthode cite
+  `ajouter_cartes_kpi` avant `ajouter_visuel`. Correctif prévu : graphiques d'abord,
+  cartes seulement quand le besoin n'a pas d'axe d'analyse (vue d'ensemble, chiffres
+  clés). Toute modification des instructions invalide les enregistrements de l'agent :
+  le correctif sera évalué avec un nouvel enregistrement (environ 30 requêtes Groq).
+- Coût : sans appels d'outils parallèles chez Groq pour ce modèle, chaque appel
+  d'outil est une requête. Un premier essai (titre par `definir_rapport`, une carte
+  par appel) coûtait 3 à 8 requêtes et épuisait le budget de 8 sur la vue d'ensemble ;
+  `ajouter_cartes_kpi` et le titre passé à `terminer` ramènent à 2 à 4.
+- Le Critique n'a relancé aucune boucle : les outils refusent déjà les clés inconnues
+  et les doublons, et aucune spec n'avait de dimension absente du modèle. Ses boucles
+  sont couvertes par les tests (`tests/test_agents.py`).

@@ -17,6 +17,7 @@ Pour comprendre le flux, les dossiers et le rôle des fichiers, voir
 | Compréhension IA : prompt FR + schéma strict + validation (`nlu/`) | fait |
 | Extraction LLM multi-fournisseurs : Groq (principal), Gemini (secours), via Pydantic AI (`nlu/llm.py`) | fait |
 | Boucle d'auto-correction de la spec (`nlu/correction.py`, `--corriger`) | fait |
+| Mode agent : Concepteur + Critique (`agents/`, `--mode agent`) | fait |
 | Réconciliation concept ↔ nom de colonne réel (`nlu/binding.py`) | fait |
 | Templates PBIR + génération du dossier `<Nom>.Report/` (`generator/`) | fait |
 | Conformité aux schémas PBIR Microsoft (`scripts/valider_pbir.py`) | vérifiée |
@@ -88,6 +89,19 @@ python -m generator --fixture 1 --sortie out/ --corriger --champs-modele data/te
 python -m nlu --fixture 1 --corriger --max-tours 2
 ```
 
+Mode agent (à côté du pipeline, qui reste le défaut) : un agent Concepteur construit la
+spec par outils (index compact du dictionnaire, `rechercher_dictionnaire`,
+`ajouter_visuel`, `ajouter_filtre`…), puis un Critique fait les contrôles
+déterministes (`valider_spec`, règles de conception, binding, génération d'essai,
+schémas PBIR) et lui renvoie des correctifs concrets, 3 boucles au plus, dans le budget
+`AUTOREPORT_MAX_APPELS`. Le LLM n'écrit jamais de JSON PBIR. La trace gagne les sections
+« Étapes de l'agent », « Boucles de correction » et « Budget ».
+
+```bash
+python -m generator --fixture 1 --sortie out/ --mode agent
+python -m generator "Taux de resiliation par type de contrat" --sortie out/ --mode agent --sans-schemas-pbir
+```
+
 Pour un modèle différent, fournir son dictionnaire et son nom PBIP :
 
 ```powershell
@@ -153,6 +167,8 @@ pytest                 # suite de tests (LLM simulé, aucun appel réseau)
 pytest -m live tests/test_llm_live.py   # 1 appel réel par fournisseur + 1 extraction Groq
 pytest -m live         # + score de pertinence sur 10 vrais appels (clés requises)
 python scripts/evaluer_agent.py --mode pipeline   # évaluation sur les 10 besoins, rejouée sans réseau
+python scripts/evaluer_agent.py --mode agent      # idem pour le mode agent
+pytest -m live tests/test_agents_live.py          # un run agent réel (besoin 1, ~5 appels Groq)
 PBIR_SCHEMA_VALIDATION=1 pytest -m pbir_schema   # conformité PBIR (réseau + jsonschema)
 
 python scripts/score_extraction.py            # score détaillé (10 appels LLM)
