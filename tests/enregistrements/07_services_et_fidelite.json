@@ -1,0 +1,49 @@
+{
+  "format": 1,
+  "fixture": 7,
+  "nom": "services_et_fidelite",
+  "reponses": {
+    "aa8e14fdbc195823": [
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-120b",
+        "sortie": "native",
+        "duree_s": 0.9,
+        "enregistre_le": "2026-12-24",
+        "fin_du_prompt": "  ]\n}\n\nBESOIN METIER A ANALYSER :\n\"\"\"Impact du nombre de services souscrits sur la fidelite des clients.\"\"\"\n\nProduis la specification de rapport au format JSON.",
+        "reponse": {
+          "titre_rapport": "Impact du nombre de services souscrits sur la fidélité des clients",
+          "reformulation": "Analyse de la relation entre le nombre de services souscrits et le taux de résiliation.",
+          "kpis": [
+            "taux_resiliation",
+            "nb_moyen_services"
+          ],
+          "dimensions": [
+            "nombre_services"
+          ],
+          "filtres": [],
+          "visualisations": [
+            {
+              "type": "carte_kpi",
+              "titre": "Taux de résiliation global",
+              "mesures": [
+                "taux_resiliation"
+              ],
+              "axe": null,
+              "legende": null
+            },
+            {
+              "type": "bar_chart",
+              "titre": "Taux de résiliation selon le nombre de services souscrits",
+              "mesures": [
+                "taux_resiliation"
+              ],
+              "axe": "nombre_services",
+              "legende": null
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

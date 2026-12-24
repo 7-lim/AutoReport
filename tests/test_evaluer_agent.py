@@ -11,8 +11,8 @@ import sys
 from pathlib import Path
 
 import pytest
+from pydantic_ai.exceptions import ModelHTTPError
 
-from nlu import extractor
 from nlu.binding import champs_depuis_source
 from nlu.config import Settings
 from nlu.dictionary import load_dictionary
@@ -25,13 +25,7 @@ CLE_TEST = "cle-de-test-tres-secrete"
 FICHE_1 = "01_churn_par_type_de_contrat.json"
 
 
-class _Reponse:
-    def __init__(self, text: str):
-        self.text = text
-        self.parsed = None
-
-
-def _interdit(*args, **kwargs):
+def _interdit(nom, prompt):
     raise AssertionError("appel LLM reel pendant un rejeu")
 
 
@@ -39,11 +33,9 @@ def _pbir_ok(dossier: Path) -> tuple[bool, str]:
     return True, ""
 
 
-def _reglages() -> Settings:
-    return Settings(
-        gemini_api_key=CLE_TEST, gemini_model="m1", temperature=0.0,
-        modeles_secours=(), thinking_budget=0, tentatives=1,
-    )
+def _reglages(*secours: str) -> Settings:
+    return Settings(modele="groq:m1", modeles_secours=secours,
+                    cles={"groq": CLE_TEST}, tentatives=1)
 
 
 def _spec_attendue(fixture_id: int) -> dict:
@@ -71,29 +63,26 @@ def _evaluer(
 
 
 @pytest.fixture
-def faux_llm(monkeypatch) -> list[str]:
+def faux_llm(llm_simule) -> list[str]:
     """Remplace le vrai LLM : repond la spec attendue du besoin cite dans le prompt.
     Renvoie la liste des modeles appeles."""
-    appels: list[str] = []
     specs = {
         f'"""{f["description_metier"].strip()}"""': f["spec_attendu"]
         for _, f in ev.charger_fixtures_metier()
     }
 
-    def repondre(client, types, modele, prompt, temperature, avec_schema, thinking_budget=None):
-        appels.append(modele)
+    def repondre(nom, prompt):
         for besoin, spec in specs.items():
             if besoin in prompt:
-                return _Reponse(json.dumps(spec, ensure_ascii=False))
+                return spec
         raise AssertionError("prompt sans besoin de reference")
 
-    monkeypatch.setattr(extractor, "_appeler_gemini", repondre)
-    return appels
+    return llm_simule(repondre)
 
 
 # --------------------------------------------------------------------------- #
-def test_rejeu_sans_enregistrement_n_appelle_pas_le_llm(tmp_path, monkeypatch):
-    monkeypatch.setattr(extractor, "_appeler_gemini", _interdit)
+def test_rejeu_sans_enregistrement_n_appelle_pas_le_llm(tmp_path, llm_simule):
+    llm_simule(_interdit)
     (ligne,) = _evaluer(tmp_path, [1])
     assert ligne.statut == ev.STATUT_SANS_ENREGISTREMENT
     assert "--enregistrer" in ligne.message
@@ -101,19 +90,19 @@ def test_rejeu_sans_enregistrement_n_appelle_pas_le_llm(tmp_path, monkeypatch):
     assert not (tmp_path / "enregistrements").exists()
 
 
-def test_enregistrement_puis_rejeu_identique(tmp_path, faux_llm, monkeypatch):
+def test_enregistrement_puis_rejeu_identique(tmp_path, faux_llm, llm_simule):
     (enregistree,) = _evaluer(tmp_path, [1], enregistrer=True)
-    assert faux_llm == ["m1"]
+    assert faux_llm == ["groq:m1"]
     assert enregistree.appels_reels == 1
 
     fiche = json.loads((tmp_path / "enregistrements" / FICHE_1).read_text(encoding="utf-8"))
     assert fiche["fixture"] == 1
     ((reponse,),) = fiche["reponses"].values()
-    assert reponse["modele"] == "m1"
-    assert reponse["sortie"] == "structure"
+    assert (reponse["fournisseur"], reponse["modele"]) == ("groq", "m1")
+    assert reponse["sortie"] == "native"
     assert reponse["reponse"] == _spec_attendue(1)
 
-    monkeypatch.setattr(extractor, "_appeler_gemini", _interdit)
+    llm_simule(_interdit)
     (rejouee,) = _evaluer(tmp_path, [1])
     for ligne in (enregistree, rejouee):
         assert ligne.statut == ev.STATUT_OK
@@ -130,52 +119,51 @@ def test_enregistrement_puis_rejeu_identique(tmp_path, faux_llm, monkeypatch):
 def test_enregistrement_ne_rappelle_pas_ce_qui_est_deja_enregistre(tmp_path, faux_llm):
     _evaluer(tmp_path, [1], enregistrer=True)
     (ligne,) = _evaluer(tmp_path, [1], enregistrer=True)
-    assert faux_llm == ["m1"]  # un seul appel reel sur les deux passages
+    assert faux_llm == ["groq:m1"]  # un seul appel reel sur les deux passages
     assert (ligne.appels_llm, ligne.appels_reels) == (1, 0)
 
 
-def test_reponses_rejouees_dans_l_ordre(tmp_path, monkeypatch):
-    """Reponse non conforme puis conforme pour le meme prompt : les deux sont
-    enregistrees, puis rejouees dans le meme ordre."""
-    reponses = iter([_Reponse("pas du json"), _Reponse(json.dumps(_spec_attendue(1)))])
-    monkeypatch.setattr(extractor, "_appeler_gemini", lambda *a, **k: next(reponses))
+def test_reponses_rejouees_dans_l_ordre(tmp_path, llm_simule):
+    """Reponse non conforme puis conforme (reessai) pour le meme prompt : les deux
+    sont enregistrees, puis rejouees dans le meme ordre."""
+    reponses = iter(["pas du json", _spec_attendue(1)])
+    llm_simule(lambda nom, prompt: next(reponses))
     (enregistree,) = _evaluer(tmp_path, [1], enregistrer=True)
     assert enregistree.appels_llm == 2
 
     fiche = json.loads((tmp_path / "enregistrements" / FICHE_1).read_text(encoding="utf-8"))
     ((premiere, seconde),) = fiche["reponses"].values()
-    assert (premiere["texte"], premiere["sortie"]) == ("pas du json", "structure")
-    assert seconde["sortie"] == "json"
+    assert (premiere["texte"], premiere["sortie"]) == ("pas du json", "native")
+    assert seconde["reponse"] == _spec_attendue(1)
 
-    monkeypatch.setattr(extractor, "_appeler_gemini", _interdit)
+    llm_simule(_interdit)
     (rejouee,) = _evaluer(tmp_path, [1])
     assert rejouee.appels_llm == 2
     assert rejouee.spec_valide is True
 
 
-def test_incidents_notes_sur_la_reponse_puis_rejoues(tmp_path, monkeypatch):
+def test_incidents_notes_sur_la_reponse_puis_rejoues(tmp_path, llm_simule):
     """m1 hors quota, m2 repond : l'incident est resume sur la reponse de m2,
     sans le message du serveur, et reapparait au rejeu."""
-    spec = json.dumps(_spec_attendue(1))
 
-    def repondre(client, types, modele, prompt, temperature, avec_schema, thinking_budget=None):
-        if modele == "m1":
-            raise RuntimeError("429 RESOURCE_EXHAUSTED. consumer: projects/123456789")
-        return _Reponse(spec)
+    def repondre(nom, prompt):
+        if nom == "groq:m1":
+            raise ModelHTTPError(
+                429, nom, body="requests per day (RPD). consumer: projects/123456789"
+            )
+        return _spec_attendue(1)
 
-    monkeypatch.setattr(extractor, "_appeler_gemini", repondre)
-    reglages = Settings(gemini_api_key=CLE_TEST, gemini_model="m1", temperature=0.0,
-                        modeles_secours=("m2",), thinking_budget=0, tentatives=1)
-    (enregistree,) = _evaluer(tmp_path, [1], enregistrer=True, settings=reglages)
-    assert enregistree.incidents == ["m1 / structure : 429 quota epuise"]
+    llm_simule(repondre)
+    (enregistree,) = _evaluer(tmp_path, [1], enregistrer=True, settings=_reglages("groq:m2"))
+    assert enregistree.incidents == ["m1 / native : 429 quota epuise"]
     assert enregistree.appels_llm == 1  # l'erreur 429 ne compte pas
 
     texte = (tmp_path / "enregistrements" / FICHE_1).read_text(encoding="utf-8")
     assert "projects/123456789" not in texte
     ((reponse,),) = json.loads(texte)["reponses"].values()
-    assert (reponse["modele"], reponse["incidents"]) == ("m2", ["m1 / structure : 429 quota epuise"])
+    assert (reponse["modele"], reponse["incidents"]) == ("m2", ["m1 / native : 429 quota epuise"])
 
-    monkeypatch.setattr(extractor, "_appeler_gemini", _interdit)
+    llm_simule(_interdit)
     (rejouee,) = _evaluer(tmp_path, [1])
     assert rejouee.incidents == enregistree.incidents
     assert rejouee.modeles == ["m2"]
@@ -184,10 +172,9 @@ def test_incidents_notes_sur_la_reponse_puis_rejoues(tmp_path, monkeypatch):
 @pytest.mark.parametrize(
     ("erreur", "attendu"),
     [
-        (RuntimeError("429 RESOURCE_EXHAUSTED. projects/123456789"), "429 quota epuise"),
-        (RuntimeError("503 UNAVAILABLE. high demand"), "503 modele sature"),
-        (RuntimeError("418 I'm a teapot"), "418 erreur"),
-        (RuntimeError("resource_exhausted"), "quota epuise"),
+        (ModelHTTPError(429, "m", body="RESOURCE_EXHAUSTED projects/123456789"), "429 quota epuise"),
+        (ModelHTTPError(503, "m", body="high demand"), "503 modele sature"),
+        (ModelHTTPError(418, "m", body="teapot"), "418 erreur"),
         (TimeoutError("The read operation timed out"), "TimeoutError"),
     ],
 )
@@ -198,20 +185,22 @@ def test_incident_resume_sans_message_du_serveur(erreur, attendu):
 def test_plafond_d_appels_reels(tmp_path, faux_llm):
     lignes = _evaluer(tmp_path, [1, 2], enregistrer=True, plafond_appels_reels=1)
     assert [l.statut for l in lignes] == [ev.STATUT_OK, ev.STATUT_BUDGET]
-    assert faux_llm == ["m1"]
+    assert faux_llm == ["groq:m1"]
     assert not (tmp_path / "enregistrements" / "02_churn_selon_anciennete.json").exists()
 
 
-def test_cle_dans_une_reponse_jamais_ecrite(tmp_path, monkeypatch):
-    monkeypatch.setenv("GEMINI_API_KEY", CLE_TEST)
+def test_cle_dans_une_reponse_jamais_ecrite(tmp_path, monkeypatch, llm_simule):
+    monkeypatch.setenv("GROQ_API_KEY", CLE_TEST)
     spec = dict(_spec_attendue(1), titre_rapport=f"fuite {CLE_TEST}")
-    monkeypatch.setattr(extractor, "_appeler_gemini", lambda *a, **k: _Reponse(json.dumps(spec)))
+    llm_simule(lambda nom, prompt: spec)
     with pytest.raises(ev.CleDetectee):
         _evaluer(tmp_path, [1], enregistrer=True)
     assert not (tmp_path / "enregistrements").exists()
 
 
-@pytest.mark.parametrize("cle", ["AIza" + "B" * 35, "sk-" + "a1" * 12, "xai-" + "Z9" * 12])
+@pytest.mark.parametrize(
+    "cle", ["AIza" + "B" * 35, "gsk_" + "c3" * 12, "sk-" + "a1" * 12, "xai-" + "Z9" * 12]
+)
 def test_motifs_de_cle_refuses(cle):
     with pytest.raises(ev.CleDetectee):
         ev.verifier_absence_de_cle(json.dumps({"titre_rapport": cle}))
@@ -242,16 +231,20 @@ def test_mode_pas_encore_disponible(capsys):
     assert "Phase 1" in capsys.readouterr().err
 
 
-def test_main_enregistre_puis_rejoue_et_ecrit_le_tableau(tmp_path, faux_llm, monkeypatch):
+def test_main_enregistre_puis_rejoue_et_ecrit_le_tableau(
+    tmp_path, faux_llm, llm_simule, monkeypatch
+):
     monkeypatch.setattr(ev, "valideur_pbir_microsoft", lambda: _pbir_ok)
     argv = ["--fixtures", "1", "--enregistrements", str(tmp_path / "enr"),
             "--sortie", str(tmp_path / "out")]
-    monkeypatch.setenv("GEMINI_API_KEY", CLE_TEST)
+    monkeypatch.setenv("AUTOREPORT_MODELE", "groq:m1")
+    monkeypatch.setenv("AUTOREPORT_MODELES_SECOURS", "groq:m1")
+    monkeypatch.setenv("GROQ_API_KEY", CLE_TEST)
     assert ev.main([*argv, "--enregistrer"]) == 0
     assert len(faux_llm) == 1
 
-    monkeypatch.setattr(extractor, "_appeler_gemini", _interdit)
-    monkeypatch.delenv("GEMINI_API_KEY")
+    llm_simule(_interdit)
+    monkeypatch.delenv("GROQ_API_KEY")
     assert ev.main(argv) == 0
 
     (tableau,) = (tmp_path / "out").glob("evaluation_pipeline_*.md")

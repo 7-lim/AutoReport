@@ -49,7 +49,12 @@ autre `.csv` (en-tête), `.txt` ou une liste séparée par des virgules ;
   économise le quota.
 - Pour un même prompt, les réponses sont gardées dans l'ordre d'appel : une
   réponse non conforme suivie d'une réponse conforme est rejouée telle quelle.
-- Contenu : fournisseur, modèle, sortie (`structure` ou `json`), durée, date,
+- Les requêtes passent par la couche LLM (`nlu/llm.py`) : le harnais enveloppe
+  chaque modèle qu'elle construit, et le rejeu ne contacte aucun fournisseur.
+  Une réponse rejouée est servie par le premier modèle de la chaîne mais garde,
+  dans le tableau, le modèle qui l'avait donnée.
+- Contenu : fournisseur (`groq`, `google`), modèle, sortie (`native` : schéma
+  JSON imposé), durée, date,
   fin du prompt, réponse. **Jamais de clé API** : l'écriture est refusée si la
   valeur d'une variable `*_API_KEY` ou un motif de clé apparaît, et
   `tests/test_evaluer_agent.py` vérifie les fiches versionnées.
@@ -61,3 +66,35 @@ autre `.csv` (en-tête), `.txt` ou une liste séparée par des virgules ;
   affiche alors « sans enregistrement ». Ré-enregistrer avec
   `--enregistrer --fixtures N`. Les anciennes réponses restent dans la fiche ;
   la supprimer pour repartir de zéro.
+
+## Référence (Phase 0)
+
+Mode `pipeline` (une extraction, sans boucle de correction), enregistré le
+2026-12-24 sur Groq `openai/gpt-oss-120b`. Les 10 réponses viennent du modèle
+principal, sans repli ni erreur d'API. Rejeu : `python scripts/evaluer_agent.py --mode pipeline`.
+
+| # | Besoin | Spec valide | Binding OK | Schéma PBIR OK | Tours | Appels LLM | Pertinence KPI / dim / visuel | Temps (s) |
+|---|---|---|---|---|---|---|---|---|
+| 01 | churn_par_type_de_contrat | oui | oui | oui | 0 | 1 | 1.00 / 1.00 / 1.00 | 5.0 |
+| 02 | churn_selon_anciennete | oui | oui | oui | 0 | 1 | 1.00 / 0.00 / 0.50 | 13.2 |
+| 03 | churn_par_mode_de_paiement | oui | oui | oui | 0 | 1 | 0.67 / 1.00 / 0.50 | 36.1 |
+| 04 | revenu_par_type_internet | oui | oui | oui | 0 | 1 | 1.00 / 1.00 / 1.00 | 3.2 |
+| 05 | adoption_services_par_contrat | oui | oui | oui | 0 | 1 | 1.00 / 1.00 / 1.00 | 36.0 |
+| 06 | churn_seniors_vs_non_seniors | oui | oui | oui | 0 | 1 | 1.00 / 1.00 / 0.50 | 3.9 |
+| 07 | services_et_fidelite | oui | oui | oui | 0 | 1 | 0.33 / 1.00 / 0.00 | 2.8 |
+| 08 | facturation_dematerialisee_et_churn | oui | oui | oui | 0 | 1 | 1.00 / 1.00 / 1.00 | 4.0 |
+| 09 | foyer_et_revenu | oui | oui | oui | 0 | 1 | 0.50 / 1.00 / 1.00 | 4.1 |
+| 10 | vue_d_ensemble | oui | oui | oui | 0 | 1 | 1.00 / 1.00 / 0.00 | 36.5 |
+|  | **Total** | **10/10** | 10/10 | 10/10 | 0 | 10 | 0.85 / 0.90 / 0.65 | 144.9 |
+
+Ce que les phases suivantes doivent battre :
+
+- Les contrôles déterministes passent déjà partout (spec, binding, PBIR). Le
+  gain attendu est sur la **pertinence**, surtout les types de visuel (0.65).
+- Écarts récurrents : une carte KPI ajoutée sans être demandée (02, 03, 06),
+  un mauvais type de visuel (07 : bar au lieu de line ; 10 : table au lieu de
+  cartes KPI), une dimension brute au lieu de la tranche (02 :
+  `anciennete_mois` au lieu de `tranche_anciennete`), un KPI manquant ou en trop
+  (03, 07, 09).
+- Temps : 3 à 5 s par extraction, jusqu'à 36 s quand Groq impose d'attendre
+  (limite de 8 000 jetons/minute du palier gratuit).

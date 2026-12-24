@@ -1,0 +1,59 @@
+{
+  "format": 1,
+  "fixture": 3,
+  "nom": "churn_par_mode_de_paiement",
+  "reponses": {
+    "b80982487d8ac593": [
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-120b",
+        "sortie": "native",
+        "duree_s": 34.15,
+        "enregistre_le": "2026-12-24",
+        "fin_du_prompt": "\"\n      ]\n    }\n  ]\n}\n\nBESOIN METIER A ANALYSER :\n\"\"\"Analyse du churn selon le mode de paiement utilise.\"\"\"\n\nProduis la specification de rapport au format JSON.",
+        "reponse": {
+          "titre_rapport": "Analyse du churn selon le mode de paiement",
+          "reformulation": "Comparer le taux de résiliation des clients en fonction du mode de paiement utilisé.",
+          "dimensions": [
+            "mode_paiement"
+          ],
+          "kpis": [
+            "taux_resiliation",
+            "nb_clients",
+            "nb_clients_resilies"
+          ],
+          "filtres": [],
+          "visualisations": [
+            {
+              "type": "bar_chart",
+              "titre": "Taux de résiliation par mode de paiement",
+              "axe": "mode_paiement",
+              "legende": null,
+              "mesures": [
+                "taux_resiliation"
+              ]
+            },
+            {
+              "type": "carte_kpi",
+              "titre": "Nombre total de clients",
+              "axe": null,
+              "legende": null,
+              "mesures": [
+                "nb_clients"
+              ]
+            },
+            {
+              "type": "carte_kpi",
+              "titre": "Nombre de clients résiliés",
+              "axe": null,
+              "legende": null,
+              "mesures": [
+                "nb_clients_resilies"
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

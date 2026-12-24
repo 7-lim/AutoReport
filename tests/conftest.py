@@ -4,10 +4,14 @@ from __future__ import annotations
 
 import json
 import os
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import pytest
+from pydantic import BaseModel
 
+from nlu import llm
 from nlu.config import FIXTURES_DIR
 from nlu.dictionary import DataDictionary, load_dictionary
 from nlu.schema import RapportSpec
@@ -22,13 +26,52 @@ def _sans_cle_llm(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatc
     `nlu/config.py` charge `.env` a l'import. Sans ce masquage, tout code qui
     appelle `load_settings()` sans reglages de test (le constructeur de
     dictionnaire, par exemple) appellerait le vrai LLM avec la cle de `.env`.
-    Les tests `live` gardent leurs cles.
+    Les tests `live` gardent leurs cles. Second garde-fou : Pydantic AI refuse
+    toute requete a un vrai modele (les modeles de test restent permis).
     """
     if request.node.get_closest_marker("live"):
         return
     for nom in list(os.environ):
         if nom.upper().endswith("_API_KEY"):
             monkeypatch.delenv(nom, raising=False)
+    import pydantic_ai.models
+
+    monkeypatch.setattr(pydantic_ai.models, "ALLOW_MODEL_REQUESTS", False)
+
+
+Repondeur = Callable[[str, str], "BaseModel | dict | str"]
+
+
+@pytest.fixture
+def llm_simule(monkeypatch: pytest.MonkeyPatch) -> Callable[[Repondeur], list[str]]:
+    """Remplace les vrais modeles par une fonction locale.
+
+    `llm_simule(repondre)` : `repondre(nom, prompt)` recoit le nom canonique du
+    modele ("fournisseur:modele") et le prompt, et renvoie la sortie (modele
+    Pydantic, dict ou texte) ou leve une erreur d'API simulee
+    (`pydantic_ai.exceptions.ModelHTTPError`...). Renvoie la liste des modeles
+    sollicites, dans l'ordre.
+    """
+    from pydantic_ai.models.function import AgentInfo, FunctionModel
+
+    appels: list[str] = []
+
+    def installer(repondre: Repondeur) -> list[str]:
+        def construire(nom: str, settings: Any) -> FunctionModel:
+            def fonction(messages: list, info: AgentInfo):
+                appels.append(nom)
+                sortie = repondre(nom, llm.prompt_utilisateur(messages))
+                if isinstance(sortie, BaseModel):
+                    sortie = sortie.model_dump(mode="json")
+                return llm.construire_reponse(sortie, info.model_request_parameters, nom)
+
+            return FunctionModel(fonction, model_name=nom)
+
+        monkeypatch.setattr(llm, "_construire_modele", construire)
+        monkeypatch.setattr(llm, "_DELAI_REESSAI", 0.0)
+        return appels
+
+    return installer
 
 
 @pytest.fixture(scope="session")

@@ -1,0 +1,48 @@
+{
+  "format": 1,
+  "fixture": 2,
+  "nom": "churn_selon_anciennete",
+  "reponses": {
+    "0bcadd383b6a874a": [
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-120b",
+        "sortie": "native",
+        "duree_s": 11.14,
+        "enregistre_le": "2026-12-24",
+        "fin_du_prompt": " }\n  ]\n}\n\nBESOIN METIER A ANALYSER :\n\"\"\"Evolution du taux de resiliation selon l'anciennete des clients.\"\"\"\n\nProduis la specification de rapport au format JSON.",
+        "reponse": {
+          "titre_rapport": "Évolution du taux de résiliation selon l'ancienneté",
+          "reformulation": "Analyse du taux de résiliation en fonction de l'ancienneté des clients.",
+          "kpis": [
+            "taux_resiliation"
+          ],
+          "dimensions": [
+            "anciennete_mois"
+          ],
+          "filtres": [],
+          "visualisations": [
+            {
+              "type": "line_chart",
+              "titre": "Taux de résiliation par ancienneté (mois)",
+              "axe": "anciennete_mois",
+              "legende": null,
+              "mesures": [
+                "taux_resiliation"
+              ]
+            },
+            {
+              "type": "carte_kpi",
+              "titre": "Taux de résiliation global",
+              "axe": null,
+              "legende": null,
+              "mesures": [
+                "taux_resiliation"
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

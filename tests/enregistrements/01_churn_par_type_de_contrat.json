@@ -1,0 +1,49 @@
+{
+  "format": 1,
+  "fixture": 1,
+  "nom": "churn_par_type_de_contrat",
+  "reponses": {
+    "ed3248faf926844c": [
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-120b",
+        "sortie": "native",
+        "duree_s": 1.23,
+        "enregistre_le": "2026-12-24",
+        "fin_du_prompt": "IN METIER A ANALYSER :\n\"\"\"Taux de resiliation par type de contrat, avec le revenu mensuel moyen associe.\"\"\"\n\nProduis la specification de rapport au format JSON.",
+        "reponse": {
+          "titre_rapport": "Taux de résiliation et revenu moyen par type de contrat",
+          "reformulation": "Analyse du taux de résiliation selon le type de contrat, avec le revenu mensuel moyen correspondant.",
+          "dimensions": [
+            "contrat"
+          ],
+          "kpis": [
+            "taux_resiliation",
+            "arpu"
+          ],
+          "filtres": [],
+          "visualisations": [
+            {
+              "type": "bar_chart",
+              "titre": "Taux de résiliation par type de contrat",
+              "axe": "contrat",
+              "legende": null,
+              "mesures": [
+                "taux_resiliation"
+              ]
+            },
+            {
+              "type": "bar_chart",
+              "titre": "Revenu mensuel moyen (ARPU) par type de contrat",
+              "axe": "contrat",
+              "legende": null,
+              "mesures": [
+                "arpu"
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

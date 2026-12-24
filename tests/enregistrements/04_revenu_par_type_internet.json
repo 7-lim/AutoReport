@@ -1,0 +1,41 @@
+{
+  "format": 1,
+  "fixture": 4,
+  "nom": "revenu_par_type_internet",
+  "reponses": {
+    "97864094a02b3070": [
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-120b",
+        "sortie": "native",
+        "duree_s": 1.15,
+        "enregistre_le": "2026-12-24",
+        "fin_du_prompt": "ESOIN METIER A ANALYSER :\n\"\"\"Revenu total et charges mensuelles moyennes par type de connexion internet.\"\"\"\n\nProduis la specification de rapport au format JSON.",
+        "reponse": {
+          "titre_rapport": "Revenu total et charges mensuelles moyennes par type de connexion internet",
+          "reformulation": "Analyse du revenu total et de l'ARPU selon le type de connexion internet.",
+          "kpis": [
+            "revenu_total",
+            "arpu"
+          ],
+          "dimensions": [
+            "service_internet"
+          ],
+          "filtres": [],
+          "visualisations": [
+            {
+              "type": "bar_chart",
+              "titre": "Revenu total et ARPU par type de connexion internet",
+              "axe": "service_internet",
+              "legende": null,
+              "mesures": [
+                "revenu_total",
+                "arpu"
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

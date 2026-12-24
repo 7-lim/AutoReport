@@ -32,7 +32,7 @@ import time
 from collections import Counter
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -43,9 +43,9 @@ RACINE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RACINE))
 
 from generator import GenerationError, generer_rapport  # noqa: E402
-from nlu import extractor  # noqa: E402
+from nlu import extractor, llm  # noqa: E402
 from nlu.binding import champs_depuis_source  # noqa: E402
-from nlu.config import FIXTURES_DIR, Settings, load_settings  # noqa: E402
+from nlu.config import FIXTURES_DIR, Settings, fournisseur_de, load_settings  # noqa: E402
 from nlu.dictionary import DataDictionary, load_dictionary  # noqa: E402
 from nlu.schema import RapportSpec  # noqa: E402
 from nlu.validation import valider_spec  # noqa: E402
@@ -99,7 +99,7 @@ class ReponseEnregistree(BaseModel):
 
     fournisseur: str
     modele: str
-    sortie: str = Field(description="'structure' (schema impose) ou 'json' (JSON libre).")
+    sortie: str = Field(description="Forme de sortie demandee : 'native' (schema JSON impose) ou 'tool'.")
     duree_s: float
     enregistre_le: str
     fin_du_prompt: str = Field(default="", description="Fin du prompt, pour relire la fiche.")
@@ -131,9 +131,10 @@ def empreinte(prompt: str) -> str:
     return hashlib.sha256(prompt.encode("utf-8")).hexdigest()[:16]
 
 
-#: motifs de cles API reconnaissables (Google AI Studio, style OpenAI, xAI)
+#: motifs de cles API reconnaissables (Google AI Studio, Groq, style OpenAI, xAI)
 _MOTIFS_CLE = (
     re.compile(r"AIza[0-9A-Za-z_\-]{35}"),
+    re.compile(r"\bgsk_[A-Za-z0-9]{20,}"),
     re.compile(r"\bsk-[A-Za-z0-9_\-]{20,}"),
     re.compile(r"\bxai-[A-Za-z0-9]{20,}"),
 )
@@ -181,103 +182,38 @@ class Budget:
     utilises: int = 0
 
 
-@dataclass
-class _ReponseRejouee:
-    """Imite une reponse du SDK : `_parser_reponse` lit `.parsed` puis `.text`."""
-
-    text: str
-    parsed: None = None
+def _sortie(parametres: Any) -> str:
+    """Forme de sortie demandee au modele : 'native' (schema JSON impose), 'tool'..."""
+    return str(getattr(parametres, "output_mode", None) or "native")
 
 
-def _texte_de_reponse(reponse: Any) -> str:
-    texte = getattr(reponse, "text", None)
-    if texte:
-        return texte
-    parsed = getattr(reponse, "parsed", None)
-    if isinstance(parsed, BaseModel):
-        return parsed.model_dump_json()
-    if isinstance(parsed, (dict, list)):
-        return json.dumps(parsed, ensure_ascii=False)
-    return ""
-
-
-def _reponse_a_enregistrer(
-    reponse: Any,
-    *,
-    modele: str,
-    avec_schema: bool,
-    duree: float,
-    prompt: str,
-    incidents: list[str] | None = None,
-) -> ReponseEnregistree:
-    texte = _texte_de_reponse(reponse)
-    try:
-        contenu = json.loads(extractor._nettoyer_json(texte))
-    except ValueError:
-        contenu = None
-    objet = contenu if isinstance(contenu, dict) else None
-    return ReponseEnregistree(
-        fournisseur="gemini",
-        modele=modele,
-        sortie=_sortie(avec_schema),
-        duree_s=round(duree, 2),
-        enregistre_le=date.today().isoformat(),
-        fin_du_prompt=prompt.strip()[-160:],
-        incidents=incidents or None,
-        reponse=objet,
-        texte=None if objet is not None else texte,
-    )
-
-
-def _sortie(avec_schema: bool) -> str:
-    return "structure" if avec_schema else "json"
-
-
-_LIBELLES_HTTP = {
-    "400": "requete refusee",
-    "403": "acces refuse",
-    "404": "modele introuvable",
-    "429": "quota epuise",
-    "500": "erreur serveur",
-    "503": "modele sature",
-    "504": "delai depasse",
-}
-
-
-def decrire_incident(exc: Exception) -> str:
+def decrire_incident(exc: BaseException) -> str:
     """Incident d'API resume (code HTTP et nature). Le message du serveur n'est pas
     recopie : il peut contenir des identifiants du compte."""
-    message = str(exc).strip()
-    code = message.split(maxsplit=1)[0] if message else ""
-    if code.isdigit():
-        return f"{code} {_LIBELLES_HTTP.get(code, 'erreur')}"
-    if extractor._quota_epuise(exc):
-        return "quota epuise"
-    if extractor._modele_indisponible(exc):
-        return "modele indisponible"
-    return type(exc).__name__
+    return llm.decrire_erreur(exc)
 
 
 class Enregistreur:
-    """Remplace `nlu.extractor._appeler_gemini` le temps d'un besoin.
+    """Fait passer les requetes LLM d'un besoin par les enregistrements.
 
-    Sert d'abord les reponses enregistrees pour le prompt, dans l'ordre. Ensuite :
-    en rejeu (`appel_reel` absent), interrompt le besoin ; en enregistrement,
-    appelle le vrai LLM et garde la reponse. Les erreurs d'API (429, 503...) ne
-    sont pas rejouees ni comptees comme appels (un appel compte quand un modele
-    repond, c'est ce qui consomme le quota) ; elles sont notees, resumees, sur
-    la reponse qui les suit.
+    Chaque modele construit par `nlu.llm._construire_modele` est enveloppe. Une
+    requete est d'abord servie par les reponses enregistrees pour le prompt, dans
+    l'ordre. Ensuite : en rejeu (`enregistrer` faux), le besoin est interrompu ;
+    en enregistrement, le vrai modele est appele et sa reponse gardee. Les
+    erreurs d'API (429, 503...) ne sont pas rejouees ni comptees comme appels
+    (un appel compte quand un modele repond, c'est ce qui consomme le quota) ;
+    elles sont notees, resumees, sur la reponse qui les suit.
     """
 
     def __init__(
         self,
         fiche: FicheEnregistrement,
         *,
-        appel_reel: Callable[..., Any] | None = None,
+        enregistrer: bool = False,
         budget: Budget | None = None,
     ) -> None:
         self.fiche = fiche
-        self.appel_reel = appel_reel
+        self.enregistrer = enregistrer
         self.budget = budget
         self._servies: dict[str, int] = {}
         self.appels = 0
@@ -288,7 +224,24 @@ class Enregistreur:
         self._incidents_en_attente: dict[str, list[str]] = {}
         self.modifiee = False
 
-    def appeler(self, client, types, modele, prompt, temperature, avec_schema, thinking_budget=None):
+    def envelopper(self, nom: str, reel: Any) -> Any:
+        """Modele Pydantic AI qui passe par cet enregistreur ; `reel` n'est
+        sollicite qu'en enregistrement, pour un prompt sans reponse."""
+        from pydantic_ai.models.wrapper import WrapperModel
+
+        enregistreur = self
+
+        class ModeleEnregistre(WrapperModel):
+            async def request(self, messages, model_settings, model_request_parameters):
+                return await enregistreur.requete(
+                    nom, self.wrapped, messages, model_settings, model_request_parameters
+                )
+
+        return ModeleEnregistre(reel)
+
+    async def requete(self, nom: str, reel: Any, messages, reglages, parametres) -> Any:
+        fournisseur, _, modele = nom.partition(":")
+        prompt = llm.prompt_utilisateur(messages)
         cle = empreinte(prompt)
         deja = self._servies.get(cle, 0)
         enregistrees = self.fiche.reponses.get(cle, [])
@@ -299,9 +252,10 @@ class Enregistreur:
             self.duree_rejouee += rep.duree_s
             self.modeles.append(rep.modele)
             self.incidents.extend(rep.incidents or [])
-            return _ReponseRejouee(text=rep.texte_brut())
+            contenu = rep.reponse if rep.reponse is not None else (rep.texte or "")
+            return llm.construire_reponse(contenu, parametres, rep.modele)
 
-        if self.appel_reel is None:
+        if not self.enregistrer:
             raise EnregistrementManquant(
                 f"aucune reponse enregistree pour le prompt {cle} : le prompt ou le "
                 "dictionnaire a change, ou ce besoin n'a jamais ete enregistre "
@@ -314,11 +268,9 @@ class Enregistreur:
 
         debut = time.perf_counter()
         try:
-            reponse = self.appel_reel(
-                client, types, modele, prompt, temperature, avec_schema, thinking_budget
-            )
+            reponse = await reel.request(messages, reglages, parametres)
         except Exception as exc:
-            incident = f"{modele} / {_sortie(avec_schema)} : {decrire_incident(exc)}"
+            incident = f"{modele} / {_sortie(parametres)} : {decrire_incident(exc)}"
             self._incidents_en_attente.setdefault(cle, []).append(incident)
             self.incidents.append(incident)
             raise
@@ -328,10 +280,18 @@ class Enregistreur:
         self.appels += 1
         self.appels_reels += 1
         self.modeles.append(modele)
+        contenu = llm.contenu_de_reponse(reponse)
         self.fiche.reponses.setdefault(cle, []).append(
-            _reponse_a_enregistrer(
-                reponse, modele=modele, avec_schema=avec_schema, duree=duree, prompt=prompt,
+            ReponseEnregistree(
+                fournisseur=fournisseur,
+                modele=modele,
+                sortie=_sortie(parametres),
+                duree_s=round(duree, 2),
+                enregistre_le=date.today().isoformat(),
+                fin_du_prompt=prompt.strip()[-160:],
                 incidents=self._incidents_en_attente.pop(cle, None),
+                reponse=contenu if isinstance(contenu, dict) else None,
+                texte=contenu if isinstance(contenu, str) else None,
             )
         )
         self._servies[cle] = deja + 1
@@ -341,23 +301,27 @@ class Enregistreur:
 
 @contextmanager
 def brancher(enregistreur: Enregistreur) -> Iterator[None]:
-    """Fait passer les appels LLM de l'extracteur par `enregistreur`."""
-    original = extractor._appeler_gemini
-    extractor._appeler_gemini = enregistreur.appeler
+    """Fait passer les modeles construits par la couche LLM par `enregistreur`."""
+    original = llm._construire_modele
+
+    def construire(nom: str, settings: Settings) -> Any:
+        return enregistreur.envelopper(nom, original(nom, settings))
+
+    llm._construire_modele = construire
     try:
         yield
     finally:
-        extractor._appeler_gemini = original
+        llm._construire_modele = original
 
 
-def reglages_rejeu() -> Settings:
-    """Reglages du rejeu : aucune requete ne part, la cle factice passe le controle."""
-    return Settings(
-        gemini_api_key="rejeu-sans-reseau",
-        gemini_model="rejeu",
-        temperature=0.0,
-        modeles_secours=(),
-        thinking_budget=0,
+def reglages_rejeu(settings: Settings | None = None) -> Settings:
+    """Reglages du rejeu : la chaine de modeles configuree (le premier modele de
+    la chaine sert les reponses), cles factices, un seul passage. Aucune requete
+    ne part : seuls les enregistrements repondent."""
+    settings = settings or load_settings()
+    return replace(
+        settings,
+        cles={fournisseur_de(m): "rejeu-sans-reseau" for m in settings.modeles},
         tentatives=1,
     )
 
@@ -569,15 +533,17 @@ def evaluer(
         )
     if settings is None:
         settings = load_settings() if enregistrer else reglages_rejeu()
-    if enregistrer and not settings.gemini_api_key:
-        raise ValueError("--enregistrer : aucune cle GEMINI_API_KEY configuree (voir .env.example)")
+    if enregistrer and not settings.peut_appeler_llm:
+        raise ValueError(
+            "--enregistrer : aucune cle API pour les modeles configures "
+            "(GROQ_API_KEY, GEMINI_API_KEY : voir .env.example)"
+        )
 
-    appel_reel = extractor._appeler_gemini if enregistrer else None
     budget = Budget(plafond_appels_reels)
     lignes: list[LigneEvaluation] = []
     for i, (chemin, fixture) in enumerate(fixtures, start=1):
         fiche = charger_fiche(dossier_enregistrements, chemin, fixture)
-        enregistreur = Enregistreur(fiche, appel_reel=appel_reel, budget=budget)
+        enregistreur = Enregistreur(fiche, enregistrer=enregistrer, budget=budget)
         ligne, resultat = executer_mode(
             fixture, mode=mode, dico=dico, settings=settings, enregistreur=enregistreur
         )

@@ -1,0 +1,40 @@
+{
+  "format": 1,
+  "fixture": 9,
+  "nom": "foyer_et_revenu",
+  "reponses": {
+    "aa693b84bac679bd": [
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-120b",
+        "sortie": "native",
+        "duree_s": 2.17,
+        "enregistre_le": "2026-12-24",
+        "fin_du_prompt": "ALYSER :\n\"\"\"Repartition des clients avec personnes a charge ou partenaire, et leur revenu mensuel moyen.\"\"\"\n\nProduis la specification de rapport au format JSON.",
+        "reponse": {
+          "titre_rapport": "Répartition des clients avec personnes à charge ou partenaire et revenu mensuel moyen",
+          "reformulation": "Analyse du revenu mensuel moyen (ARPU) selon la présence de personnes à charge et d'un partenaire.",
+          "kpis": [
+            "arpu"
+          ],
+          "dimensions": [
+            "personnes_a_charge",
+            "partenaire"
+          ],
+          "filtres": [],
+          "visualisations": [
+            {
+              "type": "bar_chart",
+              "titre": "ARPU par présence de personnes à charge et de partenaire",
+              "mesures": [
+                "arpu"
+              ],
+              "axe": "personnes_a_charge",
+              "legende": "partenaire"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

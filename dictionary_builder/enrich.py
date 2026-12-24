@@ -1,7 +1,7 @@
 """Agent Linguiste + assemblage du dictionnaire.
 
 - `enrichir_table` : une table (inventaire + profil) -> couche linguistique FR
-    via Gemini (`llm.generer_structure`), avec un fallback deterministe si l'appel
+    via le LLM (`llm.generer_structure`), avec un fallback deterministe si l'appel
     echoue (le constructeur produit toujours une ebauche).
 - `assembler_dictionnaire` : inventaire complet + profils -> `DictionnaireDico`
   (structure v3, sans la passe du Critique).

@@ -1,7 +1,7 @@
 """Schema de sortie structuree de l'extraction IA.
 
 Ces modeles Pydantic servent a la fois :
-- de schema JSON strict passe a Gemini (sortie structuree) ;
+- de schema JSON strict passe au LLM (sortie structuree) ;
 - de contrat valide cote Python avant la generation du rapport.
 
 Tous les libelles produits (titre_rapport, reformulation, titres de visuels) sont

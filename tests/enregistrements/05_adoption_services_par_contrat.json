@@ -1,0 +1,41 @@
+{
+  "format": 1,
+  "fixture": 5,
+  "nom": "adoption_services_par_contrat",
+  "reponses": {
+    "ff6297e61847e367": [
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-120b",
+        "sortie": "native",
+        "duree_s": 34.1,
+        "enregistre_le": "2026-12-24",
+        "fin_du_prompt": "A ANALYSER :\n\"\"\"Taux d'adoption des services de securite en ligne et de sauvegarde, par type de contrat.\"\"\"\n\nProduis la specification de rapport au format JSON.",
+        "reponse": {
+          "titre_rapport": "Adoption des services de sécurité en ligne et de sauvegarde selon le type de contrat",
+          "reformulation": "Taux d'adoption des services de sécurité en ligne et de sauvegarde, ventilés par type de contrat.",
+          "kpis": [
+            "taux_securite_en_ligne",
+            "taux_sauvegarde_en_ligne"
+          ],
+          "dimensions": [
+            "contrat"
+          ],
+          "filtres": [],
+          "visualisations": [
+            {
+              "type": "bar_chart",
+              "titre": "Taux d'adoption par type de contrat",
+              "axe": "contrat",
+              "legende": null,
+              "mesures": [
+                "taux_securite_en_ligne",
+                "taux_sauvegarde_en_ligne"
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

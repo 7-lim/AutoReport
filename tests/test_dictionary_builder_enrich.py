@@ -1,6 +1,6 @@
 """Milestone 2 : agent Linguiste + assemblage du dictionnaire v3.
 
-Le chemin LLM est teste en remplacant `dictionary_builder.llm._appeler_gemini`.
+Le chemin LLM est teste avec la fixture `llm_simule` (modeles locaux, sans reseau).
 """
 
 from __future__ import annotations
@@ -9,7 +9,9 @@ from pathlib import Path
 
 import pytest
 
-from dictionary_builder import enrich, llm
+from pydantic_ai.exceptions import ModelHTTPError
+
+from dictionary_builder import enrich
 from dictionary_builder.critic import critiquer
 from dictionary_builder.enrich import (
     ReponseLinguiste,
@@ -172,26 +174,13 @@ def test_assemblage_multi_tables_telecom_avec_relations():
 # --------------------------------------------------------------------------- #
 # Chemin LLM (Gemini remplace)
 # --------------------------------------------------------------------------- #
-class _Rep:
-    def __init__(self, parsed=None, text=None):
-        self.parsed = parsed
-        self.text = text
-
-
 def _settings_llm(monkeypatch):
     from nlu.config import Settings
 
-    return Settings(
-        gemini_api_key="cle-test",
-        gemini_model="m1",
-        temperature=0.0,
-        modeles_secours=(),
-        thinking_budget=0,
-        tentatives=1,
-    )
+    return Settings(modele="groq:m1", cles={"groq": "cle-test"}, tentatives=1)
 
 
-def test_enrichir_table_llm_fusionne_et_complete(monkeypatch):
+def test_enrichir_table_llm_fusionne_et_complete(monkeypatch, llm_simule):
     t = TableModele(
         "clients",
         colonnes=[
@@ -216,10 +205,7 @@ def test_enrichir_table_llm_fusionne_et_complete(monkeypatch):
         }
     )
 
-    def faux(client, types, modele, prompt, temperature, schema, thinking):
-        return _Rep(parsed=reponse_llm)
-
-    monkeypatch.setattr(llm, "_appeler_gemini", faux)
+    llm_simule(lambda nom, prompt: reponse_llm)
     rep = enrichir_table(t, None, settings=_settings_llm(monkeypatch))
 
     champ = {c.nom: c for c in rep.champs}
@@ -228,14 +214,13 @@ def test_enrichir_table_llm_fusionne_et_complete(monkeypatch):
     assert "age" in champ and champ["age"].libelle == "Age"
 
 
-def test_enrichir_table_retombe_sur_stub_si_llm_echoue(monkeypatch):
+def test_enrichir_table_retombe_sur_stub_si_llm_echoue(monkeypatch, llm_simule):
     t = TableModele("t", colonnes=[ColonneModele("t", "col_a")], mesures=[])
 
-    def faux(client, types, modele, prompt, temperature, schema, thinking):
-        raise RuntimeError("503 UNAVAILABLE: high demand")
+    def faux(nom, prompt):
+        raise ModelHTTPError(503, nom)
 
-    monkeypatch.setattr(llm, "_appeler_gemini", faux)
-    monkeypatch.setattr(llm, "_DELAI_REESSAI", 0.0)
+    llm_simule(faux)
     trace: dict = {}
     rep = enrichir_table(
         t, None, settings=_settings_llm(monkeypatch), trace=trace

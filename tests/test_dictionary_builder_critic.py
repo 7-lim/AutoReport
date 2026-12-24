@@ -7,7 +7,6 @@ from pathlib import Path
 import pytest
 
 from dictionary_builder import critic as critic_mod
-from dictionary_builder import llm
 from dictionary_builder.critic import boucle_correction, critiquer
 from dictionary_builder.enrich import ReponseLinguiste, assembler_dictionnaire
 from dictionary_builder.model_reader import (
@@ -209,22 +208,13 @@ def test_boucle_correction_s_arrete_quand_le_dictionnaire_est_complet():
     assert res.tours >= 1
 
 
-class _Rep:
-    def __init__(self, parsed=None, text=None):
-        self.parsed = parsed
-        self.text = text
-
-
 def _settings_llm():
     from nlu.config import Settings
 
-    return Settings(
-        gemini_api_key="cle-test", gemini_model="m1", temperature=0.0,
-        modeles_secours=(), thinking_budget=0, tentatives=1,
-    )
+    return Settings(modele="groq:m1", cles={"groq": "cle-test"}, tentatives=1)
 
 
-def test_boucle_llm_comble_apres_retour_du_critique(monkeypatch):
+def test_boucle_llm_comble_apres_retour_du_critique(monkeypatch, llm_simule):
     t = TableModele("clients", colonnes=[ColonneModele("clients", "ville")], mesures=[])
     inv = InventaireModele(tables=[t], relations=[])
 
@@ -239,12 +229,12 @@ def test_boucle_llm_comble_apres_retour_du_critique(monkeypatch):
         "mesures": [],
     })
 
-    def faux(client, types, modele, prompt, temperature, schema, thinking):
+    def faux(nom, prompt):
         if "RETOUR DE L'AGENT CRITIQUE" in prompt:
-            return _Rep(parsed=complet)
-        return _Rep(parsed=incomplet)
+            return complet
+        return incomplet
 
-    monkeypatch.setattr(llm, "_appeler_gemini", faux)
+    llm_simule(faux)
     res = boucle_correction(inv, {}, settings=_settings_llm(), max_tours=3)
 
     assert res.tours == 2

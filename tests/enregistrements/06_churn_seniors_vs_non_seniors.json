@@ -1,0 +1,48 @@
+{
+  "format": 1,
+  "fixture": 6,
+  "nom": "churn_seniors_vs_non_seniors",
+  "reponses": {
+    "c98536bc9e834c8b": [
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-120b",
+        "sortie": "native",
+        "duree_s": 1.92,
+        "enregistre_le": "2026-12-24",
+        "fin_du_prompt": "\n\nBESOIN METIER A ANALYSER :\n\"\"\"Comparaison du taux de resiliation entre clients seniors et non-seniors.\"\"\"\n\nProduis la specification de rapport au format JSON.",
+        "reponse": {
+          "titre_rapport": "Comparaison du taux de résiliation selon l'âge",
+          "reformulation": "Comparer le taux de résiliation entre les clients seniors et les autres clients.",
+          "kpis": [
+            "taux_resiliation"
+          ],
+          "dimensions": [
+            "senior"
+          ],
+          "filtres": [],
+          "visualisations": [
+            {
+              "type": "bar_chart",
+              "titre": "Taux de résiliation par catégorie d'âge",
+              "axe": "senior",
+              "legende": null,
+              "mesures": [
+                "taux_resiliation"
+              ]
+            },
+            {
+              "type": "carte_kpi",
+              "titre": "Taux de résiliation global",
+              "axe": null,
+              "legende": null,
+              "mesures": [
+                "taux_resiliation"
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

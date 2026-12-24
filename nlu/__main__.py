@@ -23,6 +23,7 @@ from nlu.binding import (
 from nlu.config import FIXTURES_DIR, load_settings
 from nlu.dictionary import load_dictionary
 from nlu.extractor import ExtractionError, extraire_et_valider, trace_lisible
+from nlu.llm import modele_lisible
 
 # La sortie contient des libelles francais : force UTF-8 meme sur console cp1252.
 for _flux in (sys.stdout, sys.stderr):
@@ -96,9 +97,10 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(cible.model_dump(mode="json"), ensure_ascii=False, indent=2))
     else:
         if trace_appel.get("modele"):
-            mode = f"Gemini ({trace_appel['modele']}, sortie {trace_appel.get('mode')})"
+            mode = modele_lisible(f"{trace_appel['fournisseur']}:{trace_appel['modele']}")
+            mode += f", {trace_appel.get('appels', 1)} appel(s)"
         else:
-            mode = "Gemini"
+            mode = "LLM"
         print(f"# Mode : {mode}")
         for incident in trace_appel.get("incidents", []):
             print(f"#   repli : {incident[:160]}")
