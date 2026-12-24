@@ -297,3 +297,66 @@ def test_sans_corriger_une_spec_invalide_echoue(tmp_path, llm_simule, monkeypatc
     with pytest.raises(GenerationError, match="churn_rate"):
         generer_depuis_besoin(fixture["description_metier"], sortie=tmp_path)
     assert len(appels) == 1  # pas de second appel sans --corriger
+
+
+# --------------------------------------------------------------------------- #
+# Mode agent (--mode agent)
+# --------------------------------------------------------------------------- #
+def _concepteur_scripte(llm_scripte, monkeypatch, fixture: dict) -> list[str]:
+    """Le Concepteur reconstruit la spec attendue en une requete."""
+    from pydantic_ai.messages import ToolCallPart
+
+    monkeypatch.setenv("GROQ_API_KEY", "cle-de-test")
+    monkeypatch.setenv("AUTOREPORT_MAX_APPELS", "8")
+    spec = fixture["spec_attendu"]
+    parts = [ToolCallPart("rechercher_dictionnaire", {"requete": "resiliation"}),
+             ToolCallPart("definir_rapport", {"titre": spec["titre_rapport"],
+                                              "reformulation": spec["reformulation"]})]
+    for v in spec["visualisations"]:
+        args = {"type": v["type"], "titre": v["titre"], "mesures": v["mesures"]}
+        if v.get("axe"):
+            args["axe"] = v["axe"]
+        parts.append(ToolCallPart("ajouter_visuel", args))
+    parts.append(ToolCallPart("terminer", {}))
+    return llm_scripte(parts)
+
+
+def test_mode_agent_ecrit_les_etapes_dans_la_trace(tmp_path, llm_scripte, monkeypatch,
+                                                    fixtures_metier):
+    from generator.__main__ import main
+
+    appels = _concepteur_scripte(llm_scripte, monkeypatch, fixtures_metier[0])
+    code = main(["--fixture", "1", "--sortie", str(tmp_path), "--nom", "f1",
+                 "--mode", "agent", "--sans-schemas-pbir"])
+    assert code == 0 and len(appels) == 1
+    trace = (tmp_path / "f1.trace.md").read_text(encoding="utf-8")
+    assert "## Étapes de l'agent" in trace
+    assert "concepteur · rechercher_dictionnaire" in trace
+    assert "critique · " in trace
+    assert "## Boucles de correction" in trace and "## Budget" in trace
+    assert "- Appels LLM : 1 / 8" in trace
+    assert trace.index("## Visualisations") < trace.index("## Étapes de l'agent")
+    assert trace.index("## Budget") < trace.index("## Fichiers generes")
+    assert len(list((tmp_path / "f1.Report").rglob("visual.json"))) == 2
+
+
+def test_mode_agent_et_corriger_sont_exclusifs(tmp_path, capsys):
+    from generator.__main__ import main
+
+    with pytest.raises(SystemExit):
+        main(["--fixture", "1", "--sortie", str(tmp_path), "--mode", "agent", "--corriger"])
+    assert "--corriger" in capsys.readouterr().err
+
+
+def test_mode_inconnu_refuse(tmp_path):
+    from generator import GenerationError, generer_depuis_besoin
+
+    with pytest.raises(GenerationError, match="mode inconnu"):
+        generer_depuis_besoin("besoin", sortie=tmp_path, mode="magique")
+
+
+def test_mode_agent_sans_cle_echoue_proprement(tmp_path):
+    from generator import GenerationError, generer_depuis_besoin
+
+    with pytest.raises(GenerationError):
+        generer_depuis_besoin("Taux de resiliation par contrat", sortie=tmp_path, mode="agent")
