@@ -1,23 +1,23 @@
-"""Score de pertinence de l'extraction Gemini sur les 10 besoins de reference.
+"""Score de pertinence de l'extraction LLM sur les 10 besoins de reference.
 
-Ignore par defaut (`addopts = -m "not live"` dans pyproject.toml).
-Pour l'executer :  pytest -m live         (necessite GEMINI_API_KEY dans .env)
+Ignore par defaut (`addopts = -m "not live"` dans pyproject.toml). 10 appels LLM.
+Pour l'executer :  pytest -m live tests/test_extractor_live.py
+(necessite GROQ_API_KEY ou GEMINI_API_KEY dans .env)
 """
 
 from __future__ import annotations
 
-import os
-
 import pytest
 
-from tests.conftest import spec_depuis_fixture
+from nlu.config import load_settings
 from nlu.extractor import extraire_et_valider
+from tests.conftest import spec_depuis_fixture
 
 pytestmark = [
     pytest.mark.live,
     pytest.mark.skipif(
-        not (os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")),
-        reason="GEMINI_API_KEY absente : test en ligne ignore.",
+        not load_settings().peut_appeler_llm,
+        reason="aucune cle LLM (GROQ_API_KEY, GEMINI_API_KEY) : test en ligne ignore.",
     ),
 ]
 
@@ -28,7 +28,7 @@ def _jaccard(a: set[str], b: set[str]) -> float:
     return len(a & b) / len(a | b)
 
 
-def test_extraction_gemini_valide_et_pertinente(fixtures_metier, dico):
+def test_extraction_valide_et_pertinente(fixtures_metier, dico):
     scores_kpis: list[float] = []
     scores_dims: list[float] = []
 
