@@ -44,6 +44,197 @@
           ]
         }
       }
+    ],
+    "422b593b4ba61f72": [
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-120b",
+        "sortie": "outils",
+        "duree_s": 0.86,
+        "enregistre_le": "2026-12-24",
+        "fin_du_prompt": "BESOIN METIER A ANALYSER :\n\"\"\"Taux de resiliation par type de contrat, avec le revenu mensuel moyen associe.\"\"\"",
+        "message": {
+          "parts": [
+            {
+              "tool_name": "ajouter_visuel",
+              "args": "{\"axe\":\"contrat\",\"mesures\":[\"taux_resiliation\"],\"titre\":\"Taux de résiliation par type de contrat\",\"type\":\"bar_chart\"}",
+              "tool_call_id": "fc_25778ddc-6962-4c74-b93e-495ce2882783",
+              "tool_kind": null,
+              "ui_visibility": null,
+              "id": null,
+              "provider_name": null,
+              "provider_details": null,
+              "part_kind": "tool-call"
+            }
+          ],
+          "usage": {
+            "input_tokens": 1871,
+            "cache_write_tokens": 0,
+            "cache_write_1h_tokens": 0,
+            "cache_read_tokens": 256,
+            "output_tokens": 161,
+            "output_reasoning_tokens": 96,
+            "input_audio_tokens": 0,
+            "cache_audio_read_tokens": 0,
+            "output_audio_tokens": 0,
+            "audio_seconds": 0.0,
+            "details": {
+              "reasoning_tokens": 96
+            },
+            "cost": null
+          },
+          "model_name": "openai/gpt-oss-120b",
+          "model_id": null,
+          "timestamp": "2026-12-24T18:10:55.724536Z",
+          "request_timestamp": "2026-12-24T18:10:54.869497Z",
+          "duration": "PT0.855182S",
+          "kind": "response",
+          "provider_name": "groq",
+          "provider_url": "https://api.groq.com",
+          "pricing_provider": null,
+          "canonical_system": null,
+          "provider_details": {
+            "finish_reason": "tool_calls",
+            "timestamp": "2026-12-24T18:10:56Z",
+            "service_tier": "on_demand"
+          },
+          "provider_response_id": "chatcmpl-3b28c860-b47e-48c2-aec6-8b15f7736341",
+          "finish_reason": "tool_call",
+          "run_id": null,
+          "conversation_id": null,
+          "metadata": null,
+          "workspace_ref": null,
+          "history_digest": null,
+          "failed_attempts": null,
+          "state": "complete"
+        }
+      },
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-120b",
+        "sortie": "outils",
+        "duree_s": 0.34,
+        "enregistre_le": "2026-12-24",
+        "fin_du_prompt": "BESOIN METIER A ANALYSER :\n\"\"\"Taux de resiliation par type de contrat, avec le revenu mensuel moyen associe.\"\"\"",
+        "message": {
+          "parts": [
+            {
+              "tool_name": "ajouter_visuel",
+              "args": "{\"axe\":\"contrat\",\"mesures\":[\"arpu\"],\"titre\":\"Revenu mensuel moyen (ARPU) par type de contrat\",\"type\":\"bar_chart\"}",
+              "tool_call_id": "fc_8e11f701-909f-4105-b6ca-706723610db6",
+              "tool_kind": null,
+              "ui_visibility": null,
+              "id": null,
+              "provider_name": null,
+              "provider_details": null,
+              "part_kind": "tool-call"
+            }
+          ],
+          "usage": {
+            "input_tokens": 1944,
+            "cache_write_tokens": 0,
+            "cache_write_1h_tokens": 0,
+            "cache_read_tokens": 256,
+            "output_tokens": 109,
+            "output_reasoning_tokens": 56,
+            "input_audio_tokens": 0,
+            "cache_audio_read_tokens": 0,
+            "output_audio_tokens": 0,
+            "audio_seconds": 0.0,
+            "details": {
+              "reasoning_tokens": 56
+            },
+            "cost": null
+          },
+          "model_name": "openai/gpt-oss-120b",
+          "model_id": null,
+          "timestamp": "2026-12-24T18:10:56.169126Z",
+          "request_timestamp": "2026-12-24T18:10:55.828116Z",
+          "duration": "PT0.341096S",
+          "kind": "response",
+          "provider_name": "groq",
+          "provider_url": "https://api.groq.com",
+          "pricing_provider": null,
+          "canonical_system": null,
+          "provider_details": {
+            "finish_reason": "tool_calls",
+            "timestamp": "2026-12-24T18:10:56Z",
+            "service_tier": "on_demand"
+          },
+          "provider_response_id": "chatcmpl-f5173691-fe43-45ca-b160-eec7d8aacab4",
+          "finish_reason": "tool_call",
+          "run_id": null,
+          "conversation_id": null,
+          "metadata": null,
+          "workspace_ref": null,
+          "history_digest": null,
+          "failed_attempts": null,
+          "state": "complete"
+        }
+      },
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-120b",
+        "sortie": "outils",
+        "duree_s": 0.27,
+        "enregistre_le": "2026-12-24",
+        "fin_du_prompt": "BESOIN METIER A ANALYSER :\n\"\"\"Taux de resiliation par type de contrat, avec le revenu mensuel moyen associe.\"\"\"",
+        "message": {
+          "parts": [
+            {
+              "tool_name": "terminer",
+              "args": "{\"reformulation\":\"Analyse du taux de résiliation et du revenu mensuel moyen (ARPU) selon le type de contrat\",\"titre\":\"Taux de résiliation et ARPU par type de contrat\"}",
+              "tool_call_id": "fc_f7b3c9da-3768-441a-91be-1fe0ef67c92b",
+              "tool_kind": null,
+              "ui_visibility": null,
+              "id": null,
+              "provider_name": null,
+              "provider_details": null,
+              "part_kind": "tool-call"
+            }
+          ],
+          "usage": {
+            "input_tokens": 2017,
+            "cache_write_tokens": 0,
+            "cache_write_1h_tokens": 0,
+            "cache_read_tokens": 1792,
+            "output_tokens": 76,
+            "output_reasoning_tokens": 17,
+            "input_audio_tokens": 0,
+            "cache_audio_read_tokens": 0,
+            "output_audio_tokens": 0,
+            "audio_seconds": 0.0,
+            "details": {
+              "reasoning_tokens": 17
+            },
+            "cost": null
+          },
+          "model_name": "openai/gpt-oss-120b",
+          "model_id": null,
+          "timestamp": "2026-12-24T18:10:56.447386Z",
+          "request_timestamp": "2026-12-24T18:10:56.176755Z",
+          "duration": "PT0.270709S",
+          "kind": "response",
+          "provider_name": "groq",
+          "provider_url": "https://api.groq.com",
+          "pricing_provider": null,
+          "canonical_system": null,
+          "provider_details": {
+            "finish_reason": "tool_calls",
+            "timestamp": "2026-12-24T18:10:57Z",
+            "service_tier": "on_demand"
+          },
+          "provider_response_id": "chatcmpl-ee8e2ed0-89d9-4565-84c7-b22ee2c71d2b",
+          "finish_reason": "tool_call",
+          "run_id": null,
+          "conversation_id": null,
+          "metadata": null,
+          "workspace_ref": null,
+          "history_digest": null,
+          "failed_attempts": null,
+          "state": "complete"
+        }
+      }
     ]
   }
 }
