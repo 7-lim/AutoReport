@@ -11,7 +11,7 @@ from tests.conftest import spec_depuis_fixture
 from nlu.schema import RapportSpec, TypeVisuel, Visualisation
 from generator import GenerationError, generer_rapport
 from generator.schemas import SCHEMA_VISUAL_CONTAINER
-from generator.visuals import VISUAL_TYPES_PBIR
+from generator.visuals import visual_types_pbir
 
 RE_NOM = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_-]*$")
 
@@ -60,7 +60,7 @@ def test_visual_json_conforme(fixture_metier, tmp_path, dico):
         assert RE_NOM.match(v["name"])
         assert v["name"] == vjson.parent.name  # nom == nom du dossier
         assert set(v["position"]) >= {"x", "y", "z", "width", "height", "tabOrder"}
-        assert v["visual"]["visualType"] in VISUAL_TYPES_PBIR
+        assert v["visual"]["visualType"] in visual_types_pbir()
         assert v["visual"]["drillFilterOtherVisuals"] is True
 
 
@@ -168,29 +168,31 @@ def test_table_role_values_colonnes_puis_mesures(tmp_path, dico):
 
 
 def test_tous_les_types_de_la_spec_sont_generables():
-    """Garde-fou : tout TypeVisuel que le LLM peut produire doit avoir un template.
+    """Garde-fou : tout TypeVisuel que le LLM peut produire doit avoir son skill.
 
     Regression : Gemini a renvoye un visuel 'table' non gere -> traceback brut.
     """
-    from generator.visuals import _MAPPING
+    from skills import skills_visuels
 
-    assert {t.value for t in TypeVisuel} == set(_MAPPING)
+    assert {t.value for t in TypeVisuel} <= set(skills_visuels())
 
 
 def test_template_manquant_leve_generation_error(tmp_path, dico, monkeypatch):
-    from generator import visuals
+    import shutil
 
-    monkeypatch.setitem(visuals._MAPPING, "carte_kpi", ("absent.json", "card"))
-    visuals.charger_template.cache_clear()
+    import skills
+    from skills import charger_registre
+
+    copie = tmp_path / "skills"
+    shutil.copytree(skills.DOSSIER_SKILLS / "carte_kpi", copie / "carte_kpi")
+    (copie / "carte_kpi" / "template.json").unlink()
+    monkeypatch.setattr("generator.visuals.skills_visuels", lambda: charger_registre(copie))
     spec = RapportSpec(
         titre_rapport="T", reformulation="R", kpis=["nb_clients"], dimensions=[],
         visualisations=[Visualisation(type="carte_kpi", titre="C", mesures=["nb_clients"])],
     )
-    try:
-        with pytest.raises(GenerationError):  # GenerationVisuelError en derive
-            generer_rapport(spec, sortie=tmp_path, nom_rapport="X", dico=dico)
-    finally:
-        visuals.charger_template.cache_clear()
+    with pytest.raises(GenerationError, match="template introuvable"):
+        generer_rapport(spec, sortie=tmp_path / "out", nom_rapport="X", dico=dico)
 
 
 def test_refuse_spec_invalide(tmp_path, dico):

@@ -15,12 +15,11 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from nlu.dictionary import DataDictionary, normaliser
-from nlu.schema import Operateur, RapportSpec, TypeVisuel, Visualisation
+from nlu.schema import Operateur, RapportSpec, Visualisation
+from skills import skills_visuels
 
 NIVEAU_ERREUR = "erreur"
 NIVEAU_AVERTISSEMENT = "avertissement"
-
-_VISUELS_AVEC_AXE = {TypeVisuel.BAR_CHART.value, TypeVisuel.LINE_CHART.value}
 
 
 def _val(x) -> str:
@@ -104,15 +103,13 @@ def _valider_visuel(
         p.append(ProblemeValidation(NIVEAU_AVERTISSEMENT, f"{base}.mesures",
                                     "aucune mesure sur le visuel"))
 
-    if vtype in _VISUELS_AVEC_AXE and not v.axe:
-        p.append(ProblemeValidation(NIVEAU_AVERTISSEMENT, f"{base}.axe",
-                                    f"un visuel {vtype} devrait avoir un axe"))
-    if vtype == TypeVisuel.CARTE_KPI.value and v.axe:
-        p.append(ProblemeValidation(NIVEAU_AVERTISSEMENT, f"{base}.axe",
-                                    "une carte_kpi ne devrait pas avoir d'axe"))
-    if vtype == TypeVisuel.CARTE_KPI.value and len(v.mesures) > 1:
-        p.append(ProblemeValidation(NIVEAU_AVERTISSEMENT, f"{base}.mesures",
-                                    "une carte_kpi ne devrait porter qu'une seule mesure"))
+    # regles propres au type de visuel : portees par son skill (skills/<type>/tool.py)
+    skill = skills_visuels().get(vtype)
+    if skill is not None:
+        p.extend(
+            ProblemeValidation(pb.niveau, f"{base}.{pb.chemin}", pb.message)
+            for pb in skill.valider(v, dico)
+        )
     return p
 
 

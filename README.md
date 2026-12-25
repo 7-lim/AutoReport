@@ -182,7 +182,7 @@ chiffres de référence et historique des mesures Gemini :
 Le **dictionnaire de données** est spécifique à un modèle sémantique. Un même
 dictionnaire peut alimenter plusieurs rapports sur ce modèle ; changer de modèle
 implique de fournir ou reconstruire son dictionnaire approuvé. Le code, les
-templates et le générateur restent génériques.
+skills et le générateur restent génériques.
 
 - Le LLM raisonne sur des **clés canoniques** et ne peut produire que des champs du
   dictionnaire (garde-fou anti-hallucination).
@@ -190,6 +190,9 @@ templates et le générateur restent génériques.
   Chaque concept liste ses `alias` ; `nlu/binding.py` rapproche les colonnes du
   modèle ouvert des concepts (exact → normalisé → approché) et signale les
   non-trouvés, ambiguïtés et collisions.
+- Chaque type de visuel est un **skill** (`skills/<type>/` : `SKILL.md`,
+  `template.json`, `tool.py`). Ajouter un type = un dossier + une valeur de
+  `TypeVisuel` (voir `skills/README.md`).
 - Le pipeline **ne télécharge aucune donnée** et **ne gère aucune connexion** : le
   modèle sémantique est ouvert manuellement dans Power BI Desktop.
 
