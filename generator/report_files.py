@@ -71,11 +71,12 @@ def report_json(filtres: list[dict] | None = None) -> dict:
     }
 
 
-def pages_json(page_name: str) -> dict:
+def pages_json(page_names: list[str]) -> dict:
+    """pages.json : ordre des pages ; la premiere est ouverte par defaut."""
     return {
         "$schema": SCHEMA_PAGES_METADATA,
-        "pageOrder": [page_name],
-        "activePageName": page_name,
+        "pageOrder": list(page_names),
+        "activePageName": page_names[0],
     }
 
 

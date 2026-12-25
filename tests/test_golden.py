@@ -2,8 +2,8 @@
 
 Garde-fou des refactorisations (Phase 3 : registre de skills). Specs d'entree :
 les 10 specs enregistrees du pipeline (tests/enregistrements/, reponse figee du
-LLM, aucun appel reseau) et une spec ecrite a la main qui couvre ce qu'elles
-n'utilisent pas (table, legende, filtre).
+LLM, aucun appel reseau) et deux specs ecrites a la main qui couvrent ce qu'elles
+n'utilisent pas (table, legende, filtre ; plus de 4 visuels, donc deux pages).
 
 Chaque fichier du dossier .Report est compare octet par octet a tests/golden/,
 sauf le theme embarque (copie d'un asset) ; le `logicalId` aleatoire de
@@ -64,6 +64,28 @@ SPEC_COUVERTURE = {
 }
 
 
+#: spec a la main : plus de 4 visuels, donc deux pages (skill mise_en_page)
+SPEC_DEUX_PAGES = {
+    "titre_rapport": "Rapport sur deux pages",
+    "reformulation": "Spec de reference avec 6 visuels : 2 cartes KPI et 4 graphiques.",
+    "kpis": ["nb_clients", "taux_resiliation", "arpu"],
+    "dimensions": ["contrat", "mode_paiement", "tranche_anciennete", "service_internet"],
+    "filtres": [],
+    "visualisations": [
+        {"type": "bar_chart", "titre": "Taux de resiliation par contrat",
+         "mesures": ["taux_resiliation"], "axe": "contrat"},
+        {"type": "carte_kpi", "titre": "Nombre de clients", "mesures": ["nb_clients"]},
+        {"type": "bar_chart", "titre": "Taux de resiliation par mode de paiement",
+         "mesures": ["taux_resiliation"], "axe": "mode_paiement"},
+        {"type": "line_chart", "titre": "Taux de resiliation par anciennete",
+         "mesures": ["taux_resiliation"], "axe": "tranche_anciennete"},
+        {"type": "carte_kpi", "titre": "Revenu mensuel moyen", "mesures": ["arpu"]},
+        {"type": "bar_chart", "titre": "Revenu mensuel moyen par service internet",
+         "mesures": ["arpu"], "axe": "service_internet"},
+    ],
+}
+
+
 def _specs() -> dict[str, dict]:
     specs: dict[str, dict] = {}
     for fiche in sorted(ENREGISTREMENTS.glob("*.json")):
@@ -74,6 +96,7 @@ def _specs() -> dict[str, dict]:
         ]
         if reponses:
             specs[fiche.stem[:2]] = reponses[0]["reponse"]
+    specs["98"] = SPEC_DEUX_PAGES
     specs["99"] = SPEC_COUVERTURE
     return specs
 
@@ -107,7 +130,7 @@ def _fichiers(dossier: Path) -> dict[str, Path]:
 
 
 def test_specs_couvrent_tous_les_cas():
-    assert len(SPECS) == 11
+    assert len(SPECS) == 12
     types = {v["type"] for s in SPECS.values() for v in s["visualisations"]}
     assert types == {"carte_kpi", "bar_chart", "line_chart", "table"}
     assert any(v.get("legende") for s in SPECS.values() for v in s["visualisations"])

@@ -24,7 +24,6 @@ from skills import obtenir_skill
 
 from generator.errors import GenerationError, GenerationVisuelError
 from generator.fields import entite, nom_reel_dimension, nom_reel_mesure
-from generator.layout import calculer_positions
 from generator.names import Nommeur, est_nom_valide, slugifier
 from generator.pbir import Valideur
 from generator.report_files import (
@@ -136,18 +135,25 @@ def generer_rapport(
         _ecrire_json(dossier / "definition" / "report.json", report_json(filtres.filtres))
     )
 
-    # -- page unique + visuels ------------------------------------
-    page_name = slugifier(nom_rapport, defaut="page")
-    if not est_nom_valide(page_name):
-        page_name = "page1"
-    page_dir = dossier / "definition" / "pages" / page_name
-    fichiers.append(_ecrire_json(dossier / "definition" / "pages" / "pages.json", pages_json(page_name)))
-    fichiers.append(_ecrire_json(page_dir / "page.json", page_json(page_name, nom_rapport)))
+    # -- pages + visuels (skill mise_en_page) ----------------------
+    pages = obtenir_skill("mise_en_page").outil.paginer(list(spec.visualisations))
+    base_page = slugifier(nom_rapport, defaut="page")
+    if not est_nom_valide(base_page):
+        base_page = "page1"
+    noms_pages = [base_page] + [f"{base_page}_p{p.numero}" for p in pages[1:]]
+    pages_dir = dossier / "definition" / "pages"
+    fichiers.append(_ecrire_json(pages_dir / "pages.json", pages_json(noms_pages)))
+    placement: dict[int, tuple[Path, dict]] = {}  # indice du visuel -> (dossier de page, position)
+    for page, nom_page in zip(pages, noms_pages):
+        affiche = nom_rapport if len(pages) == 1 else f"{nom_rapport} ({page.numero}/{len(pages)})"
+        fichiers.append(_ecrire_json(pages_dir / nom_page / "page.json", page_json(nom_page, affiche)))
+        for indice, position in page.placements:
+            placement[indice] = (pages_dir / nom_page, position)
 
-    positions = calculer_positions(list(spec.visualisations))
     nommeur = Nommeur()
     visuels_info: list[tuple[str, str]] = []  # (nom, chemin relatif)
-    for i, (v, pos) in enumerate(zip(spec.visualisations, positions), start=1):
+    for i, v in enumerate(spec.visualisations, start=1):
+        page_dir, pos = placement[i - 1]
         base = f"v{i:02d}_{slugifier(v.titre, defaut='visuel', max_len=32)}"
         name = nommeur.unique(base if est_nom_valide(base) else f"v{i:02d}")
         visuel = construire_visuel(v, dico=dico, name=name, position=pos, binding=binding)
@@ -323,6 +329,10 @@ def _rendre_trace(
     L.append("")
 
     L.append("## Visualisations")
+    pages_visuels = list(dict.fromkeys(rel.split("/")[2] for _, rel in visuels_info))
+    if len(pages_visuels) > 1:
+        L.append(f"- {len(pages_visuels)} pages (4 visuels au plus par page) : "
+                 f"{', '.join(pages_visuels)}")
     for (name, rel), v in zip(visuels_info, spec.visualisations):
         L.append(f"- {_val(v.type)} - \"{v.titre}\"")
         L.append(f"    - fichier : `{rel}`")

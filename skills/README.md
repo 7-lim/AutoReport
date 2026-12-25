@@ -17,6 +17,7 @@ qui n'est pas un visuel a un `tool.py` sans `VISUAL_TYPE`, appelé via
 
 | Skill | Rôle |
 | --- | --- |
+| `mise_en_page` | Répartit les visuels en pages (4 au plus par page, cartes KPI d'abord) et les place sur 1280 × 720 : cartes en haut, grille 2 colonnes. |
 | `filtres_pbir` | Filtres de la spec → `filterConfig` de `report.json` (Categorical `In` / `Not In`, Advanced `Comparison` sur les dimensions numériques). Les filtres non traduisibles restent dans la trace. |
 
 ## Skills de visuel
