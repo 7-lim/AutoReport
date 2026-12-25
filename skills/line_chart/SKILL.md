@@ -1,6 +1,7 @@
 ---
 name: line_chart
 description: Montrer l'evolution d'une mesure le long d'une dimension ordonnee (courbe).
+regle: evolution d'une mesure le long d'une dimension ordonnee (ex. tranche_anciennete, nombre_services, anciennete_mois) (axe obligatoire) ;
 ---
 
 # line_chart (visuel PBIR `lineChart`)

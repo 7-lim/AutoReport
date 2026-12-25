@@ -9,9 +9,13 @@ Contenu d'un dossier de skill :
 - `tool.py` seul (autres skills outilles, ex. `filtres_pbir`) : fonctions propres
   au skill, appelees via `obtenir_skill(nom).outil`.
 
-Un dossier sans `SKILL.md` (ex. `_commun/`) n'est pas un skill. Le registre est
-lu une fois par processus ; les modules `tool.py` sont charges a ce moment-la,
-jamais a l'import de ce paquet (pas d'import circulaire avec `generator`).
+Un skill de visuel est un dossier avec `template.json`. Son en-tete peut porter
+`regle` : la ligne de choix du visuel injectee dans les prompts (skill `choix_visuel`).
+
+Un dossier sans `SKILL.md` n'est pas un skill. Le registre (en-tetes des SKILL.md)
+est lu une fois par processus ; un module `tool.py` n'est charge qu'au premier usage
+du skill, jamais a la lecture du registre : `nlu.prompt` peut lire les regles des
+skills a l'import sans import circulaire avec `generator`.
 
     from skills import lister_skills, charger_skill
     lister_skills()            # [("bar_chart", "Comparer une mesure ..."), ...]
@@ -23,7 +27,7 @@ from __future__ import annotations
 import hashlib
 import importlib.util
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
 from types import ModuleType
@@ -54,40 +58,66 @@ class ContexteVisuel:
     binding: Any = None  # nlu.binding.Binding | None
 
 
-@dataclass(frozen=True)
+@dataclass
 class Skill:
+    """Un skill du registre. Son `tool.py` n'est charge qu'au premier usage : lire
+    le registre (noms, descriptions, en-tetes) n'importe aucun module d'outil."""
+
     nom: str
     description: str
     dossier: Path
-    outil: ModuleType | None = None
+    entete: dict[str, str] = field(default_factory=dict)
+    _outil: ModuleType | None = field(default=None, init=False, repr=False)
+    _outil_charge: bool = field(default=False, init=False, repr=False)
 
     @property
     def est_visuel(self) -> bool:
-        return self.outil is not None and hasattr(self.outil, "VISUAL_TYPE")
+        """Skill de visuel : il a un template.json (et un tool.py qui le construit)."""
+        return (self.dossier / FICHIER_TEMPLATE).exists()
+
+    @property
+    def outil(self) -> ModuleType | None:
+        """Module tool.py du skill (None s'il n'en a pas), charge une fois."""
+        if not self._outil_charge:
+            self._outil = _charger_outil(self.dossier, self.nom, visuel=self.est_visuel)
+            self._outil_charge = True
+        return self._outil
 
     @property
     def visual_type(self) -> str:
         """visualType PBIR rendu par le skill (skills de visuel)."""
-        return str(self._outil().VISUAL_TYPE)
+        return str(self._outil_visuel().VISUAL_TYPE)
 
     @property
     def axe_obligatoire(self) -> bool:
-        return bool(getattr(self._outil(), "AXE_OBLIGATOIRE", False))
+        return bool(getattr(self._outil_visuel(), "AXE_OBLIGATOIRE", False))
+
+    @property
+    def mesures_requises(self) -> bool:
+        """Faux pour un visuel sans mesure (ex. slicer)."""
+        return bool(getattr(self._outil_visuel(), "MESURES_REQUISES", True))
+
+    @property
+    def regle(self) -> str:
+        """Regle de choix en une ligne (en-tete `regle`, sinon la description)."""
+        return self.entete.get("regle") or self.description
 
     def documentation(self) -> str:
         return (self.dossier / FICHIER_DOC).read_text(encoding="utf-8")
 
     def construire(self, visualisation: Any, contexte: ContexteVisuel) -> dict:
-        return self._outil().construire(visualisation, contexte)
+        return self._outil_visuel().construire(visualisation, contexte)
 
     def valider(self, visualisation: Any, dico: Any) -> list:
-        return list(self._outil().valider(visualisation, dico))
+        return list(self._outil_visuel().valider(visualisation, dico))
 
-    def _outil(self) -> ModuleType:
+    def _outil_visuel(self) -> ModuleType:
         if not self.est_visuel:
             raise SkillInvalide(f"le skill {self.nom!r} n'est pas un skill de visuel")
-        assert self.outil is not None
-        return self.outil
+        outil = self.outil
+        if outil is None:
+            raise SkillInvalide(f"le skill de visuel {self.nom!r} n'a pas de {FICHIER_OUTIL}")
+        return outil
 
 
 def lire_entete(texte: str, *, source: str = FICHIER_DOC) -> dict[str, str]:
@@ -110,7 +140,7 @@ def lire_entete(texte: str, *, source: str = FICHIER_DOC) -> dict[str, str]:
     raise SkillInvalide(f"{source} : en-tete non ferme par '---'")
 
 
-def _charger_outil(dossier: Path, nom: str) -> ModuleType | None:
+def _charger_outil(dossier: Path, nom: str, *, visuel: bool) -> ModuleType | None:
     chemin = dossier / FICHIER_OUTIL
     if not chemin.exists():
         return None
@@ -131,8 +161,8 @@ def _charger_outil(dossier: Path, nom: str) -> ModuleType | None:
     except BaseException:
         del sys.modules[nom_module]
         raise
-    if hasattr(module, "VISUAL_TYPE"):
-        for attendu in ("construire", "valider"):
+    if visuel:
+        for attendu in ("VISUAL_TYPE", "construire", "valider"):
             if not hasattr(module, attendu):
                 raise SkillInvalide(f"{chemin} : {attendu} manquant")
     return module
@@ -152,7 +182,7 @@ def charger_registre(dossier: Path = DOSSIER_SKILLS) -> dict[str, Skill]:
             raise SkillInvalide(f"{doc} : name {nom!r} different du dossier {sous.name!r}")
         if not description:
             raise SkillInvalide(f"{doc} : description vide")
-        registre[nom] = Skill(nom, description, sous, _charger_outil(sous, nom))
+        registre[nom] = Skill(nom, description, sous, entete)
     return registre
 
 

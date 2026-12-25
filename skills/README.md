@@ -5,11 +5,11 @@ sous-dossier qui contient un `SKILL.md` ; les autres (ex. `__pycache__`) sont ig
 
 | Fichier | Rôle |
 | --- | --- |
-| `SKILL.md` | En-tête `name` (= nom du dossier) + `description` (une ligne), puis : quand l'utiliser, rôles des champs, pièges, exemples. C'est ce qu'un agent lit avec `charger_skill(nom)`. |
+| `SKILL.md` | En-tête `name` (= nom du dossier) + `description` (une ligne) + `regle` (skills de visuel : la ligne de choix injectée dans les prompts), puis : quand l'utiliser, rôles des champs, pièges, exemples. C'est ce qu'un agent lit avec `charger_skill(nom)`. |
 | `template.json` | Skill de visuel : squelette `visual.json` (mise en forme statique, `queryState` vide). |
 | `tool.py` | Skill de visuel : `VISUAL_TYPE`, `AXE_OBLIGATOIRE`, `construire(visualisation, contexte) -> dict` et `valider(visualisation, dico) -> list[ProblemeValidation]`. |
 
-Un skill de connaissance (sans visuel) n'a que son `SKILL.md`. Un skill outillé
+Un skill de visuel est un dossier avec `template.json`. Un skill de connaissance (sans visuel) n'a que son `SKILL.md`. Un skill outillé
 qui n'est pas un visuel a un `tool.py` sans `VISUAL_TYPE`, appelé via
 `obtenir_skill(nom).outil`.
 
@@ -17,6 +17,7 @@ qui n'est pas un visuel a un `tool.py` sans `VISUAL_TYPE`, appelé via
 
 | Skill | Rôle |
 | --- | --- |
+| `choix_visuel` | Assemble la règle « Choix des visuels » des prompts (pipeline et Concepteur) : une ligne par valeur de `TypeVisuel`, tirée de l'en-tête `regle` du skill du visuel. Son `SKILL.md` est un arbre de décision. |
 | `mise_en_page` | Répartit les visuels en pages (4 au plus par page, cartes KPI d'abord) et les place sur 1280 × 720 : cartes en haut, grille 2 colonnes. |
 | `filtres_pbir` | Filtres de la spec → `filterConfig` de `report.json` (Categorical `In` / `Not In`, Advanced `Comparison` sur les dimensions numériques). Les filtres non traduisibles restent dans la trace. |
 
@@ -34,6 +35,8 @@ qui n'est pas un visuel a un `tool.py` sans `VISUAL_TYPE`, appelé via
 - `nlu/validation.py` ajoute les contrôles de `valider()` à ceux de `valider_spec`
   (chemins relatifs au visuel, préfixés par `visualisations[i]`).
 - `agents/outils.py` refuse un visuel sans axe si `AXE_OBLIGATOIRE`.
+- Lire le registre n'importe aucun `tool.py` : chaque module d'outil est chargé au
+  premier usage du skill (`nlu.prompt` lit les règles à l'import).
 - Les briques communes (template, query triée par la première mesure, titre) sont
   dans `skills/_commun.py`. Tout champ injecté est un nom **réel** du modèle
   (résolu via le dictionnaire et, si fourni, `nlu.binding`), jamais codé en dur.
@@ -54,7 +57,8 @@ obtenir_skill("table").visual_type   # "tableEx"
 1. Créer `skills/<nom>/` avec `SKILL.md`, `template.json` et `tool.py`.
 2. Ajouter `<nom>` à l'enum `TypeVisuel` (`nlu/schema.py`).
 
-Rien d'autre à modifier : `tests/test_skills.py` le vérifie, et
+Écrire la ligne `regle` dans l'en-tête du `SKILL.md` : elle entre dans la règle
+« Choix des visuels » des prompts. Rien d'autre à modifier : `tests/test_skills.py` le vérifie, et
 `test_tous_les_types_de_la_spec_sont_generables` garantit que chaque valeur de
 `TypeVisuel` a son skill.
 

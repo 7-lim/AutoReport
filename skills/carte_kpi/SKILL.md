@@ -1,6 +1,7 @@
 ---
 name: carte_kpi
 description: Afficher une valeur globale unique (une carte par mesure, sans axe).
+regle: une valeur unique, sans axe (une carte par mesure) ;
 ---
 
 # carte_kpi (visuel PBIR `card`)

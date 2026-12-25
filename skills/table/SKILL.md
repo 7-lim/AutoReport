@@ -1,6 +1,7 @@
 ---
 name: table
 description: Lister un detail par categorie (rare : seulement si le besoin demande un detail ou 3 mesures cote a cote).
+regle: RARE. Uniquement si le besoin demande explicitement un detail ou une liste, ou si 3 mesures ou plus doivent etre lues cote a cote par categorie. Ne mets JAMAIS une table qui repete ce qu'un graphique montre deja.
 ---
 
 # table (visuel PBIR `tableEx`)

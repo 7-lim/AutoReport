@@ -148,10 +148,29 @@ def test_description_vide(tmp_path):
         charger_registre(tmp_path)
 
 
-def test_outil_incomplet(tmp_path):
-    _skill(tmp_path, "donut", "---\nname: donut\ndescription: d\n---", "VISUAL_TYPE = 'donutChart'\n")
+def test_outil_de_visuel_incomplet(tmp_path):
+    sous = _skill(tmp_path, "rond", "---\nname: rond\ndescription: d\n---", "VISUAL_TYPE = 'donutChart'\n")
+    (sous / "template.json").write_text("{}", encoding="utf-8")
+    skill = charger_registre(tmp_path)["rond"]  # lecture du registre : rien n'est importe
+    assert skill.est_visuel
     with pytest.raises(SkillInvalide, match="construire manquant"):
-        charger_registre(tmp_path)
+        skill.outil
+
+
+def test_visuel_sans_tool_py(tmp_path):
+    sous = _skill(tmp_path, "rond", "---\nname: rond\ndescription: d\n---")
+    (sous / "template.json").write_text("{}", encoding="utf-8")
+    with pytest.raises(SkillInvalide, match="pas de tool.py"):
+        charger_registre(tmp_path)["rond"].visual_type
+
+
+def test_lire_le_registre_n_importe_aucun_outil(tmp_path):
+    _skill(tmp_path, "casse", "---\nname: casse\ndescription: d\nregle: une ligne\n---",
+           "raise RuntimeError('importe trop tot')\n")
+    skill = charger_registre(tmp_path)["casse"]
+    assert skill.regle == "une ligne"
+    with pytest.raises(RuntimeError, match="importe trop tot"):
+        skill.outil
 
 
 # --------------------------------------------------------------------------- #
@@ -200,7 +219,7 @@ def _termes_hors_dictionnaire() -> set[str]:
     termes |= {o.value for o in Operateur} | {t.value for t in TypeVisuel}
     termes |= set(Visualisation.model_fields) | set(Filtre.model_fields) | set(RapportSpec.model_fields)
     termes |= {"card", "numerique_continu", "numerique_discret", "valider_spec", "definition_dax",
-               "id_client"}
+               "id_client", "regle"}
     return termes
 
 
@@ -215,3 +234,21 @@ def test_skill_md_ne_cite_que_des_cles_du_dictionnaire(nom, dico):
     for liste in re.findall(r'"mesures": \[([^\]]*)\]', texte):
         cites |= set(re.findall(r'"([^"]+)"', liste))
     assert cites <= cles, f"{nom} : cles absentes du dictionnaire : {sorted(cites - cles)}"
+
+
+# --------------------------------------------------------------------------- #
+# choix_visuel : regle des prompts assemblee depuis les skills de visuel
+# --------------------------------------------------------------------------- #
+def test_chaque_skill_de_visuel_a_sa_regle():
+    for nom, skill in skills_visuels().items():
+        assert "regle" in skill.entete and "\n" not in skill.regle, nom
+
+
+def test_regle_choix_visuels_une_ligne_par_type():
+    from nlu.prompt import INSTRUCTIONS_SYSTEME, REGLE_CHOIX_VISUELS
+
+    lignes = REGLE_CHOIX_VISUELS.splitlines()
+    assert [l.split('"')[1] for l in lignes] == [t.value for t in TypeVisuel]
+    for t, ligne in zip(TypeVisuel, lignes):
+        assert ligne == f'   - "{t.value}" : {obtenir_skill(t.value).regle}'
+    assert REGLE_CHOIX_VISUELS in INSTRUCTIONS_SYSTEME
