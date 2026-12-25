@@ -44,83 +44,20 @@
         }
       }
     ],
-    "bcd72cf910ced800": [
+    "c87489afab6fa7ca": [
       {
         "fournisseur": "groq",
         "modele": "openai/gpt-oss-120b",
         "sortie": "outils",
-        "duree_s": 0.53,
-        "enregistre_le": "2026-12-24",
-        "fin_du_prompt": "BESOIN METIER A ANALYSER :\n\"\"\"Comparaison du taux de resiliation entre clients seniors et non-seniors.\"\"\"",
-        "message": {
-          "parts": [
-            {
-              "tool_name": "ajouter_cartes_kpi",
-              "args": "{\"mesures\":[\"taux_resiliation\"]}",
-              "tool_call_id": "fc_6c55d569-424a-408d-bfc1-d16e40c49ea1",
-              "tool_kind": null,
-              "ui_visibility": null,
-              "id": null,
-              "provider_name": null,
-              "provider_details": null,
-              "part_kind": "tool-call"
-            }
-          ],
-          "usage": {
-            "input_tokens": 2636,
-            "cache_write_tokens": 0,
-            "cache_write_1h_tokens": 0,
-            "cache_read_tokens": 1792,
-            "output_tokens": 95,
-            "output_reasoning_tokens": 59,
-            "input_audio_tokens": 0,
-            "cache_audio_read_tokens": 0,
-            "output_audio_tokens": 0,
-            "audio_seconds": 0.0,
-            "details": {
-              "reasoning_tokens": 59
-            },
-            "cost": null
-          },
-          "model_name": "openai/gpt-oss-120b",
-          "model_id": null,
-          "timestamp": "2026-12-24T18:15:36.627741Z",
-          "request_timestamp": "2026-12-24T18:15:36.099223Z",
-          "duration": "PT0.528691S",
-          "kind": "response",
-          "provider_name": "groq",
-          "provider_url": "https://api.groq.com",
-          "pricing_provider": null,
-          "canonical_system": null,
-          "provider_details": {
-            "finish_reason": "tool_calls",
-            "timestamp": "2026-12-24T18:15:37Z",
-            "service_tier": "on_demand"
-          },
-          "provider_response_id": "chatcmpl-ec3b2638-ca53-41b4-8361-fa0adc27b2b8",
-          "finish_reason": "tool_call",
-          "run_id": null,
-          "conversation_id": null,
-          "metadata": null,
-          "workspace_ref": null,
-          "history_digest": null,
-          "failed_attempts": null,
-          "state": "complete"
-        }
-      },
-      {
-        "fournisseur": "groq",
-        "modele": "openai/gpt-oss-120b",
-        "sortie": "outils",
-        "duree_s": 0.3,
-        "enregistre_le": "2026-12-24",
+        "duree_s": 0.49,
+        "enregistre_le": "2026-12-25",
         "fin_du_prompt": "BESOIN METIER A ANALYSER :\n\"\"\"Comparaison du taux de resiliation entre clients seniors et non-seniors.\"\"\"",
         "message": {
           "parts": [
             {
               "tool_name": "ajouter_visuel",
               "args": "{\"axe\":\"senior\",\"mesures\":[\"taux_resiliation\"],\"titre\":\"Taux de résiliation par catégorie senior\",\"type\":\"bar_chart\"}",
-              "tool_call_id": "fc_c250ed3a-194a-402e-af83-cf0d200c1c71",
+              "tool_call_id": "fc_7348d50c-3b5d-4048-8d0b-0cba3d8f4c87",
               "tool_kind": null,
               "ui_visibility": null,
               "id": null,
@@ -130,26 +67,26 @@
             }
           ],
           "usage": {
-            "input_tokens": 1922,
+            "input_tokens": 2005,
             "cache_write_tokens": 0,
             "cache_write_1h_tokens": 0,
-            "cache_read_tokens": 0,
-            "output_tokens": 64,
-            "output_reasoning_tokens": 17,
+            "cache_read_tokens": 1792,
+            "output_tokens": 107,
+            "output_reasoning_tokens": 39,
             "input_audio_tokens": 0,
             "cache_audio_read_tokens": 0,
             "output_audio_tokens": 0,
             "audio_seconds": 0.0,
             "details": {
-              "reasoning_tokens": 17
+              "reasoning_tokens": 39
             },
             "cost": null
           },
           "model_name": "openai/gpt-oss-120b",
           "model_id": null,
-          "timestamp": "2026-12-24T18:15:37.019869Z",
-          "request_timestamp": "2026-12-24T18:15:36.719628Z",
-          "duration": "PT0.300505S",
+          "timestamp": "2026-12-25T15:08:22.029436Z",
+          "request_timestamp": "2026-12-25T15:08:21.536679Z",
+          "duration": "PT0.492869S",
           "kind": "response",
           "provider_name": "groq",
           "provider_url": "https://api.groq.com",
@@ -157,10 +94,10 @@
           "canonical_system": null,
           "provider_details": {
             "finish_reason": "tool_calls",
-            "timestamp": "2026-12-24T18:15:37Z",
+            "timestamp": "2026-12-25T15:08:23Z",
             "service_tier": "on_demand"
           },
-          "provider_response_id": "chatcmpl-d896b124-0260-4248-81c1-2b8fda736f0c",
+          "provider_response_id": "chatcmpl-a1c4c114-497f-44f8-9734-5672740117e2",
           "finish_reason": "tool_call",
           "run_id": null,
           "conversation_id": null,
@@ -176,14 +113,14 @@
         "modele": "openai/gpt-oss-120b",
         "sortie": "outils",
         "duree_s": 0.25,
-        "enregistre_le": "2026-12-24",
+        "enregistre_le": "2026-12-25",
         "fin_du_prompt": "BESOIN METIER A ANALYSER :\n\"\"\"Comparaison du taux de resiliation entre clients seniors et non-seniors.\"\"\"",
         "message": {
           "parts": [
             {
               "tool_name": "terminer",
               "args": "{\"reformulation\":\"Comparer le taux de résiliation entre les clients seniors et les clients non-seniors\",\"titre\":\"Comparaison du taux de résiliation senior vs non-senior\"}",
-              "tool_call_id": "fc_28ca506b-0938-4511-8481-de90f5d8a9cf",
+              "tool_call_id": "fc_3b70e7d6-362f-4ce7-8f42-a0d550887266",
               "tool_kind": null,
               "ui_visibility": null,
               "id": null,
@@ -193,26 +130,26 @@
             }
           ],
           "usage": {
-            "input_tokens": 1994,
+            "input_tokens": 2077,
             "cache_write_tokens": 0,
             "cache_write_1h_tokens": 0,
             "cache_read_tokens": 1792,
-            "output_tokens": 64,
-            "output_reasoning_tokens": 8,
+            "output_tokens": 73,
+            "output_reasoning_tokens": 20,
             "input_audio_tokens": 0,
             "cache_audio_read_tokens": 0,
             "output_audio_tokens": 0,
             "audio_seconds": 0.0,
             "details": {
-              "reasoning_tokens": 8
+              "reasoning_tokens": 20
             },
             "cost": null
           },
           "model_name": "openai/gpt-oss-120b",
           "model_id": null,
-          "timestamp": "2026-12-24T18:15:37.291908Z",
-          "request_timestamp": "2026-12-24T18:15:37.044914Z",
-          "duration": "PT0.247108S",
+          "timestamp": "2026-12-25T15:08:22.382291Z",
+          "request_timestamp": "2026-12-25T15:08:22.129637Z",
+          "duration": "PT0.2529S",
           "kind": "response",
           "provider_name": "groq",
           "provider_url": "https://api.groq.com",
@@ -220,10 +157,10 @@
           "canonical_system": null,
           "provider_details": {
             "finish_reason": "tool_calls",
-            "timestamp": "2026-12-24T18:15:38Z",
+            "timestamp": "2026-12-25T15:08:23Z",
             "service_tier": "on_demand"
           },
-          "provider_response_id": "chatcmpl-fd55de70-6245-43fe-abe0-f07be3f602cf",
+          "provider_response_id": "chatcmpl-70355dba-440f-4e05-869e-c292f17b069b",
           "finish_reason": "tool_call",
           "run_id": null,
           "conversation_id": null,

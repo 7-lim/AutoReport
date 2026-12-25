@@ -37,83 +37,20 @@
         }
       }
     ],
-    "bbd335649245c33a": [
+    "578af403cc114a0f": [
       {
         "fournisseur": "groq",
         "modele": "openai/gpt-oss-120b",
         "sortie": "outils",
-        "duree_s": 0.85,
-        "enregistre_le": "2026-12-24",
-        "fin_du_prompt": "BESOIN METIER A ANALYSER :\n\"\"\"Taux d'adoption des services de securite en ligne et de sauvegarde, par type de contrat.\"\"\"",
-        "message": {
-          "parts": [
-            {
-              "tool_name": "ajouter_cartes_kpi",
-              "args": "{\"mesures\":[\"taux_securite_en_ligne\",\"taux_sauvegarde_en_ligne\"]}",
-              "tool_call_id": "fc_013270d3-7fa8-4550-9dc9-84984fc56690",
-              "tool_kind": null,
-              "ui_visibility": null,
-              "id": null,
-              "provider_name": null,
-              "provider_details": null,
-              "part_kind": "tool-call"
-            }
-          ],
-          "usage": {
-            "input_tokens": 1874,
-            "cache_write_tokens": 0,
-            "cache_write_1h_tokens": 0,
-            "cache_read_tokens": 0,
-            "output_tokens": 166,
-            "output_reasoning_tokens": 115,
-            "input_audio_tokens": 0,
-            "cache_audio_read_tokens": 0,
-            "output_audio_tokens": 0,
-            "audio_seconds": 0.0,
-            "details": {
-              "reasoning_tokens": 115
-            },
-            "cost": null
-          },
-          "model_name": "openai/gpt-oss-120b",
-          "model_id": null,
-          "timestamp": "2026-12-24T18:14:40.657937Z",
-          "request_timestamp": "2026-12-24T18:14:39.804501Z",
-          "duration": "PT0.853508S",
-          "kind": "response",
-          "provider_name": "groq",
-          "provider_url": "https://api.groq.com",
-          "pricing_provider": null,
-          "canonical_system": null,
-          "provider_details": {
-            "finish_reason": "tool_calls",
-            "timestamp": "2026-12-24T18:14:41Z",
-            "service_tier": "on_demand"
-          },
-          "provider_response_id": "chatcmpl-aa99b6f8-e778-4fa0-ab91-3f4e99f5af24",
-          "finish_reason": "tool_call",
-          "run_id": null,
-          "conversation_id": null,
-          "metadata": null,
-          "workspace_ref": null,
-          "history_digest": null,
-          "failed_attempts": null,
-          "state": "complete"
-        }
-      },
-      {
-        "fournisseur": "groq",
-        "modele": "openai/gpt-oss-120b",
-        "sortie": "outils",
-        "duree_s": 0.35,
-        "enregistre_le": "2026-12-24",
+        "duree_s": 0.66,
+        "enregistre_le": "2026-12-25",
         "fin_du_prompt": "BESOIN METIER A ANALYSER :\n\"\"\"Taux d'adoption des services de securite en ligne et de sauvegarde, par type de contrat.\"\"\"",
         "message": {
           "parts": [
             {
               "tool_name": "ajouter_visuel",
-              "args": "{\"axe\":\"contrat\",\"mesures\":[\"taux_securite_en_ligne\",\"taux_sauvegarde_en_ligne\"],\"titre\":\"Taux d'adoption des services de sécurité en ligne et de sauvegarde par type de contrat\",\"type\":\"bar_chart\"}",
-              "tool_call_id": "fc_344b4eaa-af11-41ad-9442-f6e1e07039c1",
+              "args": "{\"axe\":\"contrat\",\"mesures\":[\"taux_securite_en_ligne\"],\"titre\":\"Taux d'adoption de la sécurité en ligne par type de contrat\",\"type\":\"bar_chart\"}",
+              "tool_call_id": "fc_caf2cbc6-fc7d-40f8-ba12-fb2abbb04dea",
               "tool_kind": null,
               "ui_visibility": null,
               "id": null,
@@ -123,26 +60,26 @@
             }
           ],
           "usage": {
-            "input_tokens": 1966,
+            "input_tokens": 2011,
             "cache_write_tokens": 0,
             "cache_write_1h_tokens": 0,
             "cache_read_tokens": 1792,
-            "output_tokens": 139,
-            "output_reasoning_tokens": 51,
+            "output_tokens": 176,
+            "output_reasoning_tokens": 102,
             "input_audio_tokens": 0,
             "cache_audio_read_tokens": 0,
             "output_audio_tokens": 0,
             "audio_seconds": 0.0,
             "details": {
-              "reasoning_tokens": 51
+              "reasoning_tokens": 102
             },
             "cost": null
           },
           "model_name": "openai/gpt-oss-120b",
           "model_id": null,
-          "timestamp": "2026-12-24T18:14:41.096651Z",
-          "request_timestamp": "2026-12-24T18:14:40.751326Z",
-          "duration": "PT0.345592S",
+          "timestamp": "2026-12-25T15:07:25.406147Z",
+          "request_timestamp": "2026-12-25T15:07:24.746219Z",
+          "duration": "PT0.660065S",
           "kind": "response",
           "provider_name": "groq",
           "provider_url": "https://api.groq.com",
@@ -150,10 +87,10 @@
           "canonical_system": null,
           "provider_details": {
             "finish_reason": "tool_calls",
-            "timestamp": "2026-12-24T18:14:41Z",
+            "timestamp": "2026-12-25T15:07:26Z",
             "service_tier": "on_demand"
           },
-          "provider_response_id": "chatcmpl-02736c75-8af7-4337-8851-55224bdef5ee",
+          "provider_response_id": "chatcmpl-18a81291-c2a2-4cc5-a8c1-7029e1cc6351",
           "finish_reason": "tool_call",
           "run_id": null,
           "conversation_id": null,
@@ -168,15 +105,22 @@
         "fournisseur": "groq",
         "modele": "openai/gpt-oss-120b",
         "sortie": "outils",
-        "duree_s": 0.25,
-        "enregistre_le": "2026-12-24",
+        "duree_s": 0.24,
+        "enregistre_le": "2026-12-25",
         "fin_du_prompt": "BESOIN METIER A ANALYSER :\n\"\"\"Taux d'adoption des services de securite en ligne et de sauvegarde, par type de contrat.\"\"\"",
         "message": {
           "parts": [
             {
-              "tool_name": "terminer",
-              "args": "{\"reformulation\":\"Taux d'adoption des services de sécurité en ligne et de sauvegarde, ventilés par type de contrat\",\"titre\":\"Adoption des services de sécurité en ligne et de sauvegarde par type de contrat\"}",
-              "tool_call_id": "fc_bb91f46c-39bc-49d9-a1db-4fe1ea23016d",
+              "tool_name": "ajouter_visuel",
+              "args": {
+                "axe": "contrat",
+                "mesures": [
+                  "taux_sauvegarde_en_ligne"
+                ],
+                "titre": "Tasse  ??",
+                "type": "bar_bar"
+              },
+              "tool_call_id": "pyd_ai_97f43cbfe4ff43bb956faa443f34ea17",
               "tool_kind": null,
               "ui_visibility": null,
               "id": null,
@@ -186,26 +130,83 @@
             }
           ],
           "usage": {
-            "input_tokens": 2076,
+            "input_tokens": 0,
             "cache_write_tokens": 0,
             "cache_write_1h_tokens": 0,
-            "cache_read_tokens": 1792,
-            "output_tokens": 72,
-            "output_reasoning_tokens": 8,
+            "cache_read_tokens": 0,
+            "output_tokens": 0,
+            "output_reasoning_tokens": 0,
+            "input_audio_tokens": 0,
+            "cache_audio_read_tokens": 0,
+            "output_audio_tokens": 0,
+            "audio_seconds": 0.0,
+            "details": {},
+            "cost": null
+          },
+          "model_name": "openai/gpt-oss-120b",
+          "model_id": null,
+          "timestamp": "2026-12-25T15:07:25.748926Z",
+          "request_timestamp": "2026-12-25T15:07:25.506939Z",
+          "duration": "PT0.242148S",
+          "kind": "response",
+          "provider_name": "groq",
+          "provider_url": "https://api.groq.com",
+          "pricing_provider": null,
+          "canonical_system": null,
+          "provider_details": null,
+          "provider_response_id": null,
+          "finish_reason": "error",
+          "run_id": null,
+          "conversation_id": null,
+          "metadata": null,
+          "workspace_ref": null,
+          "history_digest": null,
+          "failed_attempts": null,
+          "state": "complete"
+        }
+      },
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-120b",
+        "sortie": "outils",
+        "duree_s": 0.28,
+        "enregistre_le": "2026-12-25",
+        "fin_du_prompt": "BESOIN METIER A ANALYSER :\n\"\"\"Taux d'adoption des services de securite en ligne et de sauvegarde, par type de contrat.\"\"\"",
+        "message": {
+          "parts": [
+            {
+              "tool_name": "ajouter_visuel",
+              "args": "{\"axe\":\"contrat\",\"mesures\":[\"taux_sauvegarde_en_ligne\"],\"titre\":\"Taux d'adoption de la sauvegarde en ligne par type de contrat\",\"type\":\"bar_chart\"}",
+              "tool_call_id": "fc_ba5a2e5c-4727-46a1-a0db-ba4b988749d2",
+              "tool_kind": null,
+              "ui_visibility": null,
+              "id": null,
+              "provider_name": null,
+              "provider_details": null,
+              "part_kind": "tool-call"
+            }
+          ],
+          "usage": {
+            "input_tokens": 2198,
+            "cache_write_tokens": 0,
+            "cache_write_1h_tokens": 0,
+            "cache_read_tokens": 2048,
+            "output_tokens": 85,
+            "output_reasoning_tokens": 23,
             "input_audio_tokens": 0,
             "cache_audio_read_tokens": 0,
             "output_audio_tokens": 0,
             "audio_seconds": 0.0,
             "details": {
-              "reasoning_tokens": 8
+              "reasoning_tokens": 23
             },
             "cost": null
           },
           "model_name": "openai/gpt-oss-120b",
           "model_id": null,
-          "timestamp": "2026-12-24T18:14:41.374197Z",
-          "request_timestamp": "2026-12-24T18:14:41.124054Z",
-          "duration": "PT0.250349S",
+          "timestamp": "2026-12-25T15:07:26.352170Z",
+          "request_timestamp": "2026-12-25T15:07:26.067607Z",
+          "duration": "PT0.284803S",
           "kind": "response",
           "provider_name": "groq",
           "provider_url": "https://api.groq.com",
@@ -213,10 +214,73 @@
           "canonical_system": null,
           "provider_details": {
             "finish_reason": "tool_calls",
-            "timestamp": "2026-12-24T18:14:42Z",
+            "timestamp": "2026-12-25T15:07:27Z",
             "service_tier": "on_demand"
           },
-          "provider_response_id": "chatcmpl-c4731b23-41e5-4603-906d-207268d5d679",
+          "provider_response_id": "chatcmpl-71bd203a-e826-43b5-922d-bdaade51cb38",
+          "finish_reason": "tool_call",
+          "run_id": null,
+          "conversation_id": null,
+          "metadata": null,
+          "workspace_ref": null,
+          "history_digest": null,
+          "failed_attempts": null,
+          "state": "complete"
+        }
+      },
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-120b",
+        "sortie": "outils",
+        "duree_s": 0.29,
+        "enregistre_le": "2026-12-25",
+        "fin_du_prompt": "BESOIN METIER A ANALYSER :\n\"\"\"Taux d'adoption des services de securite en ligne et de sauvegarde, par type de contrat.\"\"\"",
+        "message": {
+          "parts": [
+            {
+              "tool_name": "terminer",
+              "args": "{\"reformulation\":\"Taux d'adoption des services de sécurité en ligne et de sauvegarde, analysés par type de contrat\",\"titre\":\"Adoption des services de sécurité et sauvegarde en ligne par type de contrat\"}",
+              "tool_call_id": "fc_99bd72b5-ea8c-4839-a0e1-321d7d0a5dcb",
+              "tool_kind": null,
+              "ui_visibility": null,
+              "id": null,
+              "provider_name": null,
+              "provider_details": null,
+              "part_kind": "tool-call"
+            }
+          ],
+          "usage": {
+            "input_tokens": 2287,
+            "cache_write_tokens": 0,
+            "cache_write_1h_tokens": 0,
+            "cache_read_tokens": 2048,
+            "output_tokens": 91,
+            "output_reasoning_tokens": 31,
+            "input_audio_tokens": 0,
+            "cache_audio_read_tokens": 0,
+            "output_audio_tokens": 0,
+            "audio_seconds": 0.0,
+            "details": {
+              "reasoning_tokens": 31
+            },
+            "cost": null
+          },
+          "model_name": "openai/gpt-oss-120b",
+          "model_id": null,
+          "timestamp": "2026-12-25T15:07:26.665123Z",
+          "request_timestamp": "2026-12-25T15:07:26.378544Z",
+          "duration": "PT0.286787S",
+          "kind": "response",
+          "provider_name": "groq",
+          "provider_url": "https://api.groq.com",
+          "pricing_provider": null,
+          "canonical_system": null,
+          "provider_details": {
+            "finish_reason": "tool_calls",
+            "timestamp": "2026-12-25T15:07:27Z",
+            "service_tier": "on_demand"
+          },
+          "provider_response_id": "chatcmpl-23d79fd1-91cb-46db-aea5-fda5bf60e366",
           "finish_reason": "tool_call",
           "run_id": null,
           "conversation_id": null,
