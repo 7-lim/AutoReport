@@ -29,12 +29,18 @@ REESSAIS = 2
 METHODE = """\
 METHODE (outils) - chaque appel d'outil coute un appel au LLM et le budget est bas.
 1. Repere les notions du besoin : mesures, axes d'analyse, restrictions de population.
-   Si la cle d'une notion n'est pas evidente dans l'INDEX, appelle rechercher_dictionnaire.
-2. Ajoute les visuels : ajouter_cartes_kpi pour TOUTES les cartes KPI en un seul appel,
-   ajouter_visuel pour chaque graphique ou table, et ajouter_filtre si le besoin restreint
-   la population (valeurs : valeurs_dimension).
+   Compte aussi les mesures implicites : parler des clients eux-memes ("repartition des
+   clients", "suivi des clients") demande le nombre de clients ; une notion large
+   (fidelite, adoption...) peut demander plusieurs mesures.
+   Si la cle d'une notion n'est pas evidente dans l'INDEX, appelle rechercher_dictionnaire
+   et utilise la mesure trouvee.
+2. Ajoute les graphiques : si le besoin a un axe d'analyse ("par", "selon", "entre",
+   "versus", "evolution"), ajouter_visuel pour chaque mesure reperee, chacune dans son
+   graphique sur cet axe, et AUCUNE carte KPI. Sans axe d'analyse (vue d'ensemble,
+   chiffres cles), ajouter_cartes_kpi pour toutes les cartes en un seul appel.
+   ajouter_filtre si le besoin restreint la population (valeurs : valeurs_dimension).
 3. Si un outil repond ERREUR, corrige-toi avec l'appel suivant.
-4. Des que les visuels sont en place, appelle terminer(titre, reformulation).
+4. Quand chaque mesure reperee a son visuel, appelle terminer(titre, reformulation).
    N'appelle retirer_visuel que pour corriger une ERREUR ou un RETOUR DU CRITIQUE.
 """
 
@@ -44,7 +50,7 @@ REGLE_ECONOMIE_AGENT = f"""\
 1 a 3 graphiques ou tables, une seule idee par visuel, et
    AUCUN doublon - deux visuels ne doivent pas montrer le meme couple (mesure, dimension).
    Les cartes KPI ne comptent pas dans ces 3 : une carte par mesure, seulement si le
-   besoin demande des valeurs globales (vue d'ensemble, chiffres cles).
+   besoin demande des valeurs globales sans axe d'analyse (vue d'ensemble, chiffres cles).
    {outils.MAX_VISUELS} visuels au plus en tout. En cas de doute, produis moins de visuels.
 """
 
@@ -136,6 +142,8 @@ def creer_concepteur() -> Any:
     @agent.tool(sequential=True)
     def ajouter_cartes_kpi(ctx: RunContext[ContexteConcepteur], mesures: list[str]) -> str:
         """Ajoute une carte KPI par mesure, en un seul appel (titre : libelle de la mesure).
+
+        Seulement pour des valeurs globales, sans axe d'analyse (vue d'ensemble).
 
         Args:
             mesures: cles de mesures de l'INDEX, une carte par mesure.

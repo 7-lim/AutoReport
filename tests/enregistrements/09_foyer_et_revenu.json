@@ -36,83 +36,20 @@
         }
       }
     ],
-    "43e62b2cab407a76": [
+    "b2f9c3b012376166": [
       {
         "fournisseur": "groq",
         "modele": "openai/gpt-oss-120b",
         "sortie": "outils",
-        "duree_s": 1.59,
-        "enregistre_le": "2026-12-24",
-        "fin_du_prompt": "BESOIN METIER A ANALYSER :\n\"\"\"Repartition des clients avec personnes a charge ou partenaire, et leur revenu mensuel moyen.\"\"\"",
-        "message": {
-          "parts": [
-            {
-              "tool_name": "ajouter_cartes_kpi",
-              "args": "{\"mesures\":[\"arpu\",\"nb_clients\"]}",
-              "tool_call_id": "fc_26de3f36-1133-42e2-8c94-384ca8ed8d50",
-              "tool_kind": null,
-              "ui_visibility": null,
-              "id": null,
-              "provider_name": null,
-              "provider_details": null,
-              "part_kind": "tool-call"
-            }
-          ],
-          "usage": {
-            "input_tokens": 2638,
-            "cache_write_tokens": 0,
-            "cache_write_1h_tokens": 0,
-            "cache_read_tokens": 1792,
-            "output_tokens": 143,
-            "output_reasoning_tokens": 105,
-            "input_audio_tokens": 0,
-            "cache_audio_read_tokens": 0,
-            "output_audio_tokens": 0,
-            "audio_seconds": 0.0,
-            "details": {
-              "reasoning_tokens": 105
-            },
-            "cost": null
-          },
-          "model_name": "openai/gpt-oss-120b",
-          "model_id": null,
-          "timestamp": "2026-12-24T18:18:26.194846Z",
-          "request_timestamp": "2026-12-24T18:18:24.605216Z",
-          "duration": "PT1.589708S",
-          "kind": "response",
-          "provider_name": "groq",
-          "provider_url": "https://api.groq.com",
-          "pricing_provider": null,
-          "canonical_system": null,
-          "provider_details": {
-            "finish_reason": "tool_calls",
-            "timestamp": "2026-12-24T18:18:26Z",
-            "service_tier": "on_demand"
-          },
-          "provider_response_id": "chatcmpl-8820cba1-459c-4420-8244-03885ff6c876",
-          "finish_reason": "tool_call",
-          "run_id": null,
-          "conversation_id": null,
-          "metadata": null,
-          "workspace_ref": null,
-          "history_digest": null,
-          "failed_attempts": null,
-          "state": "complete"
-        }
-      },
-      {
-        "fournisseur": "groq",
-        "modele": "openai/gpt-oss-120b",
-        "sortie": "outils",
-        "duree_s": 0.38,
-        "enregistre_le": "2026-12-24",
+        "duree_s": 0.69,
+        "enregistre_le": "2026-12-25",
         "fin_du_prompt": "BESOIN METIER A ANALYSER :\n\"\"\"Repartition des clients avec personnes a charge ou partenaire, et leur revenu mensuel moyen.\"\"\"",
         "message": {
           "parts": [
             {
               "tool_name": "ajouter_visuel",
-              "args": "{\"axe\":\"personnes_a_charge\",\"mesures\":[\"arpu\"],\"titre\":\"Revenu mensuel moyen par personnes à charge\",\"type\":\"bar_chart\"}",
-              "tool_call_id": "fc_dc281165-1369-4957-ba4e-79941c77577c",
+              "args": "{\"axe\":\"personnes_a_charge\",\"mesures\":[\"nb_clients\"],\"titre\":\"Répartition des clients par personnes à charge\",\"type\":\"bar_chart\"}",
+              "tool_call_id": "fc_7b6862b2-c715-4e7b-893e-36182bcf14ed",
               "tool_kind": null,
               "ui_visibility": null,
               "id": null,
@@ -122,26 +59,26 @@
             }
           ],
           "usage": {
-            "input_tokens": 1936,
+            "input_tokens": 2007,
             "cache_write_tokens": 0,
             "cache_write_1h_tokens": 0,
             "cache_read_tokens": 1792,
-            "output_tokens": 153,
-            "output_reasoning_tokens": 90,
+            "output_tokens": 220,
+            "output_reasoning_tokens": 156,
             "input_audio_tokens": 0,
             "cache_audio_read_tokens": 0,
             "output_audio_tokens": 0,
             "audio_seconds": 0.0,
             "details": {
-              "reasoning_tokens": 90
+              "reasoning_tokens": 156
             },
             "cost": null
           },
           "model_name": "openai/gpt-oss-120b",
           "model_id": null,
-          "timestamp": "2026-12-24T18:18:26.670237Z",
-          "request_timestamp": "2026-12-24T18:18:26.295301Z",
-          "duration": "PT0.375014S",
+          "timestamp": "2026-12-25T15:11:09.590260Z",
+          "request_timestamp": "2026-12-25T15:11:08.901092Z",
+          "duration": "PT0.689276S",
           "kind": "response",
           "provider_name": "groq",
           "provider_url": "https://api.groq.com",
@@ -149,10 +86,10 @@
           "canonical_system": null,
           "provider_details": {
             "finish_reason": "tool_calls",
-            "timestamp": "2026-12-24T18:18:27Z",
+            "timestamp": "2026-12-25T15:11:10Z",
             "service_tier": "on_demand"
           },
-          "provider_response_id": "chatcmpl-d106af4d-1833-47e2-8cd3-97bdeb66259a",
+          "provider_response_id": "chatcmpl-d91f4515-66fa-4698-be57-30e4760930b4",
           "finish_reason": "tool_call",
           "run_id": null,
           "conversation_id": null,
@@ -167,15 +104,15 @@
         "fournisseur": "groq",
         "modele": "openai/gpt-oss-120b",
         "sortie": "outils",
-        "duree_s": 0.55,
-        "enregistre_le": "2026-12-24",
+        "duree_s": 0.47,
+        "enregistre_le": "2026-12-25",
         "fin_du_prompt": "BESOIN METIER A ANALYSER :\n\"\"\"Repartition des clients avec personnes a charge ou partenaire, et leur revenu mensuel moyen.\"\"\"",
         "message": {
           "parts": [
             {
               "tool_name": "ajouter_visuel",
-              "args": "{\"axe\":\"partenaire\",\"mesures\":[\"arpu\"],\"titre\":\"Revenu mensuel moyen par partenaire\",\"type\":\"bar_chart\"}",
-              "tool_call_id": "fc_dde68078-4847-4573-9af8-fd79e881529d",
+              "args": "{\"axe\":\"partenaire\",\"mesures\":[\"nb_clients\"],\"titre\":\"Répartition des clients par partenaire\",\"type\":\"bar_chart\"}",
+              "tool_call_id": "fc_7707a188-2da6-4473-ba92-f58fe068972a",
               "tool_kind": null,
               "ui_visibility": null,
               "id": null,
@@ -185,26 +122,26 @@
             }
           ],
           "usage": {
-            "input_tokens": 2009,
+            "input_tokens": 2079,
             "cache_write_tokens": 0,
             "cache_write_1h_tokens": 0,
-            "cache_read_tokens": 0,
-            "output_tokens": 69,
-            "output_reasoning_tokens": 25,
+            "cache_read_tokens": 1792,
+            "output_tokens": 205,
+            "output_reasoning_tokens": 159,
             "input_audio_tokens": 0,
             "cache_audio_read_tokens": 0,
             "output_audio_tokens": 0,
             "audio_seconds": 0.0,
             "details": {
-              "reasoning_tokens": 25
+              "reasoning_tokens": 159
             },
             "cost": null
           },
           "model_name": "openai/gpt-oss-120b",
           "model_id": null,
-          "timestamp": "2026-12-24T18:18:27.222187Z",
-          "request_timestamp": "2026-12-24T18:18:26.677392Z",
-          "duration": "PT0.545022S",
+          "timestamp": "2026-12-25T15:11:10.164601Z",
+          "request_timestamp": "2026-12-25T15:11:09.690077Z",
+          "duration": "PT0.474801S",
           "kind": "response",
           "provider_name": "groq",
           "provider_url": "https://api.groq.com",
@@ -212,10 +149,10 @@
           "canonical_system": null,
           "provider_details": {
             "finish_reason": "tool_calls",
-            "timestamp": "2026-12-24T18:18:27Z",
+            "timestamp": "2026-12-25T15:11:11Z",
             "service_tier": "on_demand"
           },
-          "provider_response_id": "chatcmpl-6b7c065e-c81c-470d-ba82-dba0e45e4146",
+          "provider_response_id": "chatcmpl-a72c521f-6ec3-439c-81f1-7840ce40e97a",
           "finish_reason": "tool_call",
           "run_id": null,
           "conversation_id": null,
@@ -230,15 +167,141 @@
         "fournisseur": "groq",
         "modele": "openai/gpt-oss-120b",
         "sortie": "outils",
-        "duree_s": 0.32,
-        "enregistre_le": "2026-12-24",
+        "duree_s": 0.41,
+        "enregistre_le": "2026-12-25",
+        "fin_du_prompt": "BESOIN METIER A ANALYSER :\n\"\"\"Repartition des clients avec personnes a charge ou partenaire, et leur revenu mensuel moyen.\"\"\"",
+        "message": {
+          "parts": [
+            {
+              "tool_name": "ajouter_visuel",
+              "args": "{\"axe\":\"personnes_a_charge\",\"mesures\":[\"arpu\"],\"titre\":\"Revenu mensuel moyen (ARPU) par personnes à charge\",\"type\":\"bar_chart\"}",
+              "tool_call_id": "fc_8f2f466f-d378-452d-a110-4ecb7f853974",
+              "tool_kind": null,
+              "ui_visibility": null,
+              "id": null,
+              "provider_name": null,
+              "provider_details": null,
+              "part_kind": "tool-call"
+            }
+          ],
+          "usage": {
+            "input_tokens": 2145,
+            "cache_write_tokens": 0,
+            "cache_write_1h_tokens": 0,
+            "cache_read_tokens": 2048,
+            "output_tokens": 156,
+            "output_reasoning_tokens": 101,
+            "input_audio_tokens": 0,
+            "cache_audio_read_tokens": 0,
+            "output_audio_tokens": 0,
+            "audio_seconds": 0.0,
+            "details": {
+              "reasoning_tokens": 101
+            },
+            "cost": null
+          },
+          "model_name": "openai/gpt-oss-120b",
+          "model_id": null,
+          "timestamp": "2026-12-25T15:11:10.597735Z",
+          "request_timestamp": "2026-12-25T15:11:10.186638Z",
+          "duration": "PT0.411548S",
+          "kind": "response",
+          "provider_name": "groq",
+          "provider_url": "https://api.groq.com",
+          "pricing_provider": null,
+          "canonical_system": null,
+          "provider_details": {
+            "finish_reason": "tool_calls",
+            "timestamp": "2026-12-25T15:11:11Z",
+            "service_tier": "on_demand"
+          },
+          "provider_response_id": "chatcmpl-e999d77c-4454-4cf9-aa17-efd411a213f1",
+          "finish_reason": "tool_call",
+          "run_id": null,
+          "conversation_id": null,
+          "metadata": null,
+          "workspace_ref": null,
+          "history_digest": null,
+          "failed_attempts": null,
+          "state": "complete"
+        }
+      },
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-120b",
+        "sortie": "outils",
+        "duree_s": 0.69,
+        "enregistre_le": "2026-12-25",
+        "fin_du_prompt": "BESOIN METIER A ANALYSER :\n\"\"\"Repartition des clients avec personnes a charge ou partenaire, et leur revenu mensuel moyen.\"\"\"",
+        "message": {
+          "parts": [
+            {
+              "tool_name": "ajouter_visuel",
+              "args": "{\"axe\":\"partenaire\",\"mesures\":[\"arpu\"],\"titre\":\"Revenu mensuel moyen (ARPU) par partenaire\",\"type\":\"bar_chart\"}",
+              "tool_call_id": "fc_f3d1cbb9-9b1e-4251-8237-ac09d4a5dce6",
+              "tool_kind": null,
+              "ui_visibility": null,
+              "id": null,
+              "provider_name": null,
+              "provider_details": null,
+              "part_kind": "tool-call"
+            }
+          ],
+          "usage": {
+            "input_tokens": 2222,
+            "cache_write_tokens": 0,
+            "cache_write_1h_tokens": 0,
+            "cache_read_tokens": 2048,
+            "output_tokens": 329,
+            "output_reasoning_tokens": 278,
+            "input_audio_tokens": 0,
+            "cache_audio_read_tokens": 0,
+            "output_audio_tokens": 0,
+            "audio_seconds": 0.0,
+            "details": {
+              "reasoning_tokens": 278
+            },
+            "cost": null
+          },
+          "model_name": "openai/gpt-oss-120b",
+          "model_id": null,
+          "timestamp": "2026-12-25T15:11:11.317886Z",
+          "request_timestamp": "2026-12-25T15:11:10.625954Z",
+          "duration": "PT0.692156S",
+          "kind": "response",
+          "provider_name": "groq",
+          "provider_url": "https://api.groq.com",
+          "pricing_provider": null,
+          "canonical_system": null,
+          "provider_details": {
+            "finish_reason": "tool_calls",
+            "timestamp": "2026-12-25T15:11:12Z",
+            "service_tier": "on_demand"
+          },
+          "provider_response_id": "chatcmpl-625c7ed2-a9aa-412d-97e5-b41d70a972ca",
+          "finish_reason": "tool_call",
+          "run_id": null,
+          "conversation_id": null,
+          "metadata": null,
+          "workspace_ref": null,
+          "history_digest": null,
+          "failed_attempts": null,
+          "state": "complete"
+        }
+      },
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-120b",
+        "sortie": "outils",
+        "duree_s": 0.3,
+        "enregistre_le": "2026-12-25",
         "fin_du_prompt": "BESOIN METIER A ANALYSER :\n\"\"\"Repartition des clients avec personnes a charge ou partenaire, et leur revenu mensuel moyen.\"\"\"",
         "message": {
           "parts": [
             {
               "tool_name": "terminer",
-              "args": "{\"reformulation\":\"Analyse de la répartition des clients selon la présence de personnes à charge ou d'un partenaire, avec le revenu mensuel moyen (ARPU) pour chaque catégorie.\",\"titre\":\"Répartition des clients avec personnes à charge ou partenaire et revenu mensuel moyen\"}",
-              "tool_call_id": "fc_50934234-c8c2-4f31-9683-c3b0ff254deb",
+              "args": "{\"reformulation\":\"Répartition des clients selon qu'ils ont des personnes à charge ou un partenaire, avec le revenu mensuel moyen (ARPU) pour chaque catégorie\",\"titre\":\"Répartition des clients et ARPU selon personnes à charge et partenaire\"}",
+              "tool_call_id": "fc_561f99e5-f1ff-4938-975c-232f876274b3",
               "tool_kind": null,
               "ui_visibility": null,
               "id": null,
@@ -248,26 +311,26 @@
             }
           ],
           "usage": {
-            "input_tokens": 2076,
+            "input_tokens": 2293,
             "cache_write_tokens": 0,
             "cache_write_1h_tokens": 0,
-            "cache_read_tokens": 1792,
-            "output_tokens": 102,
-            "output_reasoning_tokens": 28,
+            "cache_read_tokens": 2048,
+            "output_tokens": 95,
+            "output_reasoning_tokens": 30,
             "input_audio_tokens": 0,
             "cache_audio_read_tokens": 0,
             "output_audio_tokens": 0,
             "audio_seconds": 0.0,
             "details": {
-              "reasoning_tokens": 28
+              "reasoning_tokens": 30
             },
             "cost": null
           },
           "model_name": "openai/gpt-oss-120b",
           "model_id": null,
-          "timestamp": "2026-12-24T18:18:27.572161Z",
-          "request_timestamp": "2026-12-24T18:18:27.247597Z",
-          "duration": "PT0.324749S",
+          "timestamp": "2026-12-25T15:11:11.649020Z",
+          "request_timestamp": "2026-12-25T15:11:11.345140Z",
+          "duration": "PT0.304091S",
           "kind": "response",
           "provider_name": "groq",
           "provider_url": "https://api.groq.com",
@@ -275,11 +338,191 @@
           "canonical_system": null,
           "provider_details": {
             "finish_reason": "tool_calls",
-            "timestamp": "2026-12-24T18:18:28Z",
+            "timestamp": "2026-12-25T15:11:12Z",
             "service_tier": "on_demand"
           },
-          "provider_response_id": "chatcmpl-1eb85fe0-af65-4dec-ac5b-57d434d29200",
+          "provider_response_id": "chatcmpl-b2340f5c-5d21-40d0-8d32-877189b8df78",
           "finish_reason": "tool_call",
+          "run_id": null,
+          "conversation_id": null,
+          "metadata": null,
+          "workspace_ref": null,
+          "history_digest": null,
+          "failed_attempts": null,
+          "state": "complete"
+        }
+      },
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-120b",
+        "sortie": "outils",
+        "duree_s": 0.59,
+        "enregistre_le": "2026-12-25",
+        "fin_du_prompt": "BESOIN METIER A ANALYSER :\n\"\"\"Repartition des clients avec personnes a charge ou partenaire, et leur revenu mensuel moyen.\"\"\"",
+        "message": {
+          "parts": [
+            {
+              "tool_name": "retirer_visuel",
+              "args": "{\"numero\":2}",
+              "tool_call_id": "fc_fccc92c7-1010-4797-9729-a4c89c08233b",
+              "tool_kind": null,
+              "ui_visibility": null,
+              "id": null,
+              "provider_name": null,
+              "provider_details": null,
+              "part_kind": "tool-call"
+            }
+          ],
+          "usage": {
+            "input_tokens": 2568,
+            "cache_write_tokens": 0,
+            "cache_write_1h_tokens": 0,
+            "cache_read_tokens": 0,
+            "output_tokens": 151,
+            "output_reasoning_tokens": 127,
+            "input_audio_tokens": 0,
+            "cache_audio_read_tokens": 0,
+            "output_audio_tokens": 0,
+            "audio_seconds": 0.0,
+            "details": {
+              "reasoning_tokens": 127
+            },
+            "cost": null
+          },
+          "model_name": "openai/gpt-oss-120b",
+          "model_id": null,
+          "timestamp": "2026-12-25T15:11:14.152604Z",
+          "request_timestamp": "2026-12-25T15:11:13.559169Z",
+          "duration": "PT0.593607S",
+          "kind": "response",
+          "provider_name": "groq",
+          "provider_url": "https://api.groq.com",
+          "pricing_provider": null,
+          "canonical_system": null,
+          "provider_details": {
+            "finish_reason": "tool_calls",
+            "timestamp": "2026-12-25T15:11:15Z",
+            "service_tier": "on_demand"
+          },
+          "provider_response_id": "chatcmpl-11fad182-e128-4d53-9e8e-f5ae1091db0a",
+          "finish_reason": "tool_call",
+          "run_id": null,
+          "conversation_id": null,
+          "metadata": null,
+          "workspace_ref": null,
+          "history_digest": null,
+          "failed_attempts": null,
+          "state": "complete"
+        }
+      },
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-120b",
+        "sortie": "outils",
+        "duree_s": 0.57,
+        "enregistre_le": "2026-12-25",
+        "fin_du_prompt": "BESOIN METIER A ANALYSER :\n\"\"\"Repartition des clients avec personnes a charge ou partenaire, et leur revenu mensuel moyen.\"\"\"",
+        "message": {
+          "parts": [
+            {
+              "tool_name": "retirer_visuel",
+              "args": "{\"numero\":3}",
+              "tool_call_id": "fc_0feff190-543d-4bb6-979e-05c8f1771a43",
+              "tool_kind": null,
+              "ui_visibility": null,
+              "id": null,
+              "provider_name": null,
+              "provider_details": null,
+              "part_kind": "tool-call"
+            }
+          ],
+          "usage": {
+            "input_tokens": 2620,
+            "cache_write_tokens": 0,
+            "cache_write_1h_tokens": 0,
+            "cache_read_tokens": 2048,
+            "output_tokens": 72,
+            "output_reasoning_tokens": 51,
+            "input_audio_tokens": 0,
+            "cache_audio_read_tokens": 0,
+            "output_audio_tokens": 0,
+            "audio_seconds": 0.0,
+            "details": {
+              "reasoning_tokens": 51
+            },
+            "cost": null
+          },
+          "model_name": "openai/gpt-oss-120b",
+          "model_id": null,
+          "timestamp": "2026-12-25T15:11:14.739698Z",
+          "request_timestamp": "2026-12-25T15:11:14.174070Z",
+          "duration": "PT0.565818S",
+          "kind": "response",
+          "provider_name": "groq",
+          "provider_url": "https://api.groq.com",
+          "pricing_provider": null,
+          "canonical_system": null,
+          "provider_details": {
+            "finish_reason": "tool_calls",
+            "timestamp": "2026-12-25T15:11:15Z",
+            "service_tier": "on_demand"
+          },
+          "provider_response_id": "chatcmpl-5f86dfb6-e5bd-4fb2-967f-9a3a29842e42",
+          "finish_reason": "tool_call",
+          "run_id": null,
+          "conversation_id": null,
+          "metadata": null,
+          "workspace_ref": null,
+          "history_digest": null,
+          "failed_attempts": null,
+          "state": "complete"
+        }
+      },
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-120b",
+        "sortie": "outils",
+        "duree_s": 0.53,
+        "enregistre_le": "2026-12-25",
+        "fin_du_prompt": "BESOIN METIER A ANALYSER :\n\"\"\"Repartition des clients avec personnes a charge ou partenaire, et leur revenu mensuel moyen.\"\"\"",
+        "message": {
+          "parts": [
+            {
+              "content": "{\n  \"reformulation\": \"Répartition des clients selon qu'ils ont des personnes à charge, avec le revenu mensuel moyen (ARPU) pour chaque catégorie\",\n  \"titre\": \"Répartition des clients et ARPU selon personnes à charge\"\n}",
+              "id": null,
+              "provider_name": null,
+              "provider_details": null,
+              "citations": null,
+              "part_kind": "text"
+            }
+          ],
+          "usage": {
+            "input_tokens": 0,
+            "cache_write_tokens": 0,
+            "cache_write_1h_tokens": 0,
+            "cache_read_tokens": 0,
+            "output_tokens": 0,
+            "output_reasoning_tokens": 0,
+            "input_audio_tokens": 0,
+            "cache_audio_read_tokens": 0,
+            "output_audio_tokens": 0,
+            "audio_seconds": 0.0,
+            "details": {},
+            "cost": null
+          },
+          "model_name": "openai/gpt-oss-120b",
+          "model_id": null,
+          "timestamp": "2026-12-25T15:11:15.301715Z",
+          "request_timestamp": "2026-12-25T15:11:14.769005Z",
+          "duration": "PT0.532831S",
+          "kind": "response",
+          "provider_name": "groq",
+          "provider_url": "https://api.groq.com",
+          "pricing_provider": null,
+          "canonical_system": null,
+          "provider_details": null,
+          "provider_response_id": null,
+          "finish_reason": "error",
           "run_id": null,
           "conversation_id": null,
           "metadata": null,
