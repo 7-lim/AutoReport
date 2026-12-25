@@ -121,6 +121,8 @@ def _erreur_cle(genre: str, cle: str | None, valides: set[str]) -> str:
 # Construction de la spec
 # --------------------------------------------------------------------------- #
 def _resume_visuel(v: Visualisation) -> str:
+    if not v.mesures:  # ex. slicer : la dimension seule
+        return f"{v.type}({v.axe or ''})"
     axe = f" par {v.axe}" if v.axe else ""
     legende = f" / {v.legende}" if v.legende else ""
     return f"{v.type}({', '.join(v.mesures)}{axe}{legende})"
@@ -154,21 +156,17 @@ def ajouter_visuel(
         _erreur_cle("dimension", d, dico.dimension_keys())
         for d in (axe, legende) if d is not None and dico.get_dimension(d) is None
     ]
-    if not mesures:
+    skill = skills_visuels()[type]
+    if not mesures and skill.mesures_requises:
         erreurs.append("ERREUR : au moins une mesure est requise")
-    skill = skills_visuels().get(type)
-    if skill is not None and skill.axe_obligatoire and axe is None:
-        erreurs.append(f"ERREUR : un {type} a besoin d'un axe (dimension)")
-    if type == TypeVisuel.CARTE_KPI.value:
-        if axe or legende:
-            erreurs.append("ERREUR : une carte_kpi n'a ni axe ni legende")
-        if len(mesures) > 1:
-            erreurs.append("ERREUR : une carte_kpi porte une seule mesure (une carte par mesure)")
+    visuel = Visualisation(type=type, titre=titre.strip() or type, mesures=list(mesures),
+                           axe=axe, legende=legende)
+    # regles du type de visuel (skills/<type>/tool.py) : refusees ici, pas seulement
+    # signalees, pour que le LLM corrige dans le meme run
+    erreurs += [f"ERREUR : {pb.message}" for pb in skill.valider(visuel, dico)]
     if erreurs:
         return "\n".join(erreurs)
 
-    visuel = Visualisation(type=type, titre=titre.strip() or type, mesures=list(mesures),
-                           axe=axe, legende=legende)
     for i, existant in enumerate(etat.visualisations, start=1):
         doublon = set(existant.mesures) & set(visuel.mesures)
         if doublon and existant.axe == visuel.axe:

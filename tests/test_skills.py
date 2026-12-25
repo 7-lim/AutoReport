@@ -58,8 +58,8 @@ def test_charger_skill_renvoie_le_skill_md_complet():
 
 
 def test_skill_inconnu():
-    with pytest.raises(SkillInconnu, match="donut"):
-        charger_skill("donut")
+    with pytest.raises(SkillInconnu, match="camembert"):
+        charger_skill("camembert")
 
 
 @pytest.mark.parametrize(
@@ -252,3 +252,66 @@ def test_regle_choix_visuels_une_ligne_par_type():
     for t, ligne in zip(TypeVisuel, lignes):
         assert ligne == f'   - "{t.value}" : {obtenir_skill(t.value).regle}'
     assert REGLE_CHOIX_VISUELS in INSTRUCTIONS_SYSTEME
+
+
+# --------------------------------------------------------------------------- #
+# Visuels ajoutes en Phase 4 : matrix, slicer, donut, scatter, combo
+# --------------------------------------------------------------------------- #
+@pytest.mark.parametrize(
+    ("visuel", "attendus"),
+    [
+        (Visualisation(type="matrix", titre="t", mesures=["nb_clients"]),
+         [("axe", "un visuel matrix devrait avoir un axe")]),
+        (Visualisation(type="slicer", titre="t", mesures=["arpu"], axe="contrat", legende="senior"),
+         [("mesures", "un slicer ne porte pas de mesure"), ("legende", "un slicer n'a pas de legende")]),
+        (Visualisation(type="donut", titre="t", mesures=["nb_clients", "arpu"], axe="contrat"),
+         [("mesures", "un donut ne porte qu'une seule mesure")]),
+        (Visualisation(type="scatter", titre="t", mesures=["arpu"], axe="contrat"),
+         [("mesures", "un scatter attend 2 mesures (X puis Y)")]),
+        (Visualisation(type="combo", titre="t", mesures=["arpu"], axe="contrat", legende="senior"),
+         [("mesures", "un combo attend 2 mesures (colonnes puis courbe)"),
+          ("legende", "un combo n'a pas de legende")]),
+        (Visualisation(type="combo", titre="t", mesures=["nb_clients", "taux_resiliation"], axe="contrat"), []),
+    ],
+)
+def test_valider_nouveaux_visuels(visuel, attendus, dico):
+    problemes = obtenir_skill(visuel.type).valider(visuel, dico)
+    assert [(p.chemin, p.message) for p in problemes] == attendus
+
+
+def test_slicer_sans_mesure_pas_d_avertissement(dico):
+    spec = RapportSpec(
+        titre_rapport="T", reformulation="R", dimensions=["contrat"],
+        visualisations=[Visualisation(type="slicer", titre="Contrat", mesures=[], axe="contrat")],
+    )
+    assert valider_spec(spec, dico).problemes == []
+
+
+def test_visuels_compacts():
+    compacts = {n for n, s in skills_visuels().items() if not s.est_graphique}
+    assert compacts == {"carte_kpi", "slicer"}
+    assert not obtenir_skill("slicer").mesures_requises
+    assert all(s.mesures_requises for n, s in skills_visuels().items() if n != "slicer")
+
+
+def test_critique_ne_compte_pas_les_slicers():
+    from agents.critique import MAX_GRAPHIQUES, regles_conception
+
+    axes = ["contrat", "mode_paiement", "service_internet"][:MAX_GRAPHIQUES]
+    visuels = [Visualisation(type="bar_chart", titre=a, mesures=["nb_clients"], axe=a) for a in axes]
+    visuels.append(Visualisation(type="slicer", titre="Senior", mesures=[], axe="senior"))
+    spec = RapportSpec(titre_rapport="T", reformulation="R", visualisations=visuels)
+    assert regles_conception(spec) == []
+    spec.visualisations.append(Visualisation(type="donut", titre="d", mesures=["nb_clients"], axe="senior"))
+    assert any("graphiques : au plus" in c for c in regles_conception(spec))
+
+
+def test_slicer_dans_la_rangee_du_haut():
+    outil = obtenir_skill("mise_en_page").outil
+    visuels = [
+        Visualisation(type="bar_chart", titre="b", mesures=["nb_clients"], axe="contrat"),
+        Visualisation(type="slicer", titre="s", mesures=[], axe="senior"),
+    ]
+    positions = dict(outil.paginer(visuels)[0].placements)
+    assert positions[1]["y"] < positions[0]["y"]
+    assert positions[1]["height"] == outil.CARTE_HAUTEUR

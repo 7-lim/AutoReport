@@ -164,11 +164,14 @@ def creer_concepteur() -> Any:
         """Ajoute un visuel au rapport.
 
         Args:
-            type: carte_kpi, bar_chart, line_chart ou table.
+            type: type de visuel (regle 3 "Choix des visuels").
             titre: titre affiche, en francais.
-            mesures: cles de mesures de l'INDEX (une seule pour une carte_kpi).
-            axe: champ de dimension en axe (obligatoire pour bar_chart et line_chart).
-            legende: champ de dimension secondaire (serie / couleur), optionnel.
+            mesures: cles de mesures de l'INDEX (une seule pour une carte_kpi ou un
+                donut ; scatter : X puis Y ; combo : colonnes puis courbe ; slicer : aucune).
+            axe: champ de dimension en axe (obligatoire sauf carte_kpi et table ;
+                lignes d'une matrix).
+            legende: champ de dimension secondaire (serie / couleur ; colonnes d'une
+                matrix), optionnel.
         """
         resultat = outils.ajouter_visuel(
             ctx.deps.etat, ctx.deps.dico, _valeur(type), titre, mesures, axe, legende

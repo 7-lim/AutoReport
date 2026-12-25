@@ -98,6 +98,12 @@ class Skill:
         return bool(getattr(self._outil_visuel(), "MESURES_REQUISES", True))
 
     @property
+    def est_graphique(self) -> bool:
+        """Faux pour un visuel compact (carte KPI, slicer) : il n'entre pas dans la
+        limite de graphiques et se place dans la rangee du haut."""
+        return bool(getattr(self._outil_visuel(), "GRAPHIQUE", True))
+
+    @property
     def regle(self) -> str:
         """Regle de choix en une ligne (en-tete `regle`, sinon la description)."""
         return self.entete.get("regle") or self.description

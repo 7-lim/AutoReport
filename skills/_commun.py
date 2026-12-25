@@ -111,6 +111,10 @@ def query_categorie_y(v: Visualisation, ctx: ContexteVisuel) -> dict:
     return query_state
 
 
+def avertissement(chemin: str, message: str) -> ProblemeValidation:
+    return ProblemeValidation(NIVEAU_AVERTISSEMENT, chemin, message)
+
+
 def type_de(v: Visualisation) -> str:
     return v.type.value if hasattr(v.type, "value") else str(v.type)
 

@@ -1,9 +1,9 @@
 """Skill mise_en_page : pages et placement des visuels (pages 1280x720).
 
-Regle simple et deterministe, par page : les cartes KPI sur une rangee en haut,
-les autres visuels (graphiques, tables) dans une grille 2 colonnes en dessous.
-Au-dela de VISUELS_PAR_PAGE visuels, le rapport a plusieurs pages : cartes KPI
-d'abord, puis les autres visuels dans l'ordre de la spec, VISUELS_PAR_PAGE par page.
+Regle simple et deterministe, par page : les visuels compacts (cartes KPI, slicers)
+sur une rangee en haut, les autres (graphiques, tables) dans une grille 2 colonnes en
+dessous. Au-dela de VISUELS_PAR_PAGE visuels, le rapport a plusieurs pages : visuels
+compacts d'abord, puis les autres visuels dans l'ordre de la spec, VISUELS_PAR_PAGE par page.
 """
 
 from __future__ import annotations
@@ -11,6 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from nlu.schema import Visualisation
+from skills import skills_visuels
 
 PAGE_LARGEUR = 1280
 PAGE_HAUTEUR = 720
@@ -48,8 +49,10 @@ class PagePlacee:
         return [i for i, _ in self.placements]
 
 
-def _est_carte(v: Visualisation) -> bool:
-    return _val(v.type) == "carte_kpi"
+def _est_compact(v: Visualisation) -> bool:
+    """Carte KPI, slicer... : rangee du haut (skill du visuel, GRAPHIQUE = False)."""
+    skill = skills_visuels().get(_val(v.type))
+    return skill is not None and not skill.est_graphique
 
 
 def paginer(visuels: list[Visualisation]) -> list[PagePlacee]:
@@ -57,8 +60,8 @@ def paginer(visuels: list[Visualisation]) -> list[PagePlacee]:
     if len(visuels) <= VISUELS_PAR_PAGE:
         groupes = [list(range(len(visuels)))]
     else:
-        ordre = [i for i, v in enumerate(visuels) if _est_carte(v)]
-        ordre += [i for i, v in enumerate(visuels) if not _est_carte(v)]
+        ordre = [i for i, v in enumerate(visuels) if _est_compact(v)]
+        ordre += [i for i, v in enumerate(visuels) if not _est_compact(v)]
         groupes = [
             sorted(ordre[k:k + VISUELS_PAR_PAGE]) for k in range(0, len(ordre), VISUELS_PAR_PAGE)
         ]
@@ -71,8 +74,8 @@ def paginer(visuels: list[Visualisation]) -> list[PagePlacee]:
 
 def calculer_positions(visuels: list[Visualisation]) -> list[dict]:
     """Renvoie une position (dict PBIR) par visuel d'une page, dans l'ordre d'entree."""
-    cartes = [i for i, v in enumerate(visuels) if _val(v.type) == "carte_kpi"]
-    autres = [i for i, v in enumerate(visuels) if _val(v.type) != "carte_kpi"]
+    cartes = [i for i, v in enumerate(visuels) if _est_compact(v)]
+    autres = [i for i, v in enumerate(visuels) if not _est_compact(v)]
 
     positions: dict[int, dict] = {}
     z = 0

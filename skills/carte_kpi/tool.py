@@ -10,6 +10,7 @@ from skills._commun import assembler, projections_mesures
 
 VISUAL_TYPE = "card"
 AXE_OBLIGATOIRE = False
+GRAPHIQUE = False
 
 
 def construire(visualisation: Visualisation, contexte: ContexteVisuel) -> dict:
@@ -22,6 +23,10 @@ def valider(visualisation: Visualisation, dico: DataDictionary) -> list[Probleme
     if visualisation.axe:
         problemes.append(ProblemeValidation(
             NIVEAU_AVERTISSEMENT, "axe", "une carte_kpi ne devrait pas avoir d'axe"
+        ))
+    if visualisation.legende:
+        problemes.append(ProblemeValidation(
+            NIVEAU_AVERTISSEMENT, "legende", "une carte_kpi n'a pas de legende"
         ))
     if len(visualisation.mesures) > 1:
         problemes.append(ProblemeValidation(

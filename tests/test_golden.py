@@ -2,8 +2,9 @@
 
 Garde-fou des refactorisations (Phase 3 : registre de skills). Specs d'entree :
 les 10 specs enregistrees du pipeline (tests/enregistrements/, reponse figee du
-LLM, aucun appel reseau) et deux specs ecrites a la main qui couvrent ce qu'elles
-n'utilisent pas (table, legende, filtre ; plus de 4 visuels, donc deux pages).
+LLM, aucun appel reseau) et trois specs ecrites a la main qui couvrent ce qu'elles
+n'utilisent pas (table, legende, filtre ; plus de 4 visuels, donc deux pages ;
+chaque type de visuel).
 
 Chaque fichier du dossier .Report est compare octet par octet a tests/golden/,
 sauf le theme embarque (copie d'un asset) ; le `logicalId` aleatoire de
@@ -24,7 +25,7 @@ from pathlib import Path
 import pytest
 
 from generator import generer_rapport
-from nlu.schema import RapportSpec
+from nlu.schema import RapportSpec, TypeVisuel
 
 RACINE = Path(__file__).resolve().parent
 GOLDEN = RACINE / "golden"
@@ -86,6 +87,28 @@ SPEC_DEUX_PAGES = {
 }
 
 
+#: spec a la main : les types de visuel ajoutes en Phase 4 (skills matrix, slicer,
+#: donut, scatter, combo) ; 5 visuels, donc deux pages, slicer dans la rangee du haut
+SPEC_NOUVEAUX_VISUELS = {
+    "titre_rapport": "Nouveaux types de visuel",
+    "reformulation": "Spec de reference avec matrix, slicer, donut, scatter et combo.",
+    "kpis": ["taux_resiliation", "nb_clients", "arpu"],
+    "dimensions": ["contrat", "service_internet", "mode_paiement"],
+    "filtres": [],
+    "visualisations": [
+        {"type": "matrix", "titre": "Taux de resiliation par contrat et service internet",
+         "mesures": ["taux_resiliation"], "axe": "contrat", "legende": "service_internet"},
+        {"type": "donut", "titre": "Part des clients par type de contrat",
+         "mesures": ["nb_clients"], "axe": "contrat"},
+        {"type": "scatter", "titre": "Revenu moyen et taux de resiliation par mode de paiement",
+         "mesures": ["arpu", "taux_resiliation"], "axe": "mode_paiement"},
+        {"type": "slicer", "titre": "Type de contrat", "mesures": [], "axe": "contrat"},
+        {"type": "combo", "titre": "Clients et taux de resiliation par service internet",
+         "mesures": ["nb_clients", "taux_resiliation"], "axe": "service_internet"},
+    ],
+}
+
+
 def _specs() -> dict[str, dict]:
     specs: dict[str, dict] = {}
     for fiche in sorted(ENREGISTREMENTS.glob("*.json")):
@@ -96,6 +119,7 @@ def _specs() -> dict[str, dict]:
         ]
         if reponses:
             specs[fiche.stem[:2]] = reponses[0]["reponse"]
+    specs["97"] = SPEC_NOUVEAUX_VISUELS
     specs["98"] = SPEC_DEUX_PAGES
     specs["99"] = SPEC_COUVERTURE
     return specs
@@ -130,9 +154,9 @@ def _fichiers(dossier: Path) -> dict[str, Path]:
 
 
 def test_specs_couvrent_tous_les_cas():
-    assert len(SPECS) == 12
+    assert len(SPECS) == 13
     types = {v["type"] for s in SPECS.values() for v in s["visualisations"]}
-    assert types == {"carte_kpi", "bar_chart", "line_chart", "table"}
+    assert types == {t.value for t in TypeVisuel}
     assert any(v.get("legende") for s in SPECS.values() for v in s["visualisations"])
     assert any(s.get("filtres") for s in SPECS.values())
 

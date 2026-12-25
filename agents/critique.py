@@ -20,6 +20,7 @@ from nlu.correction import problemes_binding, suggestions
 from nlu.dictionary import DataDictionary
 from nlu.schema import RapportSpec, TypeVisuel
 from nlu.validation import ResultatValidation, valider_spec
+from skills import skills_visuels
 
 AGENT = "critique"
 
@@ -80,7 +81,9 @@ def regles_conception(spec: RapportSpec) -> list[str]:
                     f"visuel {_num(i)} : table qui repete le visuel {_num(j)} -> retire la table"
                 )
                 break
-    graphiques = [v for v in visuels if v.type != TypeVisuel.CARTE_KPI.value]
+    skills = skills_visuels()
+    # les visuels compacts (cartes KPI, slicers) ne comptent pas
+    graphiques = [v for v in visuels if v.type not in skills or skills[v.type].est_graphique]
     if len(graphiques) > MAX_GRAPHIQUES:
         correctifs.append(
             f"{len(graphiques)} graphiques : au plus {MAX_GRAPHIQUES} -> retire le moins utile"

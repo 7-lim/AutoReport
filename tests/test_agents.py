@@ -80,10 +80,15 @@ def test_ajouter_visuel_verifie_chaque_cle(dico):
     reponse = outils.ajouter_visuel(etat, dico, "bar_chart", "t", ["taux_resiliaton"], "contrat")
     assert reponse.startswith("ERREUR : mesure inconnue du dictionnaire : 'taux_resiliaton'")
     assert "proches : taux_resiliation" in reponse
-    assert outils.ajouter_visuel(etat, dico, "bar_chart", "t", ["arpu"]).endswith(
-        "un bar_chart a besoin d'un axe (dimension)")
-    assert "ni axe ni legende" in outils.ajouter_visuel(etat, dico, "carte_kpi", "t", ["arpu"], "contrat")
+    # regles du type de visuel : portees par son skill, refusees par l'outil
+    assert outils.ajouter_visuel(etat, dico, "bar_chart", "t", ["arpu"]) == (
+        "ERREUR : un visuel bar_chart devrait avoir un axe")
+    assert "pas avoir d'axe" in outils.ajouter_visuel(etat, dico, "carte_kpi", "t", ["arpu"], "contrat")
+    assert "pas de legende" in outils.ajouter_visuel(etat, dico, "carte_kpi", "t", ["arpu"], None, "senior")
     assert "une seule mesure" in outils.ajouter_visuel(etat, dico, "carte_kpi", "t", ["arpu", "nb_clients"])
+    assert "au moins une mesure" in outils.ajouter_visuel(etat, dico, "bar_chart", "t", [], "contrat")
+    assert "ne porte pas de mesure" in outils.ajouter_visuel(etat, dico, "slicer", "t", ["arpu"], "contrat")
+    assert "2 mesures (X puis Y)" in outils.ajouter_visuel(etat, dico, "scatter", "t", ["arpu"], "contrat")
     assert "type de visuel inconnu" in outils.ajouter_visuel(etat, dico, "camembert", "t", ["arpu"])
     assert etat.visualisations == []
 
@@ -92,6 +97,9 @@ def test_ajouter_visuel_verifie_chaque_cle(dico):
     assert "doublon du visuel 1" in outils.ajouter_visuel(etat, dico, "line_chart", "t", ["arpu"], "contrat")
     assert outils.retirer_visuel(etat, 1).startswith("ok : visuel 1 retire")
     assert "pas de visuel 1" in outils.retirer_visuel(etat, 1)
+    # slicer : aucune mesure requise
+    assert outils.ajouter_visuel(etat, dico, "slicer", "Contrat", [], "contrat") == (
+        "ok : visuel 1 = slicer(contrat)")
 
 
 def test_maximum_de_visuels(dico):

@@ -110,8 +110,8 @@ introuvables, ambigus ou en collision sont signalés avant la génération.
 ### Étape 4 : générer la couche rapport
 
 `generator/build.py` orchestre la création. `generator/visuals.py` délègue chaque
-visuel au skill de son type (`skills/carte_kpi`, `bar_chart`, `line_chart` ou
-`table`), qui injecte les projections de champs dans son template. Le skill
+visuel au skill de son type (`skills/<type>/` : `carte_kpi`, `bar_chart`,
+`line_chart`, `table`, `matrix`, `slicer`, `donut`, `scatter`, `combo`), qui injecte les projections de champs dans son template. Le skill
 `mise_en_page` répartit les visuels en pages (4 au plus par page) et les place, tandis
 que `generator/report_files.py` écrit les fichiers PBIR et la référence au modèle
 sémantique.

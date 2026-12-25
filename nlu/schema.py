@@ -21,6 +21,11 @@ class TypeVisuel(str, Enum):
     BAR_CHART = "bar_chart"
     LINE_CHART = "line_chart"
     TABLE = "table"
+    MATRIX = "matrix"
+    SLICER = "slicer"
+    DONUT = "donut"
+    SCATTER = "scatter"
+    COMBO = "combo"
 
 
 class Operateur(str, Enum):
@@ -50,16 +55,18 @@ class Visualisation(BaseModel):
     titre: str = Field(description="Titre affiche sur le visuel, en francais.")
     mesures: list[str] = Field(
         default_factory=list,
-        description="Cles de mesures du dictionnaire representees par le visuel.",
+        description="Cles de mesures du dictionnaire representees par le visuel "
+        "(scatter : X puis Y ; combo : colonnes puis courbe ; slicer : aucune).",
     )
     axe: str | None = Field(
         default=None,
-        description="Dimension en axe (obligatoire pour bar_chart et line_chart, "
-        "interdite pour carte_kpi).",
+        description="Dimension en axe (obligatoire sauf pour carte_kpi et table, "
+        "interdite pour carte_kpi ; lignes d'une matrix).",
     )
     legende: str | None = Field(
         default=None,
-        description="Dimension secondaire optionnelle (serie / couleur).",
+        description="Dimension secondaire optionnelle (serie / couleur ; colonnes "
+        "d'une matrix).",
     )
 
 

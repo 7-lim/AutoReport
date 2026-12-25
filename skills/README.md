@@ -29,12 +29,23 @@ qui n'est pas un visuel a un `tool.py` sans `VISUAL_TYPE`, appelé via
 | `bar_chart` | `barChart` | `Category` (axe) + `Y` (mesures) + `Series` (légende) optionnel |
 | `line_chart` | `lineChart` | `Category` (axe) + `Y` (mesures) + `Series` (légende) optionnel |
 | `table` | `tableEx` | `Values` : colonnes (`axe`, `legende`) puis mesures |
+| `matrix` | `pivotTable` | `Rows` (axe) + `Columns` (légende) + `Values` (mesures) |
+| `slicer` | `slicer` | `Values` (axe), aucune mesure ; visuel compact (rangée du haut) |
+| `donut` | `donutChart` | `Category` (axe) + `Y` (une mesure additive) |
+| `scatter` | `scatterChart` | `Category` (axe : un point par valeur) + `X` (1re mesure) + `Y` (2e mesure) + `Series` optionnel |
+| `combo` | `lineStackedColumnComboChart` | `Category` (axe) + `Y` (1re mesure, colonnes) + `Y2` (mesures suivantes, courbe) |
+
+Rôles et `visualType` vérifiés sur des exports réels de Power BI Desktop.
+Attributs optionnels de `tool.py` : `AXE_OBLIGATOIRE`, `MESURES_REQUISES` (faux pour
+le slicer), `GRAPHIQUE` (faux pour un visuel compact : carte KPI, slicer, hors de la
+limite de graphiques du Critique et placé dans la rangée du haut).
 
 - `generator/visuals.py::construire_visuel()` choisit le skill du type de visuel et
   lui passe un `ContexteVisuel` (dictionnaire, `name`, `position`, binding).
 - `nlu/validation.py` ajoute les contrôles de `valider()` à ceux de `valider_spec`
   (chemins relatifs au visuel, préfixés par `visualisations[i]`).
-- `agents/outils.py` refuse un visuel sans axe si `AXE_OBLIGATOIRE`.
+- `agents/outils.py` refuse un visuel que `valider()` signale (le LLM corrige dans le
+  même run) et exige une mesure si `MESURES_REQUISES`.
 - Lire le registre n'importe aucun `tool.py` : chaque module d'outil est chargé au
   premier usage du skill (`nlu.prompt` lit les règles à l'import).
 - Les briques communes (template, query triée par la première mesure, titre) sont

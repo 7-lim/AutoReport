@@ -62,8 +62,8 @@ Puis : placer `out/<Nom>.Report/` à côté de `<modèle>.SemanticModel/`, et ou
 - Pages et placement : skill `mise_en_page` (cartes en haut, grille 2 colonnes,
   4 visuels au plus par page, pages suivantes `<nom>_p2`...).
 
-Les 4 types de `TypeVisuel` sont générables (`carte_kpi`, `bar_chart`, `line_chart`,
-`table`) — un test garde-fou vérifie que l'ensemble reste couvert, pour qu'un type
+Les 9 types de `TypeVisuel` sont générables (`carte_kpi`, `bar_chart`, `line_chart`,
+`table`, `matrix`, `slicer`, `donut`, `scatter`, `combo`), un skill chacun ; un test garde-fou vérifie que l'ensemble reste couvert, pour qu'un type
 produit par le LLM ne fasse jamais planter la génération.
 
 ## Validation
