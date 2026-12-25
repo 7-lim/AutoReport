@@ -57,3 +57,15 @@ obtenir_skill("table").visual_type   # "tableEx"
 Rien d'autre à modifier : `tests/test_skills.py` le vérifie, et
 `test_tous_les_types_de_la_spec_sont_generables` garantit que chaque valeur de
 `TypeVisuel` a son skill.
+
+## Skills de connaissance (`SKILL.md` seul)
+
+| Skill | Contenu |
+| --- | --- |
+| `dax_patterns` | Modèles DAX des mesures et colonnes calculées du dictionnaire ; un visuel référence une mesure par son nom d'affichage. |
+| `telecom_kpis` | KPIs du modèle (churn, ARPU, ancienneté, adoption) : définitions, vocabulaire du besoin, axes habituels, pièges des données. |
+| `theme_branding` | Thème de base `CY24SU10` (couleurs des séries et sémantiques) et règles de couleur ; charte d'entreprise à venir. |
+| `revue_rapport` | Grille de relecture : contenu, choix des visuels, titres, accessibilité. Base des contrôles du Critique (Phase 5). |
+
+Un `SKILL.md` ne cite que des clés du dictionnaire (texte entre backticks et
+exemples JSON) : `test_skill_md_ne_cite_que_des_cles_du_dictionnaire` le vérifie.

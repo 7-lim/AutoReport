@@ -187,3 +187,31 @@ def test_nouveau_skill_de_visuel_sans_changer_le_code(tmp_path, dico, monkeypatc
     )
     messages = [p.message for p in valider_spec(spec, dico).avertissements]
     assert "un visuel colonnes devrait avoir un axe" in messages
+
+
+# --------------------------------------------------------------------------- #
+# Le dictionnaire reste la source de verite : un SKILL.md ne cite que des cles
+# qui existent (texte entre backticks et exemples JSON)
+# --------------------------------------------------------------------------- #
+def _termes_hors_dictionnaire() -> set[str]:
+    from nlu.schema import Filtre, Operateur
+
+    termes = {nom for nom, _ in lister_skills()}
+    termes |= {o.value for o in Operateur} | {t.value for t in TypeVisuel}
+    termes |= set(Visualisation.model_fields) | set(Filtre.model_fields) | set(RapportSpec.model_fields)
+    termes |= {"card", "numerique_continu", "numerique_discret", "valider_spec", "definition_dax",
+               "id_client"}
+    return termes
+
+
+@pytest.mark.parametrize("nom", sorted(n for n, _ in lister_skills()))
+def test_skill_md_ne_cite_que_des_cles_du_dictionnaire(nom, dico):
+    import re
+
+    texte = charger_skill(nom)
+    cles = dico.mesure_keys() | dico.dimension_keys()
+    cites = set(re.findall(r"`([a-z][a-z0-9_]*)`", texte)) - _termes_hors_dictionnaire()
+    cites |= set(re.findall(r'"(?:axe|legende|champ)": "([^"]+)"', texte))
+    for liste in re.findall(r'"mesures": \[([^\]]*)\]', texte):
+        cites |= set(re.findall(r'"([^"]+)"', liste))
+    assert cites <= cles, f"{nom} : cles absentes du dictionnaire : {sorted(cites - cles)}"
