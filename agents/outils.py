@@ -15,11 +15,11 @@ from difflib import SequenceMatcher, get_close_matches
 from agents.etat import EtatAgent
 from nlu.dictionary import DataDictionary, Dimension, Mesure, normaliser
 from nlu.schema import Filtre, Operateur, TypeVisuel, Visualisation
+from skills import skills_visuels
 
 #: au-dela, un visuel de plus est refuse (la regle d'economie en demande 1 a 3)
 MAX_VISUELS = 4
 
-_VISUELS_AVEC_AXE = {TypeVisuel.BAR_CHART.value, TypeVisuel.LINE_CHART.value}
 _TYPES = [t.value for t in TypeVisuel]
 _OPERATEURS = [o.value for o in Operateur]
 
@@ -156,7 +156,8 @@ def ajouter_visuel(
     ]
     if not mesures:
         erreurs.append("ERREUR : au moins une mesure est requise")
-    if type in _VISUELS_AVEC_AXE and axe is None:
+    skill = skills_visuels().get(type)
+    if skill is not None and skill.axe_obligatoire and axe is None:
         erreurs.append(f"ERREUR : un {type} a besoin d'un axe (dimension)")
     if type == TypeVisuel.CARTE_KPI.value:
         if axe or legende:

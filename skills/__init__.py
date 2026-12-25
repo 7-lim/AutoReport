@@ -1,0 +1,183 @@
+"""Registre des skills : un dossier `skills/<nom>/` par savoir-faire.
+
+Contenu d'un dossier de skill :
+- `SKILL.md` (obligatoire) : en-tete `name` + `description` (une ligne), puis la
+  documentation lue par un agent (`charger_skill`) ;
+- `template.json` + `tool.py` (skills de visuel) : squelette PBIR du visuel et
+  module qui expose `construire(visualisation, contexte) -> dict` et
+  `valider(visualisation, dico) -> list[ProblemeValidation]`.
+
+Un dossier sans `SKILL.md` (ex. `_commun/`) n'est pas un skill. Le registre est
+lu une fois par processus ; les modules `tool.py` sont charges a ce moment-la,
+jamais a l'import de ce paquet (pas d'import circulaire avec `generator`).
+
+    from skills import lister_skills, charger_skill
+    lister_skills()            # [("bar_chart", "Comparer une mesure ..."), ...]
+    charger_skill("table")     # SKILL.md complet
+"""
+
+from __future__ import annotations
+
+import importlib.util
+from dataclasses import dataclass
+from functools import lru_cache
+from pathlib import Path
+from types import ModuleType
+from typing import Any
+
+DOSSIER_SKILLS = Path(__file__).resolve().parent
+
+FICHIER_DOC = "SKILL.md"
+FICHIER_TEMPLATE = "template.json"
+FICHIER_OUTIL = "tool.py"
+
+
+class SkillInconnu(LookupError):
+    """Nom de skill absent du registre."""
+
+
+class SkillInvalide(ValueError):
+    """Dossier de skill mal forme (en-tete, tool.py)."""
+
+
+@dataclass(frozen=True)
+class ContexteVisuel:
+    """Ce qu'il faut a un skill de visuel pour rendre son visual.json."""
+
+    dico: Any  # nlu.dictionary.DataDictionary
+    name: str
+    position: dict
+    binding: Any = None  # nlu.binding.Binding | None
+
+
+@dataclass(frozen=True)
+class Skill:
+    nom: str
+    description: str
+    dossier: Path
+    outil: ModuleType | None = None
+
+    @property
+    def est_visuel(self) -> bool:
+        return self.outil is not None
+
+    @property
+    def visual_type(self) -> str:
+        """visualType PBIR rendu par le skill (skills de visuel)."""
+        return str(self._outil().VISUAL_TYPE)
+
+    @property
+    def axe_obligatoire(self) -> bool:
+        return bool(getattr(self._outil(), "AXE_OBLIGATOIRE", False))
+
+    def documentation(self) -> str:
+        return (self.dossier / FICHIER_DOC).read_text(encoding="utf-8")
+
+    def construire(self, visualisation: Any, contexte: ContexteVisuel) -> dict:
+        return self._outil().construire(visualisation, contexte)
+
+    def valider(self, visualisation: Any, dico: Any) -> list:
+        return list(self._outil().valider(visualisation, dico))
+
+    def _outil(self) -> ModuleType:
+        if self.outil is None:
+            raise SkillInvalide(f"le skill {self.nom!r} n'a pas de {FICHIER_OUTIL}")
+        return self.outil
+
+
+def lire_entete(texte: str, *, source: str = FICHIER_DOC) -> dict[str, str]:
+    """En-tete `---` ... `---` d'un SKILL.md : une paire `cle: valeur` par ligne.
+
+    Seul le sous-ensemble utilise est lu (pas de YAML complet, pas de dependance)."""
+    lignes = texte.lstrip("\ufeff").splitlines()
+    if not lignes or lignes[0].strip() != "---":
+        raise SkillInvalide(f"{source} : en-tete '---' attendu en premiere ligne")
+    entete: dict[str, str] = {}
+    for ligne in lignes[1:]:
+        if ligne.strip() == "---":
+            return entete
+        if not ligne.strip():
+            continue
+        cle, sep, valeur = ligne.partition(":")
+        if not sep:
+            raise SkillInvalide(f"{source} : ligne d'en-tete sans ':' : {ligne!r}")
+        entete[cle.strip()] = valeur.strip().strip("'\"")
+    raise SkillInvalide(f"{source} : en-tete non ferme par '---'")
+
+
+def _charger_outil(dossier: Path, nom: str) -> ModuleType | None:
+    chemin = dossier / FICHIER_OUTIL
+    if not chemin.exists():
+        return None
+    spec = importlib.util.spec_from_file_location(f"skills.{nom}.tool", chemin)
+    if spec is None or spec.loader is None:  # pragma: no cover - chemin .py lisible
+        raise SkillInvalide(f"{chemin} : module illisible")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    for attendu in ("VISUAL_TYPE", "construire", "valider"):
+        if not hasattr(module, attendu):
+            raise SkillInvalide(f"{chemin} : {attendu} manquant")
+    return module
+
+
+def charger_registre(dossier: Path = DOSSIER_SKILLS) -> dict[str, Skill]:
+    """Tous les skills d'un dossier, par nom (ordre alphabetique)."""
+    registre: dict[str, Skill] = {}
+    for sous in sorted(p for p in dossier.iterdir() if p.is_dir()):
+        doc = sous / FICHIER_DOC
+        if not doc.exists():
+            continue
+        entete = lire_entete(doc.read_text(encoding="utf-8"), source=str(doc))
+        nom = entete.get("name", "")
+        description = entete.get("description", "")
+        if nom != sous.name:
+            raise SkillInvalide(f"{doc} : name {nom!r} different du dossier {sous.name!r}")
+        if not description:
+            raise SkillInvalide(f"{doc} : description vide")
+        registre[nom] = Skill(nom, description, sous, _charger_outil(sous, nom))
+    return registre
+
+
+@lru_cache(maxsize=1)
+def registre() -> dict[str, Skill]:
+    """Registre du paquet, lu une fois par processus."""
+    return charger_registre()
+
+
+def obtenir_skill(nom: str) -> Skill:
+    try:
+        return registre()[nom]
+    except KeyError:
+        raise SkillInconnu(
+            f"skill inconnu : {nom!r} (disponibles : {', '.join(registre())})"
+        ) from None
+
+
+def lister_skills() -> list[tuple[str, str]]:
+    """(nom, description) de chaque skill : ce qu'un agent voit avant d'en charger un."""
+    return [(s.nom, s.description) for s in registre().values()]
+
+
+def charger_skill(nom: str) -> str:
+    """SKILL.md complet d'un skill."""
+    return obtenir_skill(nom).documentation()
+
+
+def skills_visuels() -> dict[str, Skill]:
+    """Skills qui savent construire un visuel, par type de visuel de la spec."""
+    return {nom: s for nom, s in registre().items() if s.est_visuel}
+
+
+__all__ = [
+    "ContexteVisuel",
+    "Skill",
+    "SkillInconnu",
+    "SkillInvalide",
+    "charger_registre",
+    "charger_skill",
+    "lire_entete",
+    "lister_skills",
+    "obtenir_skill",
+    "registre",
+    "skills_visuels",
+]

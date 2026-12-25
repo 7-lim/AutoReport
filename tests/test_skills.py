@@ -1,0 +1,182 @@
+"""Registre des skills (skills/) : decouverte, en-tetes, skills de visuel."""
+
+from __future__ import annotations
+
+import json
+import shutil
+from pathlib import Path
+
+import pytest
+
+import skills
+from generator.visuals import construire_visuel
+from nlu.schema import RapportSpec, TypeVisuel, Visualisation
+from nlu.validation import valider_spec
+from skills import (
+    SkillInconnu,
+    SkillInvalide,
+    charger_registre,
+    charger_skill,
+    lire_entete,
+    lister_skills,
+    obtenir_skill,
+    skills_visuels,
+)
+
+VISUELS = {"bar_chart", "line_chart", "carte_kpi", "table"}
+
+
+# --------------------------------------------------------------------------- #
+# Registre du paquet
+# --------------------------------------------------------------------------- #
+def test_lister_skills_noms_et_descriptions():
+    liste = lister_skills()
+    assert {nom for nom, _ in liste} >= VISUELS
+    for nom, description in liste:
+        assert description and "\n" not in description, nom
+
+
+def test_chaque_type_de_visuel_a_son_skill():
+    visuels = skills_visuels()
+    assert {t.value for t in TypeVisuel} <= set(visuels)
+    for nom, skill in visuels.items():
+        template = json.loads((skill.dossier / "template.json").read_text(encoding="utf-8"))
+        assert template["visual"]["visualType"] == skill.visual_type, nom
+
+
+def test_axe_obligatoire_selon_le_skill():
+    assert obtenir_skill("bar_chart").axe_obligatoire
+    assert obtenir_skill("line_chart").axe_obligatoire
+    assert not obtenir_skill("carte_kpi").axe_obligatoire
+    assert not obtenir_skill("table").axe_obligatoire
+
+
+def test_charger_skill_renvoie_le_skill_md_complet():
+    texte = charger_skill("table")
+    assert texte.startswith("---\nname: table\n")
+    assert "## Quand l'utiliser" in texte and "## Pieges" in texte
+
+
+def test_skill_inconnu():
+    with pytest.raises(SkillInconnu, match="donut"):
+        charger_skill("donut")
+
+
+@pytest.mark.parametrize(
+    ("visuel", "attendus"),
+    [
+        (Visualisation(type="bar_chart", titre="t", mesures=["nb_clients"]),
+         [("axe", "un visuel bar_chart devrait avoir un axe")]),
+        (Visualisation(type="line_chart", titre="t", mesures=["nb_clients"], axe="contrat"), []),
+        (Visualisation(type="carte_kpi", titre="t", mesures=["nb_clients", "arpu"], axe="contrat"),
+         [("axe", "une carte_kpi ne devrait pas avoir d'axe"),
+          ("mesures", "une carte_kpi ne devrait porter qu'une seule mesure")]),
+        (Visualisation(type="table", titre="t", mesures=["nb_clients"]), []),
+    ],
+)
+def test_valider_du_skill_chemins_relatifs(visuel, attendus, dico):
+    problemes = obtenir_skill(visuel.type).valider(visuel, dico)
+    assert [(p.chemin, p.message) for p in problemes] == attendus
+
+
+def test_valider_spec_prefixe_le_chemin_du_visuel(dico):
+    spec = RapportSpec(
+        titre_rapport="T", reformulation="R", kpis=["nb_clients"], dimensions=[],
+        visualisations=[Visualisation(type="bar_chart", titre="t", mesures=["nb_clients"])],
+    )
+    chemins = [p.chemin for p in valider_spec(spec, dico).avertissements]
+    assert "visualisations[0].axe" in chemins
+
+
+# --------------------------------------------------------------------------- #
+# Dossiers de skills mal formes
+# --------------------------------------------------------------------------- #
+def _skill(dossier: Path, nom: str, entete: str, outil: str | None = None) -> Path:
+    sous = dossier / nom
+    sous.mkdir(parents=True)
+    (sous / "SKILL.md").write_text(entete + "\n# doc\n", encoding="utf-8")
+    if outil is not None:
+        (sous / "tool.py").write_text(outil, encoding="utf-8")
+    return sous
+
+
+def test_skill_de_connaissance_sans_outil(tmp_path):
+    _skill(tmp_path, "theme", "---\nname: theme\ndescription: Couleurs du theme.\n---")
+    (tmp_path / "_commun").mkdir()  # pas de SKILL.md : ignore
+    registre = charger_registre(tmp_path)
+    assert list(registre) == ["theme"]
+    assert not registre["theme"].est_visuel
+    with pytest.raises(SkillInvalide, match="tool.py"):
+        registre["theme"].visual_type
+
+
+@pytest.mark.parametrize(
+    ("entete", "message"),
+    [
+        ("name: x\ndescription: d", "premiere ligne"),
+        ("---\nname: x\ndescription: d", "non ferme"),
+        ("---\nname x\n---", "sans ':'"),
+    ],
+)
+def test_lire_entete_refuse(entete, message):
+    with pytest.raises(SkillInvalide, match=message):
+        lire_entete(entete)
+
+
+def test_lire_entete_guillemets_et_bom():
+    assert lire_entete('\ufeff---\nname: a\ndescription: "Une ligne."\n---\n') == {
+        "name": "a", "description": "Une ligne."
+    }
+
+
+def test_nom_different_du_dossier(tmp_path):
+    _skill(tmp_path, "theme", "---\nname: autre\ndescription: d\n---")
+    with pytest.raises(SkillInvalide, match="different du dossier"):
+        charger_registre(tmp_path)
+
+
+def test_description_vide(tmp_path):
+    _skill(tmp_path, "theme", "---\nname: theme\n---")
+    with pytest.raises(SkillInvalide, match="description vide"):
+        charger_registre(tmp_path)
+
+
+def test_outil_incomplet(tmp_path):
+    _skill(tmp_path, "donut", "---\nname: donut\ndescription: d\n---", "VISUAL_TYPE = 'donutChart'\n")
+    with pytest.raises(SkillInvalide, match="construire manquant"):
+        charger_registre(tmp_path)
+
+
+# --------------------------------------------------------------------------- #
+# Un nouveau type de visuel = un dossier, sans toucher a generator/ ni nlu/
+# --------------------------------------------------------------------------- #
+def test_nouveau_skill_de_visuel_sans_changer_le_code(tmp_path, dico, monkeypatch):
+    copie = tmp_path / "skills"
+    shutil.copytree(skills.DOSSIER_SKILLS, copie, ignore=shutil.ignore_patterns("__pycache__"))
+    nouveau = copie / "colonnes"
+    shutil.copytree(copie / "bar_chart", nouveau)
+    doc = (nouveau / "SKILL.md").read_text(encoding="utf-8")
+    (nouveau / "SKILL.md").write_text(doc.replace("name: bar_chart", "name: colonnes"), encoding="utf-8")
+    outil = (nouveau / "tool.py").read_text(encoding="utf-8")
+    (nouveau / "tool.py").write_text(outil.replace('"barChart"', '"columnChart"'), encoding="utf-8")
+    template = (nouveau / "template.json").read_text(encoding="utf-8")
+    (nouveau / "template.json").write_text(template.replace('"barChart"', '"columnChart"'), encoding="utf-8")
+
+    registre = {n: s for n, s in charger_registre(copie).items() if s.est_visuel}
+    monkeypatch.setattr("generator.visuals.skills_visuels", lambda: registre)
+    monkeypatch.setattr("nlu.validation.skills_visuels", lambda: registre)
+
+    # TypeVisuel n'a pas (encore) la valeur : model_construct contourne l'enum
+    visuel = Visualisation.model_construct(
+        type="colonnes", titre="Clients par contrat", mesures=["nb_clients"], axe=None, legende=None
+    )
+    rendu = construire_visuel(visuel, dico=dico, name="v01", position={"x": 0})
+    assert rendu["visual"]["visualType"] == "columnChart"
+    assert rendu["visual"]["query"]["queryState"]["Y"]["projections"]
+
+    spec = RapportSpec.model_construct(
+        titre_rapport="T", reformulation="R", kpis=["nb_clients"], dimensions=[],
+        filtres=[], visualisations=[visuel],
+    )
+    messages = [p.message for p in valider_spec(spec, dico).avertissements]
+    assert "un visuel colonnes devrait avoir un axe" in messages
