@@ -121,40 +121,54 @@ la question ou noter une hypothèse explicite.
 
 ## Phase 2 : mode agent (Concepteur + Critique)
 
-`python scripts/evaluer_agent.py --mode agent` (rejeu, enregistré le 2026-12-24,
+`python scripts/evaluer_agent.py --mode agent` (rejeu, enregistré le 2026-12-25,
 Groq `openai/gpt-oss-120b` pour les 32 requêtes) :
 
 | Mesure | Référence (pipeline) | Agent |
 | --- | --- | --- |
 | Spec valide / binding / PBIR | 10/10 / 10/10 / 10/10 | 10/10 / 10/10 / 10/10 |
-| Pertinence KPI / dim / visuel | 0.85 / 0.90 / 0.65 | **0.87 / 1.00** / 0.60 |
-| Appels LLM | 10 | 32 (2 à 4 par besoin) |
-| Boucles du Critique au-delà de la première | — | 0 |
+| Pertinence KPI / dim / visuel | 0.85 / 0.90 / 0.65 | **0.90 / 1.00 / 0.90** |
+| Appels LLM | 10 | 32 (2 à 4 par besoin, 8 pour 09) |
+| Boucles du Critique au-delà de la première | — | 0 (une boucle déclenchée en 09) |
+
+Le mode agent atteint la référence sur les 10 besoins (critère d'acceptation de la
+Phase 2).
 
 - Mieux : les dimensions sont toutes justes (02 prend `tranche_anciennete`), la vue
-  d'ensemble (10) donne enfin les 4 cartes KPI attendues, et les KPIs progressent.
-- Moins bien : le type de visuel (0.60). Le Concepteur ajoute une carte KPI en plus
-  des graphiques dans 8 besoins « X par Y » sur 9, et en 03 / 04 il met en carte une
-  mesure qui devait avoir son graphique. Cause probable : la méthode cite
-  `ajouter_cartes_kpi` avant `ajouter_visuel`. Correctif prévu : graphiques d'abord,
-  cartes seulement quand le besoin n'a pas d'axe d'analyse (vue d'ensemble, chiffres
-  clés). Toute modification des instructions invalide les enregistrements de l'agent :
-  le correctif sera évalué avec un nouvel enregistrement (environ 30 requêtes Groq).
+  d'ensemble (10) donne les 4 cartes KPI attendues, et le type de visuel passe de
+  0.65 à 0.90.
+- Restent : 03 (« analyse du churn ») n'ajoute pas le nombre de clients attendu ;
+  07 (« fidélité ») ne prend que le taux de résiliation, en barres au lieu d'une
+  courbe.
+- 09 : deux mesures sur deux axes donnent 4 graphiques ; le Critique demande d'en
+  garder 3 au plus, le Concepteur en retire deux puis le budget de 8 appels est
+  épuisé. La dernière spec valide est gardée (score 1.00), mais la boucle coûte
+  4 requêtes : une piste est de grouper les mesures d'un même axe dans un visuel.
+- Historique des instructions, évaluées chacune par un nouvel enregistrement :
+  1. 2026-12-24 : 0.87 / 1.00 / 0.60. Le Concepteur ajoutait une carte KPI à presque
+     tous les besoins « X par Y » (la méthode citait `ajouter_cartes_kpi` en premier).
+  2. Graphiques d'abord, cartes seulement sans axe d'analyse : 0.75 / 0.90 / 0.90.
+     Les cartes ne masquent plus les mesures oubliées : « charges mensuelles
+     moyennes » (04, trouvée par `rechercher_dictionnaire` puis pas utilisée),
+     « répartition / suivi des clients » (08, 09).
+  3. Mesures implicites (le nombre de clients quand le besoin parle des clients,
+     plusieurs mesures pour une notion large), utiliser la mesure trouvée par la
+     recherche, et `terminer` seulement quand chaque mesure a son visuel :
+     0.90 / 1.00 / 0.90.
 - Coût : sans appels d'outils parallèles chez Groq pour ce modèle, chaque appel
   d'outil est une requête. Un premier essai (titre par `definir_rapport`, une carte
   par appel) coûtait 3 à 8 requêtes et épuisait le budget de 8 sur la vue d'ensemble ;
   `ajouter_cartes_kpi` et le titre passé à `terminer` ramènent à 2 à 4.
-- Jetons : 66 479 en entrée, dont 43 520 servis depuis le cache de Groq (préfixe
-  identique d'une requête à l'autre : instructions et définitions d'outils), et 3 440
+- Jetons : 64 938 en entrée, dont 49 920 servis depuis le cache de Groq (préfixe
+  identique d'une requête à l'autre : instructions et définitions d'outils), et 3 672
   en sortie. Chez Groq, les jetons en cache ne comptent pas dans les limites : l'enregistrement
-  des 10 besoins pèse environ 26 000 jetons sur le quota journalier (200 000), soit
-  2 600 par rapport. La limite qui compte est celle des requêtes (100 par jour). Pour
+  des 10 besoins pèse environ 19 000 jetons sur le quota journalier (200 000), soit
+  moins de 2 000 par rapport. La limite qui compte est celle des requêtes (100 par jour). Pour
   garder le cache : ne rien mettre de variable (date, identifiant) dans les instructions,
   et laisser le besoin dans le message utilisateur, après le préfixe fixe. Le tableau
   et la section « Budget » de la trace affichent ces jetons.
-- Le Critique n'a relancé aucune boucle : les outils refusent déjà les clés inconnues
-  et les doublons, et aucune spec n'avait de dimension absente du modèle. Ses boucles
-  sont couvertes par les tests (`tests/test_agents.py`).
+- Le Critique est surtout un filet : les outils refusent déjà les clés inconnues et
+  les doublons. Ses boucles sont couvertes par les tests (`tests/test_agents.py`).
 
 ## Historique : mesures Gemini (août 2026)
 
