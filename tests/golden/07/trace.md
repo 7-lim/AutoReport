@@ -12,7 +12,7 @@
 ## Dimensions
 - Nombre de services souscrits [nombre_services]  ->  colonne `nombre_services`  [exact]
 
-## Filtres (a ajouter manuellement dans Power BI Desktop)
+## Filtres
 - (aucun)
 
 ## Visualisations

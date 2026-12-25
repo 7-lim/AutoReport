@@ -9,7 +9,15 @@ sous-dossier qui contient un `SKILL.md` ; les autres (ex. `__pycache__`) sont ig
 | `template.json` | Skill de visuel : squelette `visual.json` (mise en forme statique, `queryState` vide). |
 | `tool.py` | Skill de visuel : `VISUAL_TYPE`, `AXE_OBLIGATOIRE`, `construire(visualisation, contexte) -> dict` et `valider(visualisation, dico) -> list[ProblemeValidation]`. |
 
-Un skill de connaissance (sans visuel) n'a que son `SKILL.md`.
+Un skill de connaissance (sans visuel) n'a que son `SKILL.md`. Un skill outillé
+qui n'est pas un visuel a un `tool.py` sans `VISUAL_TYPE`, appelé via
+`obtenir_skill(nom).outil`.
+
+## Autres skills outillés
+
+| Skill | Rôle |
+| --- | --- |
+| `filtres_pbir` | Filtres de la spec → `filterConfig` de `report.json` (Categorical `In` / `Not In`, Advanced `Comparison` sur les dimensions numériques). Les filtres non traduisibles restent dans la trace. |
 
 ## Skills de visuel
 

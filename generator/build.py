@@ -12,6 +12,7 @@ import shutil
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
+from typing import Any
 
 from nlu.binding import Binding, reconcilier_dimensions
 from nlu.correction import ResultatCorrection, extraire_avec_correction, rendre_boucle_correction
@@ -19,6 +20,7 @@ from nlu.dictionary import DataDictionary, load_dictionary
 from nlu.extractor import ExtractionError, extraire_et_valider
 from nlu.schema import RapportSpec
 from nlu.validation import valider_spec
+from skills import obtenir_skill
 
 from generator.errors import GenerationError, GenerationVisuelError
 from generator.fields import entite, nom_reel_dimension, nom_reel_mesure
@@ -127,7 +129,12 @@ def generer_rapport(
     fichiers.append(_ecrire_json(dossier / "definition.pbir", definition_pbir(modele_nom)))
     fichiers.append(_ecrire_json(dossier / ".platform", platform_json(nom_rapport)))
     fichiers.append(_ecrire_json(dossier / "definition" / "version.json", version_json()))
-    fichiers.append(_ecrire_json(dossier / "definition" / "report.json", report_json()))
+    filtres = obtenir_skill("filtres_pbir").outil.construire_filtres(
+        list(spec.filtres), dico=dico, binding=binding
+    )
+    fichiers.append(
+        _ecrire_json(dossier / "definition" / "report.json", report_json(filtres.filtres))
+    )
 
     # -- page unique + visuels ------------------------------------
     page_name = slugifier(nom_rapport, defaut="page")
@@ -154,7 +161,7 @@ def generer_rapport(
     trace.write_text(
         _rendre_trace(
             spec, dico, nom_rapport, modele_nom, binding, visuels_info, fichiers, dossier,
-            correction, sections_trace,
+            correction, sections_trace, filtres,
         ),
         encoding="utf-8",
     )
@@ -267,7 +274,9 @@ def _rendre_trace(
     dossier: Path,
     correction: ResultatCorrection | None = None,
     sections_trace: list[str] | None = None,
+    filtres: Any = None,
 ) -> str:
+    """`filtres` : ResultatFiltres du skill filtres_pbir (filtres ecrits / manuels)."""
     entity = entite(dico)
     L: list[str] = []
     L.append(f"# Trace de generation - {nom_rapport}")
@@ -297,13 +306,20 @@ def _rendre_trace(
         L.append(f"- {libelle} [{champ}]  ->  colonne `{reel}`{methode}")
     L.append("")
 
-    L.append("## Filtres (a ajouter manuellement dans Power BI Desktop)")
+    L.append("## Filtres")
     if not spec.filtres:
         L.append("- (aucun)")
-    for f in spec.filtres:
+
+    def _filtre(f) -> str:
         d = dico.get_dimension(f.champ)
         op = _val(f.operateur)
-        L.append(f"- {(d.libelle if d else f.champ)}  {op}  {', '.join(f.valeurs) or '(sans valeur)'}")
+        return f"{(d.libelle if d else f.champ)}  {op}  {', '.join(f.valeurs) or '(sans valeur)'}"
+
+    for f in filtres.ecrits:
+        L.append(f"- {_filtre(f)}  ->  ecrit dans le rapport (filtre de niveau rapport)")
+    for m in filtres.manuels:
+        L.append(f"- {_filtre(m.filtre)}  ->  A AJOUTER MANUELLEMENT dans Power BI Desktop "
+                 f"({m.raison})")
     L.append("")
 
     L.append("## Visualisations")

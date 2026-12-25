@@ -12,7 +12,7 @@
 ## Dimensions
 - Type de contrat [contrat]  ->  colonne `contrat`  [exact]
 
-## Filtres (a ajouter manuellement dans Power BI Desktop)
+## Filtres
 - (aucun)
 
 ## Visualisations

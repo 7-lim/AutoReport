@@ -117,8 +117,9 @@ sémantique.
 
 La sortie contient un dossier `<Nom>.Report/` et une trace Markdown. La trace permet
 de vérifier les choix de l'IA et les fichiers produits avant ouverture dans Power BI.
-Les filtres sont actuellement conservés dans la trace et doivent être ajoutés
-manuellement dans Power BI.
+Les filtres de la spec sont écrits dans `report.json` (filtres de niveau rapport,
+skill `filtres_pbir`). Une comparaison sur une dimension non numérique reste dans
+la trace, à ajouter à la main, avec la raison.
 
 ## 3. Rôle des dossiers
 
@@ -230,7 +231,8 @@ Pour ouvrir le résultat, placer `<Nom>.Report/` à côté de
 ## 6. Limites actuelles
 
 - Une seule page est générée par rapport.
-- Les filtres sont listés dans la trace mais pas encore écrits en PBIR.
+- Les comparaisons (`superieur`, `inferieur`, `entre`) ne sont écrites que sur des
+  dimensions numériques ; les autres restent à ajouter à la main (trace).
 - Le modèle sémantique et ses connexions sont préparés manuellement dans Power BI.
 - La publication Power BI Service est hors périmètre de la licence actuelle.
 - Les schémas PBIR évoluent encore ; la validation et l'ouverture dans Power BI

@@ -11,7 +11,7 @@
 ## Dimensions
 - Anciennete (mois) [anciennete_mois]  ->  colonne `anciennete_mois`  [exact]
 
-## Filtres (a ajouter manuellement dans Power BI Desktop)
+## Filtres
 - (aucun)
 
 ## Visualisations

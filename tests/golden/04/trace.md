@@ -12,7 +12,7 @@
 ## Dimensions
 - Type de connexion internet [service_internet]  ->  colonne `service_internet`  [exact]
 
-## Filtres (a ajouter manuellement dans Power BI Desktop)
+## Filtres
 - (aucun)
 
 ## Visualisations

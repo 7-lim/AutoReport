@@ -12,7 +12,7 @@
 - A des personnes a charge [personnes_a_charge]  ->  colonne `personnes_a_charge`  [exact]
 - A un partenaire [partenaire]  ->  colonne `partenaire`  [exact]
 
-## Filtres (a ajouter manuellement dans Power BI Desktop)
+## Filtres
 - (aucun)
 
 ## Visualisations

@@ -13,7 +13,7 @@
 ## Dimensions
 - Mode de paiement [mode_paiement]  ->  colonne `mode_paiement`  [exact]
 
-## Filtres (a ajouter manuellement dans Power BI Desktop)
+## Filtres
 - (aucun)
 
 ## Visualisations
