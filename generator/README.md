@@ -42,7 +42,7 @@ Puis : placer `out/<Nom>.Report/` à côté de `<modèle>.SemanticModel/`, et ou
 | `names.py` | slugs conformes `[a-zA-Z0-9_-]`, uniques ; nom == nom de dossier |
 | `layout.py` | placement 1280×720 : cartes en haut, grille 2 colonnes dessous |
 | `fields.py` | projections PBIR (Column / Measure) + résolution des noms réels |
-| `visuals.py` | `construire_visuel()` : template `templates/*.json` + query |
+| `visuals.py` | `construire_visuel()` : délègue au skill du type de visuel (`skills/<type>/`) |
 | `report_files.py` | `definition.pbir`, `version.json`, `report.json`, `pages.json`, `page.json`, `.platform` |
 | `build.py` | orchestration : `generer_rapport()`, `generer_depuis_besoin()`, trace |
 

@@ -20,7 +20,7 @@ Besoin métier en français
   binding : concepts canoniques -> noms réels du modèle
           |
           v
-  generator/ + templates/
+  generator/ + skills/ (un skill par type de visuel)
           |
           v
   <Nom>.Report/ + <Nom>.trace.md
@@ -30,7 +30,7 @@ Besoin métier en français
 ```
 
 Le dictionnaire de données est le point de couplage avec un dataset. Les prompts,
-les validations, les templates et le générateur restent génériques. Pour changer de
+les validations, les skills et le générateur restent génériques. Pour changer de
 dataset, il faut donc principalement remplacer ou reconstruire le dictionnaire,
 puis fournir les vrais noms de champs du modèle lors de la génération.
 
@@ -129,7 +129,7 @@ manuellement dans Power BI.
 | `dictionary_builder/` | Construction et contrôle de dictionnaires depuis TMDL ou CSV. |
 | `nlu/` | Compréhension du langage naturel, validation et réconciliation. |
 | `agents/` | Mode agent : orchestrateur, Concepteur (outils) et Critique. |
-| `templates/` | Squelettes JSON des visuels PBIR. |
+| `skills/` | Registre des skills : un dossier par type de visuel (`SKILL.md`, `template.json`, `tool.py`). |
 | `generator/` | Assemblage des pages, visuels et métadonnées PBIR. |
 | `scripts/` | Conversion, validation, scoring et vérifications de bout en bout. |
 | `tests/` | Tests unitaires, fixtures métier et contrôles de génération. |
@@ -170,7 +170,9 @@ artefacts applicatifs à versionner. Le fichier `.env` ne doit jamais être comm
 
 ### Génération PBIR
 
-- `templates/*.json` sont les squelettes de visuels paramétrables.
+- `skills/<type>/` : un skill par type de visuel. `SKILL.md` (documentation lue par
+  un agent), `template.json` (squelette PBIR) et `tool.py` (`construire`, `valider`).
+  `skills/__init__.py` est le registre (`lister_skills`, `charger_skill`).
 - `generator/fields.py` construit les projections de colonnes et mesures.
 - `generator/visuals.py` transforme une visualisation de la spec en JSON PBIR.
 - `generator/layout.py` calcule la disposition de la page.

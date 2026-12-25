@@ -1,21 +1,50 @@
-# `templates/` — templates PBIR paramétrables
+# `skills/` — registre des skills
 
-Un fichier `visual.json` squelette par type de visuel supporté :
+Un dossier par savoir-faire. Le registre (`skills/__init__.py`) découvre tout
+sous-dossier qui contient un `SKILL.md` ; les autres (ex. `__pycache__`) sont ignorés.
 
-| Fichier | `visualType` PBIR | Rôles de données |
+| Fichier | Rôle |
+| --- | --- |
+| `SKILL.md` | En-tête `name` (= nom du dossier) + `description` (une ligne), puis : quand l'utiliser, rôles des champs, pièges, exemples. C'est ce qu'un agent lit avec `charger_skill(nom)`. |
+| `template.json` | Skill de visuel : squelette `visual.json` (mise en forme statique, `queryState` vide). |
+| `tool.py` | Skill de visuel : `VISUAL_TYPE`, `AXE_OBLIGATOIRE`, `construire(visualisation, contexte) -> dict` et `valider(visualisation, dico) -> list[ProblemeValidation]`. |
+
+Un skill de connaissance (sans visuel) n'a que son `SKILL.md`.
+
+## Skills de visuel
+
+| Skill | `visualType` PBIR | Rôles de données |
 | --- | --- | --- |
-| `carte_kpi.json` | `card` | `Values` (mesures) |
-| `bar_chart.json` | `barChart` | `Category` (colonne) + `Y` (mesures) + `Series` optionnel |
-| `line_chart.json` | `lineChart` | `Category` (colonne) + `Y` (mesures) + `Series` optionnel |
-| `table.json` | `tableEx` | `Values` : colonnes (`axe`, `legende`) puis mesures |
+| `carte_kpi` | `card` | `Values` (une mesure) |
+| `bar_chart` | `barChart` | `Category` (axe) + `Y` (mesures) + `Series` (légende) optionnel |
+| `line_chart` | `lineChart` | `Category` (axe) + `Y` (mesures) + `Series` (légende) optionnel |
+| `table` | `tableEx` | `Values` : colonnes (`axe`, `legende`) puis mesures |
 
-Chaque valeur de `TypeVisuel` (schéma NLU) **doit** avoir son template ici : un test
-(`test_tous_les_types_de_la_spec_sont_generables`) le garantit.
+- `generator/visuals.py::construire_visuel()` choisit le skill du type de visuel et
+  lui passe un `ContexteVisuel` (dictionnaire, `name`, `position`, binding).
+- `nlu/validation.py` ajoute les contrôles de `valider()` à ceux de `valider_spec`
+  (chemins relatifs au visuel, préfixés par `visualisations[i]`).
+- `agents/outils.py` refuse un visuel sans axe si `AXE_OBLIGATOIRE`.
+- Les briques communes (template, query triée par la première mesure, titre) sont
+  dans `skills/_commun.py`. Tout champ injecté est un nom **réel** du modèle
+  (résolu via le dictionnaire et, si fourni, `nlu.binding`), jamais codé en dur.
+- Schéma cible : `visualContainer/2.4.0` (voir `generator/schemas.py`).
 
-Chaque template contient la mise en forme statique (titre affiché, bordure) et un
-`queryState` vide. `generator/visuals.py::construire_visuel()` le charge, y injecte
-le `name`, la `position`, le `visualType`, les projections de champs et le titre.
+## API
 
-Schéma cible : `visualContainer/2.4.0` (voir `generator/schemas.py`). Tout champ
-injecté est un nom **réel** du modèle (résolu via le dictionnaire et, si fourni,
-`nlu.binding`) — jamais de champ codé en dur sans validation.
+```python
+from skills import lister_skills, charger_skill, obtenir_skill, skills_visuels
+
+lister_skills()                 # [(nom, description), ...]
+charger_skill("bar_chart")      # SKILL.md complet
+obtenir_skill("table").visual_type   # "tableEx"
+```
+
+## Ajouter un type de visuel
+
+1. Créer `skills/<nom>/` avec `SKILL.md`, `template.json` et `tool.py`.
+2. Ajouter `<nom>` à l'enum `TypeVisuel` (`nlu/schema.py`).
+
+Rien d'autre à modifier : `tests/test_skills.py` le vérifie, et
+`test_tous_les_types_de_la_spec_sont_generables` garantit que chaque valeur de
+`TypeVisuel` a son skill.
