@@ -4,8 +4,10 @@ Contenu d'un dossier de skill :
 - `SKILL.md` (obligatoire) : en-tete `name` + `description` (une ligne), puis la
   documentation lue par un agent (`charger_skill`) ;
 - `template.json` + `tool.py` (skills de visuel) : squelette PBIR du visuel et
-  module qui expose `construire(visualisation, contexte) -> dict` et
-  `valider(visualisation, dico) -> list[ProblemeValidation]`.
+  module qui expose `VISUAL_TYPE`, `construire(visualisation, contexte) -> dict` et
+  `valider(visualisation, dico) -> list[ProblemeValidation]` ;
+- `tool.py` seul (autres skills outilles, ex. `filtres_pbir`) : fonctions propres
+  au skill, appelees via `obtenir_skill(nom).outil`.
 
 Un dossier sans `SKILL.md` (ex. `_commun/`) n'est pas un skill. Le registre est
 lu une fois par processus ; les modules `tool.py` sont charges a ce moment-la,
@@ -18,7 +20,9 @@ jamais a l'import de ce paquet (pas d'import circulaire avec `generator`).
 
 from __future__ import annotations
 
+import hashlib
 import importlib.util
+import sys
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
@@ -59,7 +63,7 @@ class Skill:
 
     @property
     def est_visuel(self) -> bool:
-        return self.outil is not None
+        return self.outil is not None and hasattr(self.outil, "VISUAL_TYPE")
 
     @property
     def visual_type(self) -> str:
@@ -80,8 +84,9 @@ class Skill:
         return list(self._outil().valider(visualisation, dico))
 
     def _outil(self) -> ModuleType:
-        if self.outil is None:
-            raise SkillInvalide(f"le skill {self.nom!r} n'a pas de {FICHIER_OUTIL}")
+        if not self.est_visuel:
+            raise SkillInvalide(f"le skill {self.nom!r} n'est pas un skill de visuel")
+        assert self.outil is not None
         return self.outil
 
 
@@ -109,14 +114,27 @@ def _charger_outil(dossier: Path, nom: str) -> ModuleType | None:
     chemin = dossier / FICHIER_OUTIL
     if not chemin.exists():
         return None
-    spec = importlib.util.spec_from_file_location(f"skills.{nom}.tool", chemin)
+    # nom de module unique par dossier de skills (un dossier de test ne remplace pas
+    # le module du paquet) ; enregistre dans sys.modules, comme un import normal
+    # (necessaire aux dataclasses du module)
+    if dossier.parent == DOSSIER_SKILLS:
+        nom_module = f"skills.{nom}.tool"
+    else:
+        nom_module = f"skills_{hashlib.sha1(str(dossier).encode()).hexdigest()[:10]}.{nom}.tool"
+    spec = importlib.util.spec_from_file_location(nom_module, chemin)
     if spec is None or spec.loader is None:  # pragma: no cover - chemin .py lisible
         raise SkillInvalide(f"{chemin} : module illisible")
     module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    for attendu in ("VISUAL_TYPE", "construire", "valider"):
-        if not hasattr(module, attendu):
-            raise SkillInvalide(f"{chemin} : {attendu} manquant")
+    sys.modules[nom_module] = module
+    try:
+        spec.loader.exec_module(module)
+    except BaseException:
+        del sys.modules[nom_module]
+        raise
+    if hasattr(module, "VISUAL_TYPE"):
+        for attendu in ("construire", "valider"):
+            if not hasattr(module, attendu):
+                raise SkillInvalide(f"{chemin} : {attendu} manquant")
     return module
 
 

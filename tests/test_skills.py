@@ -106,8 +106,15 @@ def test_skill_de_connaissance_sans_outil(tmp_path):
     registre = charger_registre(tmp_path)
     assert list(registre) == ["theme"]
     assert not registre["theme"].est_visuel
-    with pytest.raises(SkillInvalide, match="tool.py"):
+    with pytest.raises(SkillInvalide, match="pas un skill de visuel"):
         registre["theme"].visual_type
+
+
+def test_skill_outille_non_visuel(tmp_path):
+    _skill(tmp_path, "aide", "---\nname: aide\ndescription: d\n---", "def calculer():\n    return 42\n")
+    skill = charger_registre(tmp_path)["aide"]
+    assert not skill.est_visuel
+    assert skill.outil.calculer() == 42
 
 
 @pytest.mark.parametrize(
