@@ -40,6 +40,8 @@ METHODE (outils) - chaque appel d'outil coute un appel au LLM et le budget est b
    chiffres cles), ajouter_cartes_kpi pour toutes les cartes en un seul appel.
    ajouter_filtre si le besoin restreint la population (valeurs : valeurs_dimension).
 3. Si un outil repond ERREUR, corrige-toi avec l'appel suivant.
+   Si le type de visuel ou une notion metier reste incertain, charger_skill(nom) pour
+   le detail d'un SKILL DISPONIBLE ; seulement en cas de doute (un appel de plus).
 4. Quand chaque mesure reperee a son visuel, appelle terminer(titre, reformulation).
    N'appelle retirer_visuel que pour corriger une ERREUR ou un RETOUR DU CRITIQUE.
 """
@@ -74,6 +76,8 @@ REGLES STRICTES
 def instructions(dico: DataDictionary) -> str:
     return (
         f"{ROLE}\n{METHODE}\n{REGLES}\n"
+        "SKILLS DISPONIBLES (detail : charger_skill) :\n"
+        f"{outils.liste_skills(outils.skills_concepteur())}\n\n"
         "INDEX DU DICTIONNAIRE (source de verite) :\n"
         f"{outils.index_compact(dico)}\n"
     )
@@ -126,6 +130,19 @@ def creer_concepteur() -> Any:
         ctx.deps.etat.noter(AGENT, f"rechercher_dictionnaire({requete!r})",
                             ", ".join(cles) or "aucun resultat")
         return resultats
+
+    @agent.tool(sequential=True)
+    def charger_skill(ctx: RunContext[ContexteConcepteur], nom: str) -> str:
+        """Documentation complete d'un skill (SKILLS DISPONIBLES) : quand l'utiliser,
+        roles des champs, pieges, exemples.
+
+        Args:
+            nom: nom du skill, par exemple "scatter" ou "choix_visuel".
+        """
+        texte = outils.charger_skill(nom)
+        resultat = texte if texte.startswith("ERREUR") else f"{len(texte)} caracteres"
+        ctx.deps.etat.noter(AGENT, f"charger_skill({nom!r})", _court(resultat))
+        return texte
 
     @agent.tool(sequential=True)
     def valeurs_dimension(ctx: RunContext[ContexteConcepteur], champ: str) -> dict | str:

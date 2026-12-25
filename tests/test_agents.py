@@ -390,3 +390,35 @@ def test_texte_libre_du_llm_est_refuse_puis_corrige(llm_scripte, dico):
     llm_scripte([TextPart("Voici le rapport.")], CONSTRUCTION + TERMINER)
     res = orchestrer(BESOIN, dico=dico, settings=_settings())
     assert res.ok and res.appels == 2
+
+
+# --------------------------------------------------------------------------- #
+# charger_skill : le Concepteur lit un SKILL.md en cas de doute
+# --------------------------------------------------------------------------- #
+def test_instructions_listent_les_skills_de_conception(dico):
+    texte = instructions(dico)
+    assert "SKILLS DISPONIBLES" in texte
+    ligne_visuels = next(l for l in texte.splitlines() if l.startswith("- visuels : "))
+    ligne_guides = next(l for l in texte.splitlines() if l.startswith("- guides : "))
+    assert "scatter" in ligne_visuels and "choix_visuel" in ligne_guides
+    assert "mise_en_page" not in ligne_guides and "theme_branding" not in ligne_guides
+
+
+def test_charger_skill_outil(dico):
+    assert outils.charger_skill("donut").startswith("---\nname: donut\n")
+    erreur = outils.charger_skill("mise_en_page")
+    assert erreur.startswith("ERREUR : skill inconnu 'mise_en_page'") and "scatter" in erreur
+
+
+def test_agent_charge_un_skill_puis_construit(llm_scripte, dico):
+    retours = []
+
+    def apres_skill(messages, info):
+        retours.extend(_retours(messages))
+        return CONSTRUCTION + TERMINER
+
+    llm_scripte([ToolCallPart(tool_name="charger_skill", args={"nom": "bar_chart"})], apres_skill)
+    res = orchestrer(BESOIN, dico=dico, settings=_settings())
+    assert res.ok and res.appels == 2
+    assert any(r.startswith("---\nname: bar_chart\n") for r in retours)
+    assert any("charger_skill('bar_chart')" in e.outil for e in res.etat.evenements)

@@ -81,7 +81,8 @@ le défaut) :
 - `agents/concepteur.py` est un agent Pydantic AI. Il reçoit le besoin et un index
   compact du dictionnaire (clés et libellés, environ 1 500 caractères), et construit la
   spec par outils (`agents/outils.py`) : `rechercher_dictionnaire`,
-  `valeurs_dimension`, `ajouter_visuel`, `ajouter_cartes_kpi` (toutes les cartes en un
+  `valeurs_dimension`, `charger_skill` (le `SKILL.md` d'un skill, en cas de doute ;
+  ses instructions listent les noms des skills de conception), `ajouter_visuel`, `ajouter_cartes_kpi` (toutes les cartes en un
   appel), `retirer_visuel`, `ajouter_filtre`, `retirer_filtre`, puis
   `terminer(titre, reformulation)`. Chaque outil vérifie les clés
   contre le dictionnaire et renvoie une erreur lisible avec les clés proches ;
