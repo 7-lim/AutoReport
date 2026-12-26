@@ -188,13 +188,15 @@ def generer_depuis_besoin(
     mode: str = "pipeline",
     valideur_pbir: Valideur | None = None,
     demander: Any = None,
+    revue_llm: bool = True,
 ) -> RapportGenere:
     """Chaine complete : besoin metier FR -> extraction -> validation -> rapport PBIR.
 
     `mode` : "pipeline" (une extraction, chemin historique) ou "agent"
-    (Concepteur + Critique, `agents/`). En mode agent, `max_tours` borne les
+    (Analyste, Concepteur + Critique, `agents/`). En mode agent, `max_tours` borne les
     boucles Concepteur -> Critique et `valideur_pbir` sert a la Critique ;
-    `demander` pose les questions de l'Analyste (sinon : hypotheses explicites).
+    `demander` pose les questions de l'Analyste (sinon : hypotheses explicites) ;
+    `revue_llm` : revue LLM du Critique apres ses controles deterministes.
     `corriger` (mode pipeline) : boucle d'auto-correction (le LLM corrige sa spec
     tant qu'elle a des erreurs ou des dimensions absentes du modele), au plus
     `max_tours` tours.
@@ -204,7 +206,7 @@ def generer_depuis_besoin(
         return _generer_par_agent(
             description, dico=dico, sortie=sortie, nom_rapport=nom_rapport,
             modele_nom=modele_nom, champs_modele=champs_modele, max_boucles=max_tours,
-            valideur_pbir=valideur_pbir, demander=demander,
+            valideur_pbir=valideur_pbir, demander=demander, revue_llm=revue_llm,
         )
     if mode != "pipeline":
         raise GenerationError(f"mode inconnu : {mode!r} (pipeline ou agent)")
@@ -249,13 +251,14 @@ def _generer_par_agent(
     max_boucles: int,
     valideur_pbir: Valideur | None,
     demander: Any = None,
+    revue_llm: bool = True,
 ) -> RapportGenere:
     from agents import orchestrer, rendre_trace_agent
 
     try:
         resultat = orchestrer(
             description, dico=dico, champs_reels=champs_modele, max_boucles=max_boucles,
-            valideur_pbir=valideur_pbir, demander=demander,
+            valideur_pbir=valideur_pbir, demander=demander, revue=revue_llm,
         )
     except ExtractionError as exc:  # AgentError comprise
         raise GenerationError(str(exc)) from exc

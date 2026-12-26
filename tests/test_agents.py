@@ -23,9 +23,9 @@ BESOIN = FIXTURE_1["description_metier"]
 ATTENDUE = RapportSpec.model_validate(FIXTURE_1["spec_attendu"])
 CHAMPS = champs_depuis_source(FIXTURES_DIR / "champs_modele_telco.txt")
 
-#: Concepteur + Critique seuls : le script d'appels ne compte pas l'Analyste
-#: (couvert par tests/test_analyste.py)
-_orch = functools.partial(orchestrer, analyser=False)
+#: Concepteur + Critique deterministe seuls : le script d'appels ne compte ni
+#: l'Analyste (tests/test_analyste.py) ni la revue LLM (tests/test_revue.py)
+_orch = functools.partial(orchestrer, analyser=False, revue=False)
 
 
 def _settings(**kw) -> Settings:

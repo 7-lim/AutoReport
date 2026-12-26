@@ -14,7 +14,7 @@ from difflib import SequenceMatcher, get_close_matches
 
 from agents.etat import EtatAgent
 from nlu.dictionary import DataDictionary, Dimension, Mesure, normaliser
-from nlu.schema import Filtre, Operateur, TypeVisuel, Visualisation
+from nlu.schema import Filtre, Operateur, RapportSpec, TypeVisuel, Visualisation
 from skills import SkillInconnu, lister_skills, skills_visuels
 from skills import charger_skill as _lire_skill
 
@@ -277,9 +277,22 @@ def retirer_filtre(etat: EtatAgent, numero: int) -> str:
 
 def resume_brouillon(etat: EtatAgent) -> str:
     """Etat courant du brouillon, lisible par le LLM (retour du Critique)."""
-    lignes = [f"titre : {etat.titre_rapport!r}"]
-    for i, v in enumerate(etat.visualisations, start=1):
+    return _resume(etat.titre_rapport, etat.visualisations, etat.filtres)
+
+
+def resume_spec(spec: RapportSpec) -> str:
+    """Spec terminee, lisible par le LLM (revue du Critique), au meme format."""
+    return _resume(spec.titre_rapport, spec.visualisations, spec.filtres)
+
+
+def _resume(titre: str, visualisations: list[Visualisation], filtres: list[Filtre]) -> str:
+    lignes = [f"titre : {titre!r}"]
+    for i, v in enumerate(visualisations, start=1):
         lignes.append(f"visuel {i} : {_resume_visuel(v)} - {v.titre!r}")
-    for i, f in enumerate(etat.filtres, start=1):
-        lignes.append(f"filtre {i} : {f.champ} {f.operateur} {'/'.join(f.valeurs)}")
+    for i, f in enumerate(filtres, start=1):
+        lignes.append(f"filtre {i} : {f.champ} {_val(f.operateur)} {'/'.join(f.valeurs)}")
     return "\n".join(lignes)
+
+
+def _val(x: object) -> str:
+    return str(getattr(x, "value", x))

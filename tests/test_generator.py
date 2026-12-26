@@ -304,9 +304,10 @@ def test_sans_corriger_une_spec_invalide_echoue(tmp_path, llm_simule, monkeypatc
 # --------------------------------------------------------------------------- #
 # Mode agent (--mode agent)
 # --------------------------------------------------------------------------- #
-def _concepteur_scripte(llm_scripte, monkeypatch, fixture: dict, analyse: list) -> list[str]:
-    """L'Analyste repond `analyse`, puis le Concepteur reconstruit la spec attendue
-    en une requete."""
+def _concepteur_scripte(llm_scripte, monkeypatch, fixture: dict, analyse: list,
+                        revue: list) -> list[str]:
+    """L'Analyste repond `analyse`, le Concepteur reconstruit la spec attendue en une
+    requete, puis la revue du Critique repond `revue`."""
     from pydantic_ai.messages import ToolCallPart
 
     monkeypatch.setenv("GROQ_API_KEY", "cle-de-test")
@@ -320,21 +321,23 @@ def _concepteur_scripte(llm_scripte, monkeypatch, fixture: dict, analyse: list) 
         parts.append(ToolCallPart("ajouter_visuel", args))
     parts.append(ToolCallPart("terminer", {"titre": spec["titre_rapport"],
                                            "reformulation": spec["reformulation"]}))
-    return llm_scripte(analyse, parts)
+    return llm_scripte(analyse, parts, revue)
 
 
 def test_mode_agent_ecrit_les_etapes_dans_la_trace(tmp_path, llm_scripte, monkeypatch,
-                                                    fixtures_metier, reponse_analyste):
+                                                    fixtures_metier, reponse_analyste,
+                                                    reponse_revue):
     from generator.__main__ import main
 
     analyse = reponse_analyste(
         mesures=["taux_resiliation", "arpu"], axes=["contrat"],
         ambiguites=[{"question": "Quel revenu montrer ?", "options": ["arpu", "revenu_total"],
                      "hypothese": "arpu"}])
-    appels = _concepteur_scripte(llm_scripte, monkeypatch, fixtures_metier[0], analyse)
+    appels = _concepteur_scripte(llm_scripte, monkeypatch, fixtures_metier[0], analyse,
+                                 reponse_revue())
     code = main(["--fixture", "1", "--sortie", str(tmp_path), "--nom", "f1",
                  "--mode", "agent", "--sans-schemas-pbir", "--sans-questions"])
-    assert code == 0 and len(appels) == 2
+    assert code == 0 and len(appels) == 3
     trace = (tmp_path / "f1.trace.md").read_text(encoding="utf-8")
     assert "## Hypothèses\n- Quel revenu montrer ? -> arpu (Revenu mensuel moyen)" in trace
     assert "analyste · analyser_besoin → mesures : taux_resiliation, arpu ; axes : contrat" in trace
@@ -342,7 +345,8 @@ def test_mode_agent_ecrit_les_etapes_dans_la_trace(tmp_path, llm_scripte, monkey
     assert "concepteur · rechercher_dictionnaire" in trace
     assert "critique · " in trace
     assert "## Boucles de correction" in trace and "## Budget" in trace
-    assert "- Appels LLM : 2 / 8" in trace
+    assert "- Appels LLM : 3 / 8" in trace
+    assert "critique · revue_llm → ok, rien a corriger" in trace
     assert trace.index("## Visualisations") < trace.index("## Étapes de l'agent")
     assert trace.index("## Budget") < trace.index("## Fichiers generes")
     assert len(list((tmp_path / "f1.Report").rglob("visual.json"))) == 2

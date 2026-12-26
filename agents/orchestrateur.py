@@ -1,7 +1,8 @@
 """Orchestrateur : enchaine Analyste, Concepteur et Critique, tient l'etat et les limites.
 
     Analyste (un appel LLM ; questions ou hypotheses)
-    -> Concepteur (LLM + outils) -> Critique (controles deterministes)
+    -> Concepteur (LLM + outils) -> Critique (controles deterministes,
+       puis une seule revue LLM quand ils passent)
         -> correctifs ? le Concepteur reprend la meme conversation avec eux
     Arret : la Critique ne trouve plus rien, 3 boucles, budget d'appels epuise,
     ou spec inchangee apres correctifs.
@@ -16,7 +17,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 
 from agents import analyste, concepteur
-from agents.critique import ResultatCritique, ValideurPbir, critiquer
+from agents.critique import ResultatCritique, ValideurPbir, critiquer, revue_llm
 from agents.etat import BoucleCritique, EtatAgent
 from agents.outils import resume_brouillon
 from nlu import llm
@@ -28,6 +29,8 @@ from nlu.schema import RapportSpec
 
 AGENT = "orchestrateur"
 MAX_BOUCLES_DEFAUT = 3
+#: appels restants requis pour la revue LLM : la revue, puis une boucle de correction
+APPELS_REVUE = 2
 
 ARRET_SUCCES = "succes"
 ARRET_MAX_BOUCLES = "max_boucles"
@@ -114,11 +117,14 @@ def orchestrer(
     valideur_pbir: ValideurPbir | None = None,
     analyser: bool = True,
     demander: analyste.Demander | None = None,
+    revue: bool = True,
 ) -> ResultatAgent:
     """Execute l'agent sur un besoin. Leve AgentError si aucune spec n'est produite.
 
     `analyser` : passe d'abord par l'Analyste (un appel LLM). `demander` : pose ses
     questions a l'utilisateur ; sans lui, chaque ambiguite devient une hypothese.
+    `revue` : une revue LLM du Critique quand les controles deterministes passent
+    (une fois, s'il reste de quoi appliquer ses correctifs).
     """
     if not besoin or not besoin.strip():
         raise AgentError("Description metier vide.")
@@ -144,6 +150,7 @@ def orchestrer(
     arret = ARRET_MAX_BOUCLES
     erreur_llm: str | None = None
     spec_precedente: RapportSpec | None = None
+    revue_faite = not revue
 
     for numero in range(1, max_boucles + 1):
         depart = etat.model_copy(deep=True)
@@ -181,11 +188,23 @@ def orchestrer(
 
         critique = critiquer(spec, dico, champs_reels=champs_reels, valideur_pbir=valideur_pbir,
                              analyse=etat.analyse)
+        etat.noter("critique", " + ".join(critique.controles),
+                   "ok" if critique.ok else f"{len(critique.correctifs)} correctif(s)")
+        if critique.ok and not revue_faite:
+            revue_faite = True
+            reste = _appels_restants(session)
+            if numero >= max_boucles:
+                etat.noter("critique", "revue_llm", "non faite : derniere boucle")
+            elif reste < APPELS_REVUE:
+                etat.noter("critique", "revue_llm",
+                           f"non faite : {reste} appel(s) restant(s), {APPELS_REVUE} requis")
+            else:
+                modele = _revue(etat, spec, dico, settings, session, critique)
+                if modele:
+                    autres_appels.append(("revue", modele))
         boucle.correctifs = list(critique.correctifs)
         boucle.origines = list(critique.origines)
         etat.boucles.append(boucle)
-        etat.noter("critique", " + ".join(critique.controles),
-                   "ok" if critique.ok else f"{len(critique.correctifs)} correctif(s)")
 
         if critique.ok:
             arret = ARRET_SUCCES
@@ -213,6 +232,51 @@ def orchestrer(
         erreur_llm=erreur_llm,
         autres_appels=autres_appels,
     )
+
+
+def _appels_restants(session: llm.SessionLLM) -> float:
+    if not session.max_appels:
+        return float("inf")
+    return session.max_appels - session.appels
+
+
+def _nom_modele(trace_appel: dict) -> str | None:
+    if not trace_appel.get("modele"):
+        return None
+    return f"{trace_appel.get('fournisseur')}:{trace_appel['modele']}"
+
+
+def _revue(
+    etat: EtatAgent,
+    spec: RapportSpec,
+    dico: DataDictionary,
+    settings: Settings,
+    session: llm.SessionLLM,
+    critique: ResultatCritique,
+) -> str | None:
+    """Revue LLM du Critique ; ses correctifs rejoignent `critique`. Un echec ne
+    bloque pas : la spec a passe les controles deterministes."""
+    trace_appel: dict = {}
+    try:
+        retenus, ecartes = revue_llm(
+            spec, dico, besoin=etat.besoin, analyse=analyste.texte_pour_concepteur(etat),
+            settings=settings, session=session, trace=trace_appel,
+        )
+    except llm.AppelLLMError as exc:
+        for incident in trace_appel.get("incidents", []):
+            etat.noter(AGENT, "incident", incident)
+        etat.noter("critique", "revue_llm", f"indisponible ({str(exc).splitlines()[0]})")
+        return None
+    for incident in trace_appel.get("incidents", []):
+        etat.noter(AGENT, "incident", incident)
+    critique.controles.append("revue_llm")
+    critique.ajouter("revue_llm", retenus)
+    etat.noter("critique", "revue_llm",
+               "ok, rien a corriger" if not retenus else f"{len(retenus)} correctif(s)")
+    if ecartes:
+        etat.noter("critique", "revue_llm ecartes",
+                   f"{len(ecartes)} correctif(s) hors dictionnaire ou en trop")
+    return _nom_modele(trace_appel)
 
 
 def _analyser(
@@ -245,9 +309,7 @@ def _analyser(
         etat.noter(analyste.AGENT, "cles ecartees",
                    f"absentes du dictionnaire : {', '.join(res.ecartees)}")
     analyste.resoudre_ambiguites(etat, dico, demander)
-    if not trace_appel.get("modele"):
-        return None
-    return f"{trace_appel.get('fournisseur')}:{trace_appel['modele']}"
+    return _nom_modele(trace_appel)
 
 
 # --------------------------------------------------------------------------- #

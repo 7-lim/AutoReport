@@ -8,7 +8,10 @@ import json
 from pydantic_ai.exceptions import ModelHTTPError
 from pydantic_ai.messages import ToolCallPart
 
-from agents import analyste, orchestrer, rendre_trace_agent
+import functools
+
+from agents import analyste, rendre_trace_agent
+from agents import orchestrer as _orchestrer
 from agents.etat import AnalyseBesoin, Ambiguite, EtatAgent
 from nlu.config import FIXTURES_DIR, Settings
 
@@ -17,6 +20,10 @@ BESOIN_1 = "Taux de resiliation par type de contrat, avec le revenu mensuel moye
 
 AMBIGUITE_REVENU = Ambiguite(question="Quel revenu montrer ?", options=["arpu", "revenu_total"],
                              hypothese="arpu")
+
+
+#: sans la revue LLM du Critique (tests/test_revue.py)
+orchestrer = functools.partial(_orchestrer, revue=False)
 
 
 def _settings(**kw) -> Settings:

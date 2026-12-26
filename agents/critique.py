@@ -10,6 +10,9 @@ Controles deterministes (aucun appel LLM), dans l'ordre :
   4. binding des dimensions avec le modele cible (si champs reels fournis) ;
   5. generation d'essai du rapport PBIR, et schemas PBIR si un valideur est fourni.
 Chaque correctif garde le nom du controle qui l'a produit (`origines`).
+
+Ensuite, quand tout passe, l'orchestrateur peut demander une revue LLM (`revue_llm`,
+un appel, une fois par execution) : ce que les controles ne voient pas.
 """
 
 from __future__ import annotations
@@ -22,11 +25,16 @@ from pathlib import Path
 from generator.pbir import Valideur as ValideurPbir
 from nlu.binding import Binding, reconcilier_dimensions
 from nlu.correction import problemes_binding, suggestions
+from pydantic import BaseModel, Field
+
+from agents import outils
 from agents.etat import AnalyseBesoin
+from nlu import llm
+from nlu.config import Settings
 from nlu.dictionary import DataDictionary, normaliser
 from nlu.schema import RapportSpec, TypeVisuel
 from nlu.validation import ResultatValidation, valider_spec
-from skills import skills_visuels
+from skills import charger_skill, skills_visuels
 
 AGENT = "critique"
 
@@ -229,3 +237,96 @@ def _generation_d_essai(
         ok, detail = valideur_pbir(rapport.dossier)
         if ok is False:
             res.ajouter("schemas_pbir", [f"schema PBIR non respecte : {detail}"])
+
+
+# --------------------------------------------------------------------------- #
+# Revue LLM (une par execution, apres les controles deterministes)
+# --------------------------------------------------------------------------- #
+#: correctifs de la revue LLM au plus
+MAX_CORRECTIFS_REVUE = 3
+
+#: noms techniques admis dans un correctif, en plus des cles du dictionnaire
+_NOMS_OUTILS = {"ajouter_visuel", "retirer_visuel", "ajouter_cartes_kpi", "ajouter_filtre",
+                "retirer_filtre"}
+
+
+class RevueLLM(BaseModel):
+    """Sortie de la revue LLM du Critique."""
+
+    correctifs: list[str] = Field(
+        description="Au plus 3 correctifs concrets, une phrase chacun (quoi changer, avec "
+        "quelles cles) ; liste vide si le rapport repond au besoin."
+    )
+
+
+CONSIGNES_REVUE = """Tu es le Critique d'une equipe qui produit des rapports Power BI. Tu relis le brouillon
+avant qu'il parte a l'equipe. Les controles automatiques sont deja passes : cles du
+dictionnaire, doublons, nombre de graphiques, mesures et axes de l'analyse presents,
+titres en double ou techniques, unites melangees.
+Relis seulement ce qu'ils ne voient pas :
+- le rapport repond-il au besoin ? un visuel ne le sert-il pas ?
+- le type de visuel convient-il (barres pour des categories, courbe pour une dimension
+  ordonnee, cartes KPI seulement sans axe d'analyse) ?
+- un filtre manque-t-il, ou un "A versus B" est-il filtre au lieu d'etre un axe ?
+- un titre est-il peu clair ?
+Rends au plus 3 correctifs, chacun une phrase qui dit quoi faire, avec le numero du
+visuel et les cles de l'INDEX (ex. "visuel 2 : remplace bar_chart par line_chart, l'axe
+tranche_anciennete est ordonne"). N'ajoute jamais un visuel que le besoin ne demande
+pas. Si le rapport repond au besoin, rends une liste vide : c'est le cas le plus frequent.
+"""
+
+
+def _grille_revue() -> str:
+    """Corps du SKILL.md revue_rapport (sans l'en-tete)."""
+    texte = charger_skill("revue_rapport")
+    return texte.split("---", 2)[-1].strip() if texte.startswith("---") else texte
+
+
+def prompt_revue(besoin: str, analyse: str, spec: RapportSpec, dico: DataDictionary) -> str:
+    """Prompt de la revue. Partie fixe d'abord (cache des jetons), puis le besoin,
+    l'analyse et le brouillon."""
+    return (
+        f"{CONSIGNES_REVUE}\n"
+        f"GRILLE DE RELECTURE :\n{_grille_revue()}\n\n"
+        f"INDEX DU DICTIONNAIRE :\n{outils.index_compact(dico)}\n\n"
+        f'BESOIN METIER :\n"""{besoin.strip()}"""\n\n'
+        + (f"{analyse}\n\n" if analyse else "")
+        + f"BROUILLON A RELIRE :\n{outils.resume_spec(spec)}"
+    )
+
+
+def _appeler_llm(
+    prompt: str, *, settings: Settings | None, session: llm.SessionLLM | None, trace: dict | None
+) -> RevueLLM:
+    """Seul appel au LLM du Critique (remplace par les tests)."""
+    return llm.generer_structure(prompt, RevueLLM, settings=settings, session=session, trace=trace)
+
+
+def filtrer_correctifs(correctifs: list[str], dico: DataDictionary) -> tuple[list[str], list[str]]:
+    """(retenus, ecartes) : un correctif qui cite un nom technique absent du
+    dictionnaire (ni cle, ni type de visuel, ni outil) est ecarte ; 3 au plus."""
+    admis = dico.mesure_keys() | dico.dimension_keys() | set(skills_visuels()) | _NOMS_OUTILS
+    retenus, ecartes = [], []
+    for c in (c.strip() for c in correctifs):
+        if not c:
+            continue
+        techniques = re.findall(r"\b[a-z0-9]+(?:_[a-z0-9]+)+\b", c.lower())
+        (ecartes if any(t not in admis for t in techniques) else retenus).append(c)
+    return retenus[:MAX_CORRECTIFS_REVUE], ecartes + retenus[MAX_CORRECTIFS_REVUE:]
+
+
+def revue_llm(
+    spec: RapportSpec,
+    dico: DataDictionary,
+    *,
+    besoin: str,
+    analyse: str = "",
+    settings: Settings | None = None,
+    session: llm.SessionLLM | None = None,
+    trace: dict | None = None,
+) -> tuple[list[str], list[str]]:
+    """Revue LLM du brouillon : (correctifs retenus, correctifs ecartes).
+    Leve llm.AppelLLMError en cas d'echec."""
+    revue = _appeler_llm(prompt_revue(besoin, analyse, spec, dico), settings=settings,
+                         session=session, trace=trace)
+    return filtrer_correctifs(revue.correctifs, dico)

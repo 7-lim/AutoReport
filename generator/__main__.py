@@ -80,6 +80,11 @@ def main(argv: list[str] | None = None) -> int:
         help="Mode agent : l'Analyste ne pose pas de question ; chaque ambiguite devient "
         "une hypothese explicite, en tete de la trace (automatique hors terminal).",
     )
+    p.add_argument(
+        "--sans-revue-llm", action="store_true",
+        help="Mode agent : pas de revue LLM du Critique (un appel de moins) ; ses "
+        "controles deterministes restent.",
+    )
     args = p.parse_args(argv)
     if args.mode == "agent" and args.corriger:
         p.error("--corriger concerne le mode pipeline : le mode agent a sa propre boucle")
@@ -110,6 +115,7 @@ def main(argv: list[str] | None = None) -> int:
                 else valideur_pbir_microsoft()
             ),
             demander=_demander(args),
+            revue_llm=not args.sans_revue_llm,
         )
     except GenerationError as exc:
         print(f"ERREUR : {exc}", file=sys.stderr)
