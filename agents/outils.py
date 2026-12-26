@@ -49,7 +49,7 @@ def _textes(concept: Mesure | Dimension) -> list[str]:
     return [concept.champ, concept.libelle, *concept.synonymes]
 
 
-def _score(requete: str, concept: Mesure | Dimension) -> float:
+def score_concept(requete: str, concept: Mesure | Dimension) -> float:
     """Pertinence d'un concept pour une requete libre (0 a 1)."""
     q = normaliser(requete).replace("_", " ")
     mots_q = set(q.split())
@@ -98,7 +98,7 @@ def rechercher_dictionnaire(dico: DataDictionary, requete: str, limite: int = 5)
     notes: list[tuple[float, Mesure | Dimension]] = []
     for concept in (*dico.mesures, *dico.dimensions):
         cle = concept.cle if isinstance(concept, Mesure) else concept.champ
-        score = 1.0 if cle == resolu else _score(requete, concept)
+        score = 1.0 if cle == resolu else score_concept(requete, concept)
         if score >= 0.5:
             notes.append((score, concept))
     notes.sort(key=lambda n: -n[0])

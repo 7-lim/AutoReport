@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import json
 
 import pytest
@@ -21,6 +22,10 @@ FIXTURE_1 = json.loads((FIXTURES_DIR / "01_churn_par_type_de_contrat.json").read
 BESOIN = FIXTURE_1["description_metier"]
 ATTENDUE = RapportSpec.model_validate(FIXTURE_1["spec_attendu"])
 CHAMPS = champs_depuis_source(FIXTURES_DIR / "champs_modele_telco.txt")
+
+#: Concepteur + Critique seuls : le script d'appels ne compte pas l'Analyste
+#: (couvert par tests/test_analyste.py)
+_orch = functools.partial(orchestrer, analyser=False)
 
 
 def _settings(**kw) -> Settings:
@@ -214,7 +219,7 @@ def test_critique_spec_invalide_s_arrete_tot(dico):
 # --------------------------------------------------------------------------- #
 def test_agent_construit_la_spec_par_les_outils(llm_scripte, dico):
     appels = llm_scripte(RECHERCHES, CONSTRUCTION, TERMINER)
-    res = orchestrer(BESOIN, dico=dico, champs_reels=CHAMPS, settings=_settings())
+    res = _orch(BESOIN, dico=dico, champs_reels=CHAMPS, settings=_settings())
     assert res.ok and res.boucles == 1 and res.tours_correction == 0
     assert res.appels == 3 and appels == ["groq:m1"] * 3
     assert res.spec.kpis == ATTENDUE.kpis and res.spec.dimensions == ATTENDUE.dimensions
@@ -229,7 +234,7 @@ def test_agent_construit_la_spec_par_les_outils(llm_scripte, dico):
 
 def test_construction_et_terminer_dans_la_meme_reponse(llm_scripte, dico):
     llm_scripte(CONSTRUCTION + TERMINER)
-    res = orchestrer(BESOIN, dico=dico, settings=_settings())
+    res = _orch(BESOIN, dico=dico, settings=_settings())
     assert res.ok and res.appels == 1
     assert len(res.spec.visualisations) == 2
 
@@ -242,7 +247,7 @@ def test_le_premier_message_porte_le_besoin(llm_scripte, dico):
         return CONSTRUCTION + TERMINER
 
     llm_scripte(premiere)
-    orchestrer(BESOIN, dico=dico, settings=_settings())
+    _orch(BESOIN, dico=dico, settings=_settings())
     messages, info = vus[0]
     assert messages[0].parts[-1].content == prompt_initial(BESOIN)
     assert "INDEX DU DICTIONNAIRE" in messages[0].instructions
@@ -263,7 +268,7 @@ def test_erreur_d_outil_corrigee_dans_le_meme_run(llm_scripte, dico):
                mesures=["churn_rate"], axe="contrat")],
         apres_erreur,
     )
-    res = orchestrer(BESOIN, dico=dico, settings=_settings())
+    res = _orch(BESOIN, dico=dico, settings=_settings())
     assert res.ok and res.appels == 2
     assert any(r.startswith("ERREUR : mesure inconnue du dictionnaire : 'churn_rate'") for r in retours)
     assert res.spec.kpis == ["taux_resiliation"]
@@ -271,20 +276,20 @@ def test_erreur_d_outil_corrigee_dans_le_meme_run(llm_scripte, dico):
 
 def test_terminer_sans_visuel_est_refuse(llm_scripte, dico):
     llm_scripte(TERMINER, CONSTRUCTION + TERMINER)
-    res = orchestrer(BESOIN, dico=dico, settings=_settings())
+    res = _orch(BESOIN, dico=dico, settings=_settings())
     assert res.ok and res.appels == 2 and len(res.spec.visualisations) == 2
 
 
 def test_terminer_porte_titre_et_reformulation(llm_scripte, dico):
     llm_scripte(CONSTRUCTION + TERMINER)
-    res = orchestrer(BESOIN, dico=dico, settings=_settings())
+    res = _orch(BESOIN, dico=dico, settings=_settings())
     assert res.spec.titre_rapport == "Resiliation et revenu par type de contrat"
     assert res.spec.reformulation.startswith("Comparer le taux")
 
 
 def test_terminer_sans_titre_est_refuse(llm_scripte, dico):
     llm_scripte(CONSTRUCTION + [appel("terminer", titre="  ")], TERMINER)
-    res = orchestrer(BESOIN, dico=dico, settings=_settings())
+    res = _orch(BESOIN, dico=dico, settings=_settings())
     assert res.ok and res.appels == 2
 
 
@@ -293,7 +298,7 @@ def test_cartes_kpi_en_un_seul_appel(llm_scripte, dico):
     cartes = appel("ajouter_cartes_kpi",
                    mesures=["nb_clients", "taux_resiliation", "arpu", "anciennete_moyenne"])
     appels = llm_scripte([cartes], TERMINER)
-    res = orchestrer("Vue d'ensemble", dico=dico, champs_reels=CHAMPS, settings=_settings())
+    res = _orch("Vue d'ensemble", dico=dico, champs_reels=CHAMPS, settings=_settings())
     assert res.ok and len(appels) == 2
     assert [v.type for v in res.spec.visualisations] == ["carte_kpi"] * 4
     assert res.spec.visualisations[0].titre == dico.get_mesure("nb_clients").nom
@@ -328,7 +333,7 @@ def test_boucle_critique_puis_succes(llm_scripte, dico):
         return [appel("retirer_visuel", numero=4), *TERMINER]
 
     llm_scripte(CONSTRUCTION + EN_TROP + TERMINER, correction)
-    res = orchestrer(BESOIN, dico=dico, champs_reels=CHAMPS, settings=_settings())
+    res = _orch(BESOIN, dico=dico, champs_reels=CHAMPS, settings=_settings())
     assert res.ok and res.boucles == 2 and res.tours_correction == 1 and res.appels == 2
     assert res.etat.boucles[0].correctifs == ["4 graphiques : au plus 3 -> retire le moins utile"]
     assert res.etat.boucles[1].changements == ["kpis : -revenu_total",
@@ -345,7 +350,7 @@ def test_arret_apres_trois_boucles(llm_scripte, dico):
 
     llm_scripte(CONSTRUCTION + TERMINER, ajoute_puis_termine("nb_clients"),
                 ajoute_puis_termine("revenu_total"))
-    res = orchestrer(BESOIN, dico=dico, champs_reels=sans_contrat, settings=_settings())
+    res = _orch(BESOIN, dico=dico, champs_reels=sans_contrat, settings=_settings())
     assert not res.ok and res.arret == "max_boucles" and res.boucles == 3
     assert "contrat" in res.message_echec()
 
@@ -353,14 +358,14 @@ def test_arret_apres_trois_boucles(llm_scripte, dico):
 def test_spec_inchangee_arret(llm_scripte, dico):
     sans_contrat = [c for c in CHAMPS if c != "contrat"]
     llm_scripte(CONSTRUCTION + TERMINER, TERMINER, TERMINER)
-    res = orchestrer(BESOIN, dico=dico, champs_reels=sans_contrat, settings=_settings())
+    res = _orch(BESOIN, dico=dico, champs_reels=sans_contrat, settings=_settings())
     assert res.arret == "spec_inchangee" and res.appels == 2
 
 
 def test_budget_epuise_garde_la_derniere_spec(llm_scripte, dico):
     sans_contrat = [c for c in CHAMPS if c != "contrat"]
     llm_scripte(CONSTRUCTION + TERMINER, RECHERCHES, RECHERCHES)
-    res = orchestrer(BESOIN, dico=dico, champs_reels=sans_contrat, settings=_settings(max_appels=2))
+    res = _orch(BESOIN, dico=dico, champs_reels=sans_contrat, settings=_settings(max_appels=2))
     assert res.arret == "budget" and res.appels == 2
     assert len(res.spec.visualisations) == 2
 
@@ -368,7 +373,7 @@ def test_budget_epuise_garde_la_derniere_spec(llm_scripte, dico):
 def test_premier_run_en_echec(llm_scripte, dico):
     llm_scripte(ModelHTTPError(503, "groq:m1"))
     with pytest.raises(AgentError):
-        orchestrer(BESOIN, dico=dico, settings=_settings())
+        _orch(BESOIN, dico=dico, settings=_settings())
 
 
 def _deux_fournisseurs() -> Settings:
@@ -379,7 +384,7 @@ def _deux_fournisseurs() -> Settings:
 def test_secours_reprend_la_requete_en_cours(llm_scripte, dico):
     """m1 construit puis tombe en 503 : g2 reprend la requete suivante du meme run."""
     appels = llm_scripte(CONSTRUCTION, ModelHTTPError(503, "groq:m1"), TERMINER)
-    res = orchestrer(BESOIN, dico=dico, settings=_deux_fournisseurs())
+    res = _orch(BESOIN, dico=dico, settings=_deux_fournisseurs())
     assert res.ok and len(res.spec.visualisations) == 2
     assert appels == ["groq:m1", "groq:m1", "google:g2"]
     assert [b.modele for b in res.etat.boucles] == ["google:g2"]
@@ -393,7 +398,7 @@ def test_run_relance_repart_d_un_etat_propre(llm_scripte, dico):
     une_carte = [appel("ajouter_visuel", type="carte_kpi", titre="Clients", mesures=["nb_clients"]),
                  *TERMINER]
     llm_scripte(CONSTRUCTION, texte, texte, texte, une_carte)
-    res = orchestrer(BESOIN, dico=dico, settings=_deux_fournisseurs())
+    res = _orch(BESOIN, dico=dico, settings=_deux_fournisseurs())
     assert res.ok
     assert [v.type for v in res.spec.visualisations] == ["carte_kpi"]
 
@@ -401,7 +406,7 @@ def test_run_relance_repart_d_un_etat_propre(llm_scripte, dico):
 def test_trace_de_l_agent(llm_scripte, dico):
     llm_scripte(RECHERCHES, CONSTRUCTION + EN_TROP + TERMINER,
                 [appel("retirer_visuel", numero=4), *TERMINER])
-    res = orchestrer(BESOIN, dico=dico, settings=_settings(max_appels=8))
+    res = _orch(BESOIN, dico=dico, settings=_settings(max_appels=8))
     texte = "\n".join(rendre_trace_agent(res))
     assert "## Étapes de l'agent\n1. orchestrateur · plan → concepteur puis critique" in texte
     assert "concepteur · rechercher_dictionnaire('type de contrat') → contrat" in texte
@@ -416,7 +421,7 @@ def test_trace_de_l_agent(llm_scripte, dico):
 
 def test_texte_libre_du_llm_est_refuse_puis_corrige(llm_scripte, dico):
     llm_scripte([TextPart("Voici le rapport.")], CONSTRUCTION + TERMINER)
-    res = orchestrer(BESOIN, dico=dico, settings=_settings())
+    res = _orch(BESOIN, dico=dico, settings=_settings())
     assert res.ok and res.appels == 2
 
 
@@ -446,7 +451,7 @@ def test_agent_charge_un_skill_puis_construit(llm_scripte, dico):
         return CONSTRUCTION + TERMINER
 
     llm_scripte([ToolCallPart(tool_name="charger_skill", args={"nom": "bar_chart"})], apres_skill)
-    res = orchestrer(BESOIN, dico=dico, settings=_settings())
+    res = _orch(BESOIN, dico=dico, settings=_settings())
     assert res.ok and res.appels == 2
     assert any(r.startswith("---\nname: bar_chart\n") for r in retours)
     assert any("charger_skill('bar_chart')" in e.outil for e in res.etat.evenements)

@@ -1,6 +1,7 @@
-"""Orchestrateur : enchaine Concepteur et Critique, tient l'etat et les limites.
+"""Orchestrateur : enchaine Analyste, Concepteur et Critique, tient l'etat et les limites.
 
-    Concepteur (LLM + outils) -> Critique (controles deterministes)
+    Analyste (un appel LLM ; questions ou hypotheses)
+    -> Concepteur (LLM + outils) -> Critique (controles deterministes)
         -> correctifs ? le Concepteur reprend la meme conversation avec eux
     Arret : la Critique ne trouve plus rien, 3 boucles, budget d'appels epuise,
     ou spec inchangee apres correctifs.
@@ -14,7 +15,7 @@ from __future__ import annotations
 from collections import Counter
 from dataclasses import dataclass, field
 
-from agents import concepteur
+from agents import analyste, concepteur
 from agents.critique import ResultatCritique, ValideurPbir, critiquer
 from agents.etat import BoucleCritique, EtatAgent
 from agents.outils import resume_brouillon
@@ -58,6 +59,8 @@ class ResultatAgent:
     max_appels: int | None
     erreur_llm: str | None = None
     jetons: llm.Jetons = field(default_factory=llm.Jetons)
+    #: appels hors boucles Concepteur -> Critique : (etape, modele)
+    autres_appels: list[tuple[str, str]] = field(default_factory=list)
 
     @property
     def ok(self) -> bool:
@@ -109,8 +112,14 @@ def orchestrer(
     session: llm.SessionLLM | None = None,
     max_boucles: int = MAX_BOUCLES_DEFAUT,
     valideur_pbir: ValideurPbir | None = None,
+    analyser: bool = True,
+    demander: analyste.Demander | None = None,
 ) -> ResultatAgent:
-    """Execute l'agent sur un besoin. Leve AgentError si aucune spec n'est produite."""
+    """Execute l'agent sur un besoin. Leve AgentError si aucune spec n'est produite.
+
+    `analyser` : passe d'abord par l'Analyste (un appel LLM). `demander` : pose ses
+    questions a l'utilisateur ; sans lui, chaque ambiguite devient une hypothese.
+    """
     if not besoin or not besoin.strip():
         raise AgentError("Description metier vide.")
     settings = settings or load_settings()
@@ -120,10 +129,16 @@ def orchestrer(
     max_boucles = max(1, max_boucles)
 
     etat = EtatAgent(besoin=besoin.strip())
-    etat.noter(AGENT, "plan", f"concepteur puis critique, {max_boucles} boucle(s) au plus, "
+    etapes = "analyste, puis concepteur et critique" if analyser else "concepteur puis critique"
+    etat.noter(AGENT, "plan", f"{etapes}, {max_boucles} boucle(s) au plus, "
                               f"budget {session.max_appels or 'illimite'} appel(s)")
+    autres_appels: list[tuple[str, str]] = []
+    if analyser:
+        modele = _analyser(etat, dico, settings, session, demander)
+        if modele:
+            autres_appels.append(("analyste", modele))
     agent = concepteur.creer_concepteur()
-    prompt = concepteur.prompt_initial(besoin)
+    prompt = concepteur.prompt_initial(besoin, analyste.texte_pour_concepteur(etat))
     messages: list | None = None
     critique: ResultatCritique | None = None
     arret = ARRET_MAX_BOUCLES
@@ -194,7 +209,43 @@ def orchestrer(
         max_appels=session.max_appels,
         jetons=session.jetons,
         erreur_llm=erreur_llm,
+        autres_appels=autres_appels,
     )
+
+
+def _analyser(
+    etat: EtatAgent,
+    dico: DataDictionary,
+    settings: Settings,
+    session: llm.SessionLLM,
+    demander: analyste.Demander | None,
+) -> str | None:
+    """Etape de l'Analyste. Un echec n'arrete pas l'execution : le Concepteur
+    travaille alors sur le besoin seul. Renvoie le modele qui a repondu."""
+    trace_appel: dict = {}
+    try:
+        res = analyste.analyser(etat.besoin, dico, settings=settings, session=session,
+                                trace=trace_appel)
+    except llm.AppelLLMError as exc:
+        for incident in trace_appel.get("incidents", []):
+            etat.noter(AGENT, "incident", incident)
+        etat.noter(analyste.AGENT, "analyser_besoin",
+                   f"indisponible ({str(exc).splitlines()[0]}) : le concepteur part du besoin seul")
+        return None
+    for incident in trace_appel.get("incidents", []):
+        etat.noter(AGENT, "incident", incident)
+    etat.analyse = res.analyse
+    a = res.analyse
+    etat.noter(analyste.AGENT, "analyser_besoin",
+               f"mesures : {', '.join(a.mesures) or '(aucune)'} ; axes : "
+               f"{', '.join(a.axes) or '(aucun)'} ; {len(a.ambiguites)} ambiguite(s)")
+    if res.ecartees:
+        etat.noter(analyste.AGENT, "cles ecartees",
+                   f"absentes du dictionnaire : {', '.join(res.ecartees)}")
+    analyste.resoudre_ambiguites(etat, dico, demander)
+    if not trace_appel.get("modele"):
+        return None
+    return f"{trace_appel.get('fournisseur')}:{trace_appel['modele']}"
 
 
 # --------------------------------------------------------------------------- #
@@ -244,9 +295,9 @@ def rendre_trace_agent(resultat: ResultatAgent) -> list[str]:
     if resultat.jetons:
         L.append(f"- Jetons : {resultat.jetons.lisible()}")
     modeles = Counter(b.modele for b in etat.boucles if b.modele)
-    if modeles:
-        L.append("- Modeles : " + ", ".join(
-            f"{llm.modele_lisible(m)} x{n} boucle(s)" for m, n in modeles.items()
-        ))
+    parties = [f"{llm.modele_lisible(m)} x{n} boucle(s)" for m, n in modeles.items()]
+    parties += [f"{etape} : {llm.modele_lisible(m)}" for etape, m in resultat.autres_appels]
+    if parties:
+        L.append("- Modeles : " + ", ".join(parties))
     L.append("")
     return L
