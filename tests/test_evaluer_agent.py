@@ -211,7 +211,7 @@ def test_texte_ordinaire_accepte():
 
 
 def test_enregistrements_versionnes_lisibles_et_sans_cle():
-    for chemin in sorted(ev.DOSSIER_ENREGISTREMENTS.glob("*.json")):
+    for chemin in sorted(ev.DOSSIER_ENREGISTREMENTS.rglob("*.json")):  # modifications/ compris
         texte = chemin.read_text(encoding="utf-8")
         ev.verifier_absence_de_cle(texte)
         fiche = ev.FicheEnregistrement.model_validate_json(texte)
@@ -346,3 +346,104 @@ def test_main_enregistre_puis_rejoue_et_ecrit_le_tableau(
             in texte)
     assert "| **Total** | **1/1** | 1/1 | 1/1 | 0 | 1 | 1.00 / 1.00 / 1.00 |" in texte
     assert CLE_TEST not in texte
+
+
+# --------------------------------------------------------------------------- #
+# Mode modification (Phase 6)
+# --------------------------------------------------------------------------- #
+def _cas_modification(cas_id: int) -> dict:
+    ((_, cas),) = ev.charger_fixtures("modification", [cas_id])
+    return cas
+
+
+def test_cas_de_modification_coherents(dico):
+    from nlu.validation import valider_spec
+
+    cas = ev.charger_fixtures("modification")
+    assert [c["id"] for _, c in cas] == [1, 2, 3, 4, 5, 6]
+    for _, c in cas:
+        depart = RapportSpec.model_validate(c["spec_depart"])
+        attendu = RapportSpec.model_validate(c["spec_attendu"])
+        assert valider_spec(depart, dico).ok and valider_spec(attendu, dico).ok
+        assert c["demande"].strip()
+        # chaque cas demande vraiment un changement, et la spec attendue le reussit
+        assert ev.evaluer_modification(depart, attendu, depart,
+                                       titres=c["comparer_titres"])[0] is False
+        assert ev.evaluer_modification(depart, attendu, attendu,
+                                       titres=c["comparer_titres"])[:2] == (True, True)
+
+
+def test_evaluer_modification_distingue_les_ecarts():
+    cas = _cas_modification(4)  # legende contrat sur le visuel 1
+    depart, attendu = (RapportSpec.model_validate(cas[k]) for k in ("spec_depart", "spec_attendu"))
+    # demande faite, mais le visuel 2 a change de type
+    abime = attendu.model_copy(update={"visualisations": [
+        attendu.visualisations[0],
+        attendu.visualisations[1].model_copy(update={"type": "line_chart"})]})
+    appliquee, reste, ecarts = ev.evaluer_modification(depart, attendu, abime)
+    assert (appliquee, reste) == (True, False)
+    assert ecarts == ["reste modifie : perdu bar_chart(nb_clients par mode_paiement)",
+                      "reste modifie : en plus line_chart(nb_clients par mode_paiement)"]
+    # titres ignores, filtre "dans" a une valeur = "egal"
+    retitre = attendu.model_copy(update={"visualisations": [
+        v.model_copy(update={"titre": "autre"}) for v in attendu.visualisations]})
+    assert ev.evaluer_modification(depart, attendu, retitre)[:2] == (True, True)
+    cas2 = _cas_modification(2)
+    depart2, attendu2 = (RapportSpec.model_validate(cas2[k]) for k in ("spec_depart", "spec_attendu"))
+    dans = attendu2.model_copy(update={"filtres": [
+        attendu2.filtres[0].model_copy(update={"operateur": "dans"})]})
+    assert ev.evaluer_modification(depart2, attendu2, dans)[:2] == (True, True)
+
+
+def _evaluer_modification(tmp_path: Path, ids: list[int], *, enregistrer: bool = False):
+    return ev.evaluer(
+        ev.charger_fixtures("modification", ids),
+        mode="modification",
+        enregistrer=enregistrer,
+        dico=load_dictionary(),
+        champs=champs_depuis_source(ev.CHAMPS_MODELE_DEFAUT),
+        dossier_enregistrements=tmp_path / "enregistrements",
+        dossier_rapports=tmp_path / "rapports",
+        valideur_pbir=_pbir_ok,
+        settings=_reglages() if enregistrer else None,
+        afficher=lambda _texte: None,
+    )
+
+
+def test_modification_enregistre_puis_rejoue(tmp_path, llm_scripte):
+    from pydantic_ai.messages import ToolCallPart
+
+    vus = []
+
+    def concepteur(messages, info):
+        vus.append(messages[0].parts[-1].content)
+        return [ToolCallPart("modifier_visuel", {"numero": 1, "legende": "contrat"}),
+                ToolCallPart("terminer", {"titre": "Resiliation par mode de paiement"})]
+
+    appels = llm_scripte(concepteur)
+    (ligne,) = _evaluer_modification(tmp_path, [4], enregistrer=True)
+    assert appels == ["groq:m1"] and ligne.statut == ev.STATUT_OK
+    assert (ligne.spec_valide, ligne.pbir_ok, ligne.modification_ok, ligne.reste_ok) == (
+        True, True, True, True)
+    assert "MODIFICATION D'UN RAPPORT EXISTANT" in vus[0]
+    assert "modification : visuel 1 modifie : legende - -> contrat" in ligne.notes
+    fiche = tmp_path / "enregistrements" / "modifications" / "04_ajouter_legende.json"
+    assert fiche.exists()
+
+    llm_scripte()  # rejeu : aucun appel
+    (rejouee,) = _evaluer_modification(tmp_path, [4])
+    assert (rejouee.appels_llm, rejouee.appels_reels, rejouee.modification_ok) == (1, 0, True)
+
+    texte = ev.rendre_markdown(
+        [rejouee], mode="modification", enregistrer=False, jour="2026-12-27", commande="x",
+        source_champs=None, nb_champs=0, dossier_rapports=tmp_path,
+        dossier_enregistrements=tmp_path)
+    assert "| Modification appliquée | Reste inchangé |" in texte
+    assert "| oui | oui |" in texte and "| 1/1 | 1/1 |" in texte
+
+
+def test_modification_sans_enregistrement(tmp_path, llm_scripte):
+    llm_scripte()
+    (ligne,) = _evaluer_modification(tmp_path, [1])
+    assert ligne.statut == ev.STATUT_SANS_ENREGISTREMENT
+    assert ligne.modification_ok is None

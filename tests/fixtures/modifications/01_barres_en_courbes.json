@@ -1,0 +1,70 @@
+{
+  "id": 1,
+  "nom": "barres_en_courbes",
+  "demande": "Transforme les deux bar charts en line charts : le nombre de services est ordonne.",
+  "comparer_titres": false,
+  "spec_depart": {
+    "titre_rapport": "Impact du nombre de services sur la fidelite",
+    "reformulation": "Mesurer comment le taux de resiliation et l'anciennete moyenne varient selon le nombre de services souscrits.",
+    "kpis": [
+      "taux_resiliation",
+      "anciennete_moyenne"
+    ],
+    "dimensions": [
+      "nombre_services"
+    ],
+    "filtres": [],
+    "visualisations": [
+      {
+        "type": "bar_chart",
+        "titre": "Taux de resiliation selon le nombre de services souscrits",
+        "mesures": [
+          "taux_resiliation"
+        ],
+        "axe": "nombre_services",
+        "legende": null
+      },
+      {
+        "type": "bar_chart",
+        "titre": "Anciennete moyenne selon le nombre de services souscrits",
+        "mesures": [
+          "anciennete_moyenne"
+        ],
+        "axe": "nombre_services",
+        "legende": null
+      }
+    ]
+  },
+  "spec_attendu": {
+    "titre_rapport": "Impact du nombre de services sur la fidelite",
+    "reformulation": "Mesurer comment le taux de resiliation et l'anciennete moyenne varient selon le nombre de services souscrits.",
+    "kpis": [
+      "taux_resiliation",
+      "anciennete_moyenne"
+    ],
+    "dimensions": [
+      "nombre_services"
+    ],
+    "filtres": [],
+    "visualisations": [
+      {
+        "type": "line_chart",
+        "titre": "Taux de resiliation selon le nombre de services souscrits",
+        "mesures": [
+          "taux_resiliation"
+        ],
+        "axe": "nombre_services",
+        "legende": null
+      },
+      {
+        "type": "line_chart",
+        "titre": "Anciennete moyenne selon le nombre de services souscrits",
+        "mesures": [
+          "anciennete_moyenne"
+        ],
+        "axe": "nombre_services",
+        "legende": null
+      }
+    ]
+  }
+}

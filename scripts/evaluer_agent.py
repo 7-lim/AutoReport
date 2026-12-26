@@ -18,7 +18,10 @@ Reponses LLM :
 
 Un mode = une fonction de EXECUTEURS : `pipeline` (une extraction),
 `correction` (boucle d'auto-correction, Phase 1), `agent` (Concepteur + Critique,
-Phase 2).
+Phase 2). `modification` (Phase 6) a ses propres cas, tests/fixtures/modifications/ :
+un rapport de depart, une demande, la spec attendue ; il mesure en plus si la
+modification est appliquee et si le reste est inchange (enregistrements dans
+tests/enregistrements/modifications/).
 """
 
 from __future__ import annotations
@@ -52,10 +55,14 @@ from nlu.dictionary import DataDictionary, load_dictionary  # noqa: E402
 from nlu.schema import RapportSpec  # noqa: E402
 from nlu.validation import valider_spec  # noqa: E402
 
-MODES = ("pipeline", "correction", "agent")
+MODES = ("pipeline", "correction", "agent", "modification")
+MODE_MODIFICATION = "modification"
 PHASE_DES_MODES: dict[str, str] = {}
 DOSSIER_ENREGISTREMENTS = RACINE / "tests" / "enregistrements"
 CHAMPS_MODELE_DEFAUT = FIXTURES_DIR / "champs_modele_telco.txt"
+#: cas du mode modification, et sous-dossier de leurs enregistrements
+DOSSIER_MODIFICATIONS = FIXTURES_DIR / "modifications"
+SOUS_DOSSIER_MODIFICATIONS = "modifications"
 #: 2 : reponses d'agent (appels d'outils) gardees en entier dans `message`
 FORMAT_FICHE = 2
 PLAFOND_APPELS_REELS = 15
@@ -418,6 +425,11 @@ def executer_agent_mode(
     from agents import orchestrer
 
     res = orchestrer(description, dico=dico, champs_reels=champs, settings=settings)
+    return ResultatMode(spec=res.spec, tours_correction=res.tours_correction,
+                        notes=_notes_agent(res))
+
+
+def _notes_agent(res: Any) -> list[str]:
     notes = [f"agent : hypothese : {h}" for h in res.etat.hypotheses]
     notes += [f"agent : boucle {b.numero} ({o or '?'}) : {c}" for b in res.etat.boucles
               for c, o in zip(b.correctifs, b.origines or [""] * len(b.correctifs))]
@@ -425,6 +437,32 @@ def executer_agent_mode(
               for b in res.etat.boucles for c in b.changements]
     if not res.ok:
         notes.append(f"agent : {res.message_echec().splitlines()[0]}")
+    return notes
+
+
+def executer_modification(
+    fixture: dict, dico: DataDictionary, settings: Settings, champs: list[str] | None
+) -> ResultatMode:
+    """Mode modification (Phase 6), par le meme chemin que `--modifier` : le rapport
+    de depart est genere puis relu (generator.lecture), et les agents appliquent la
+    demande (sans Analyste ni revue LLM). La regeneration finale est faite par le
+    harnais, comme pour les autres modes."""
+    import tempfile
+
+    from agents import orchestrer
+    from generator import decrire_modifications, lire_rapport
+
+    depart = RapportSpec.model_validate(fixture["spec_depart"])
+    with tempfile.TemporaryDirectory() as dossier:
+        rapport = generer_rapport(depart, dico=dico, sortie=dossier, nom_rapport="depart",
+                                  champs_modele=champs)
+        lu = lire_rapport(rapport.dossier, dico, champs_modele=champs)
+    if lu.ignores:
+        raise GenerationError(f"relecture incomplete du rapport de depart : {lu.ignores}")
+    res = orchestrer(fixture["demande"], dico=dico, champs_reels=champs, settings=settings,
+                     analyser=False, revue=False, spec_depart=lu.spec)
+    notes = _notes_agent(res)
+    notes += [f"modification : {m}" for m in decrire_modifications(lu.spec, res.spec)]
     return ResultatMode(spec=res.spec, tours_correction=res.tours_correction, notes=notes)
 
 
@@ -433,6 +471,15 @@ EXECUTEURS: dict[str, Executeur] = {
     "correction": executer_correction,
     "agent": executer_agent_mode,
 }
+#: modes evaluables : EXECUTEURS (un besoin) et le mode modification (un cas)
+MODES_DISPONIBLES = (*EXECUTEURS, MODE_MODIFICATION)
+
+
+def _executer(mode: str, fixture: dict, dico: DataDictionary, settings: Settings,
+              champs: list[str] | None) -> ResultatMode:
+    if mode == MODE_MODIFICATION:
+        return executer_modification(fixture, dico, settings, champs)
+    return EXECUTEURS[mode](fixture["description_metier"], dico, settings, champs)
 
 
 # --------------------------------------------------------------------------- #
@@ -462,6 +509,9 @@ class LigneEvaluation:
     #: jetons declares par le fournisseur (reponses d'agent ; 0 pour le format 1)
     jetons: llm.Jetons = field(default_factory=llm.Jetons)
     notes: list[str] = field(default_factory=list)
+    #: mode modification : la demande est appliquee / le reste est inchange
+    modification_ok: bool | None = None
+    reste_ok: bool | None = None
 
 
 def jaccard(a: set[str], b: set[str]) -> float:
@@ -489,6 +539,54 @@ def comparer(
     return (k, d, v), ecarts
 
 
+def _elements(spec: RapportSpec, *, titres: bool) -> Counter:
+    """Visuels (type, mesures, axe, legende ; titre si `titres`) et filtres d'une
+    spec, comparables d'une spec a l'autre ("dans" a une valeur = "egal")."""
+    from nlu.dictionary import normaliser
+
+    elements: Counter = Counter()
+    for v in spec.visualisations:
+        elements[("visuel", str(getattr(v.type, "value", v.type)), tuple(v.mesures),
+                  v.axe or "", v.legende or "", v.titre if titres else "")] += 1
+    for f in spec.filtres:
+        op = str(getattr(f.operateur, "value", f.operateur))
+        if op == "dans" and len(f.valeurs) == 1:
+            op = "egal"
+        elements[("filtre", f.champ, op, tuple(normaliser(x) for x in f.valeurs))] += 1
+    return elements
+
+
+def _lisible(element: tuple) -> str:
+    if element[0] == "filtre":
+        _, champ, op, valeurs = element
+        return f"filtre {champ} {op} {'/'.join(valeurs)}"
+    _, vtype, mesures, axe, legende, titre = element
+    texte = f"{vtype}({', '.join(mesures)}{f' par {axe}' if axe else ''}{f' / {legende}' if legende else ''})"
+    return f"{texte} {titre!r}" if titre else texte
+
+
+def evaluer_modification(
+    depart: RapportSpec, attendu: RapportSpec, obtenu: RapportSpec, *, titres: bool = False
+) -> tuple[bool, bool, list[str]]:
+    """(modification appliquee, reste inchange, ecarts) pour un cas du mode
+    modification, sur les visuels et filtres (titres compares si `titres`).
+
+    Appliquee : ce que la demande ajoute est present, ce qu'elle retire est absent.
+    Reste inchange : ce que la demande garde est toujours la, et rien d'autre n'est
+    apparu (un element absent du depart comme de l'attendu)."""
+    d, a, o = (_elements(s, titres=titres) for s in (depart, attendu, obtenu))
+    ajoutes, retires, gardes = a - d, d - a, d & a
+    manquants = [x for x in ajoutes if o[x] < a[x]]
+    en_trop = [x for x in retires if o[x] > a[x]]
+    perdus = [x for x in gardes if o[x] < gardes[x]]
+    apparus = [x for x in o if x not in a and x not in d]
+    ecarts = [f"modification non faite : manque {_lisible(x)}" for x in manquants]
+    ecarts += [f"modification non faite : reste {_lisible(x)}" for x in en_trop]
+    ecarts += [f"reste modifie : perdu {_lisible(x)}" for x in perdus]
+    ecarts += [f"reste modifie : en plus {_lisible(x)}" for x in apparus]
+    return not manquants and not en_trop, not perdus and not apparus, ecarts
+
+
 
 
 
@@ -507,7 +605,7 @@ def executer_mode(
     debut = time.perf_counter()
     try:
         with brancher(enregistreur):
-            resultat = EXECUTEURS[mode](fixture["description_metier"], dico, settings, champs)
+            resultat = _executer(mode, fixture, dico, settings, champs)
     except EnregistrementManquant as exc:
         ligne.statut, ligne.message = STATUT_SANS_ENREGISTREMENT, str(exc)
     except BudgetAtteint as exc:
@@ -549,6 +647,12 @@ def verifier_resultat(
     ligne.avertissements = [str(p) for p in validation.avertissements]
     attendu = RapportSpec.model_validate(fixture["spec_attendu"])
     ligne.pertinence, ligne.ecarts = comparer(attendu, spec)
+    if "spec_depart" in fixture:
+        ligne.modification_ok, ligne.reste_ok, ecarts = evaluer_modification(
+            RapportSpec.model_validate(fixture["spec_depart"]), attendu, spec,
+            titres=bool(fixture.get("comparer_titres")),
+        )
+        ligne.ecarts += ecarts
     if not validation.ok:
         return  # generer_rapport refuse une spec invalide : erreurs deja listees
 
@@ -568,11 +672,14 @@ def verifier_resultat(
     ligne.pbir_ok, ligne.pbir_detail = valideur_pbir(rapport.dossier)
 
 
-def charger_fixtures_metier(ids: list[int] | None = None) -> list[tuple[Path, dict]]:
-    """(chemin, contenu) des besoins de reference, dans l'ordre des ids demandes."""
+def charger_fixtures_metier(
+    ids: list[int] | None = None, *, dossier: Path = FIXTURES_DIR
+) -> list[tuple[Path, dict]]:
+    """(chemin, contenu) des besoins de reference (ou des cas de `dossier`), dans
+    l'ordre des ids demandes."""
     tout = [
         (chemin, json.loads(chemin.read_text(encoding="utf-8")))
-        for chemin in sorted(FIXTURES_DIR.glob("[0-9]*.json"))
+        for chemin in sorted(dossier.glob("[0-9]*.json"))
     ]
     if not ids:
         return tout
@@ -581,6 +688,13 @@ def charger_fixtures_metier(ids: list[int] | None = None) -> list[tuple[Path, di
     if inconnus:
         raise ValueError(f"fixture(s) inconnue(s) : {inconnus} (disponibles : {sorted(par_id)})")
     return [par_id[i] for i in ids]
+
+
+def charger_fixtures(mode: str, ids: list[int] | None = None) -> list[tuple[Path, dict]]:
+    """Cas du mode : besoins de reference, ou cas de modification."""
+    if mode == MODE_MODIFICATION:
+        return charger_fixtures_metier(ids, dossier=DOSSIER_MODIFICATIONS)
+    return charger_fixtures_metier(ids)
 
 
 def evaluer(
@@ -599,10 +713,12 @@ def evaluer(
 ) -> list[LigneEvaluation]:
     """Evalue `mode` sur chaque besoin. En enregistrement, les nouvelles reponses
     sont sauvegardees juste apres chaque besoin, avant les controles."""
-    if mode not in EXECUTEURS:
+    if mode not in MODES_DISPONIBLES:
         raise ModeIndisponible(
             f"mode {mode!r} pas encore disponible ({PHASE_DES_MODES.get(mode, 'inconnu')})"
         )
+    if mode == MODE_MODIFICATION:
+        dossier_enregistrements = dossier_enregistrements / SOUS_DOSSIER_MODIFICATIONS
     if settings is None:
         settings = load_settings() if enregistrer else reglages_rejeu()
     if enregistrer and not settings.peut_appeler_llm:
@@ -703,6 +819,11 @@ def _ligne_totaux(lignes: list[LigneEvaluation]) -> list[str]:
     ]
 
 
+def _total_oui(lignes: list[LigneEvaluation], attribut: str) -> str:
+    valeurs = [getattr(l, attribut) for l in lignes if getattr(l, attribut) is not None]
+    return f"{sum(valeurs)}/{len(valeurs)}" if valeurs else "—"
+
+
 def rendre_markdown(
     lignes: list[LigneEvaluation],
     *,
@@ -745,6 +866,9 @@ def rendre_markdown(
 
     entete = ("#", "Besoin", "Spec valide", "Binding OK", "Schéma PBIR OK",
               "Tours de correction", "Appels LLM", "Pertinence KPI / dim / visuel", "Temps (s)")
+    modification = mode == MODE_MODIFICATION
+    if modification:
+        entete = (*entete, "Modification appliquée", "Reste inchangé")
     L.append("| " + " | ".join(entete) + " |")
     L.append("|" + "|".join("---" for _ in entete) + "|")
     for l in lignes:
@@ -759,8 +883,13 @@ def rendre_markdown(
             _pertinence_txt(l.pertinence),
             f"{l.temps_s:.1f}",
         ]
+        if modification:
+            cellules += [_oui_non(l.modification_ok), _oui_non(l.reste_ok)]
         L.append("| " + " | ".join(cellules) + " |")
-    L.append("| " + " | ".join(_ligne_totaux(lignes)) + " |")
+    totaux = _ligne_totaux(lignes)
+    if modification:
+        totaux += [_total_oui(lignes, "modification_ok"), _total_oui(lignes, "reste_ok")]
+    L.append("| " + " | ".join(totaux) + " |")
     L.append("")
     L.append(
         "- *Pertinence* : indice de Jaccard entre la spec obtenue et `spec_attendu` "
@@ -776,6 +905,12 @@ def rendre_markdown(
         "fait `generer_rapport`."
     )
     L.append("- *Temps* : durée du mode ; en rejeu, latence LLM enregistrée + traitement local.")
+    if modification:
+        L.append(
+            "- *Modification appliquée* : ce que la demande ajoute est là, ce qu'elle retire "
+            "n'y est plus. *Reste inchangé* : les autres visuels et filtres sont intacts et "
+            "rien d'autre n'est apparu (titres comparés seulement si la demande porte dessus)."
+        )
     L.append("")
 
     L.append("## Détails")
@@ -856,12 +991,12 @@ def main(argv: list[str] | None = None) -> int:
                    help="dossier du tableau et des rapports (defaut : out/)")
     args = p.parse_args(argv)
 
-    if args.mode not in EXECUTEURS:
+    if args.mode not in MODES_DISPONIBLES:
         print(f"Mode {args.mode!r} pas encore disponible ({PHASE_DES_MODES.get(args.mode, "inconnu")}).",
               file=sys.stderr)
         return 2
     try:
-        fixtures = charger_fixtures_metier(_ids(args.fixtures))
+        fixtures = charger_fixtures(args.mode, _ids(args.fixtures))
     except ValueError as exc:
         p.error(str(exc))
 
