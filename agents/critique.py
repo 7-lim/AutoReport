@@ -66,22 +66,40 @@ class ResultatCritique:
     controles: list[str] = field(default_factory=list)
     #: controle qui a produit chaque correctif (meme ordre que `correctifs`)
     origines: list[str] = field(default_factory=list)
+    #: mode modification : empreintes des problemes deja presents avant la demande
+    connus: set[str] | None = None
+    #: problemes deja presents, non renvoyes au Concepteur
+    anciens: list[str] = field(default_factory=list)
 
     @property
     def ok(self) -> bool:
         return not self.correctifs
 
-    def ajouter(self, origine: str, correctifs: list[str]) -> None:
-        self.correctifs.extend(correctifs)
-        self.origines.extend([origine] * len(correctifs))
+    def ajouter(self, origine: str, correctifs: list[str], *, bloquants: bool = False) -> None:
+        """Ajoute des correctifs ; en mode modification, ceux d'un probleme deja
+        present sont mis de cote (`anciens`), sauf les erreurs bloquantes."""
+        for c in correctifs:
+            if not bloquants and self.connus is not None and empreinte(c) in self.connus:
+                self.anciens.append(c)
+                continue
+            self.correctifs.append(c)
+            self.origines.append(origine)
+
+
+def empreinte(correctif: str) -> str:
+    """Correctif sans ses nombres : le meme probleme garde la meme empreinte quand
+    les visuels sont renumerotes (mode modification)."""
+    return re.sub(r"\d+", "#", correctif)
 
 
 def _num(i: int) -> int:
     return i + 1
 
 
-def regles_conception(spec: RapportSpec) -> list[str]:
-    """Correctifs de conception : doublons, table redondante, trop de graphiques."""
+def regles_conception(spec: RapportSpec, *, limite_graphiques: bool = True) -> list[str]:
+    """Correctifs de conception : doublons, table redondante, trop de graphiques
+    (`limite_graphiques` faux en mode modification : l'utilisateur decide du nombre
+    de visuels, la mise en page ajoute des pages)."""
     correctifs = []
     visuels = spec.visualisations
     for i, v in enumerate(visuels):
@@ -106,7 +124,7 @@ def regles_conception(spec: RapportSpec) -> list[str]:
     skills = skills_visuels()
     # les visuels compacts (cartes KPI, slicers) ne comptent pas
     graphiques = [v for v in visuels if v.type not in skills or skills[v.type].est_graphique]
-    if len(graphiques) > MAX_GRAPHIQUES:
+    if limite_graphiques and len(graphiques) > MAX_GRAPHIQUES:
         correctifs.append(
             f"{len(graphiques)} graphiques : au plus {MAX_GRAPHIQUES} -> retire le moins utile "
             "(une mesure et un axe deja montres par un autre visuel)"
@@ -176,27 +194,32 @@ def critiquer(
     champs_reels: list[str] | None = None,
     valideur_pbir: ValideurPbir | None = None,
     analyse: AnalyseBesoin | None = None,
+    connus: set[str] | None = None,
 ) -> ResultatCritique:
     """Controle `spec`, du moins cher au plus cher. S'arrete au premier niveau en
-    echec : inutile de generer un rapport a partir d'une spec invalide."""
+    echec : inutile de generer un rapport a partir d'une spec invalide.
+
+    `connus` (mode modification, voir `problemes_connus`) : les problemes deja
+    presents dans le rapport de depart ne sont pas renvoyes, sauf les erreurs
+    bloquantes, et la limite de graphiques ne s'applique pas."""
     validation = valider_spec(spec, dico)
-    res = ResultatCritique([], validation, controles=["valider_spec"])
-    res.ajouter("valider_spec", [f"{p.chemin} : {p.message}" for p in validation.erreurs])
+    res = ResultatCritique([], validation, controles=["valider_spec"], connus=connus)
+    res.ajouter("valider_spec", [f"{p.chemin} : {p.message}" for p in validation.erreurs],
+                bloquants=True)
     if res.correctifs:
         res.ajouter("valider_spec",
-                    [f"cles valides proches : {s}" for s in suggestions(spec, dico, None, None)])
+                    [f"cles valides proches : {s}" for s in suggestions(spec, dico, None, None)],
+                    bloquants=True)
         return res
-    res.ajouter("valider_spec", [
-        f"{p.chemin} : {p.message}" for p in validation.avertissements
-        if any(motif in p.message for motif in _AVERTISSEMENTS_CORRIGIBLES)
-    ])
+    res.ajouter("valider_spec", _avertissements_corrigibles(validation))
 
     if analyse is not None:
         res.controles.append("couverture")
         res.ajouter("couverture", couverture(spec, analyse))
 
     res.controles.append("regles_conception")
-    res.ajouter("regles_conception", regles_conception(spec) + regles_revue(spec, dico))
+    res.ajouter("regles_conception",
+                regles_conception(spec, limite_graphiques=connus is None) + regles_revue(spec, dico))
 
     if champs_reels:
         res.controles.append("binding")
@@ -214,6 +237,26 @@ def critiquer(
     return res
 
 
+def _avertissements_corrigibles(validation: ResultatValidation) -> list[str]:
+    return [
+        f"{p.chemin} : {p.message}" for p in validation.avertissements
+        if any(motif in p.message for motif in _AVERTISSEMENTS_CORRIGIBLES)
+    ]
+
+
+def problemes_connus(
+    spec: RapportSpec, dico: DataDictionary, *, champs_reels: list[str] | None = None
+) -> set[str]:
+    """Empreintes des problemes deterministes deja presents dans `spec` (rapport
+    de depart du mode modification), tous niveaux confondus : le Critique ne les
+    renvoie pas, pour que le Concepteur ne change que ce qui est demande."""
+    correctifs = _avertissements_corrigibles(valider_spec(spec, dico))
+    correctifs += regles_conception(spec, limite_graphiques=False) + regles_revue(spec, dico)
+    if champs_reels:
+        correctifs += problemes_binding(reconcilier_dimensions(dico, spec, champs_reels))
+    return {empreinte(c) for c in correctifs}
+
+
 def _generation_d_essai(
     spec: RapportSpec,
     dico: DataDictionary,
@@ -229,14 +272,14 @@ def _generation_d_essai(
                 spec, dico=dico, sortie=dossier, nom_rapport="essai", champs_modele=champs_reels
             )
         except GenerationError as exc:
-            res.ajouter("generation", [f"generation impossible : {exc}"])
+            res.ajouter("generation", [f"generation impossible : {exc}"], bloquants=True)
             return
         if valideur_pbir is None:
             return
         res.controles.append("schemas_pbir")
         ok, detail = valideur_pbir(rapport.dossier)
         if ok is False:
-            res.ajouter("schemas_pbir", [f"schema PBIR non respecte : {detail}"])
+            res.ajouter("schemas_pbir", [f"schema PBIR non respecte : {detail}"], bloquants=True)
 
 
 # --------------------------------------------------------------------------- #
@@ -246,8 +289,8 @@ def _generation_d_essai(
 MAX_CORRECTIFS_REVUE = 3
 
 #: noms techniques admis dans un correctif, en plus des cles du dictionnaire
-_NOMS_OUTILS = {"ajouter_visuel", "retirer_visuel", "ajouter_cartes_kpi", "ajouter_filtre",
-                "retirer_filtre"}
+_NOMS_OUTILS = {"ajouter_visuel", "retirer_visuel", "modifier_visuel", "ajouter_cartes_kpi",
+                "ajouter_filtre", "retirer_filtre"}
 
 
 class RevueLLM(BaseModel):

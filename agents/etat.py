@@ -76,6 +76,9 @@ class EtatAgent(BaseModel):
     reformulation: str = ""
     visualisations: list[Visualisation] = Field(default_factory=list)
     filtres: list[Filtre] = Field(default_factory=list)
+    #: visuels au plus (None : limite de creation, outils.MAX_VISUELS) ; plus haute en
+    #: mode modification, pour un rapport qui en a deja davantage
+    limite_visuels: int | None = None
 
     #: derniere spec assemblee (sortie de l'outil `terminer`)
     spec: RapportSpec | None = None

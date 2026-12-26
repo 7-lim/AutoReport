@@ -185,7 +185,11 @@ def ajouter_visuel(
     mesures: list[str],
     axe: str | None = None,
     legende: str | None = None,
+    *,
+    type_existant: str | None = None,
 ) -> str:
+    """`type_existant` : type du visuel remplace (modifier_visuel) ; un visuel RARE
+    deja dans le rapport garde son type sans que le besoin le demande."""
     axe = axe or None
     legende = legende or None
     if type not in _TYPES:
@@ -198,7 +202,7 @@ def ajouter_visuel(
         for d in (axe, legende) if d is not None and dico.get_dimension(d) is None
     ]
     skill = skills_visuels()[type]
-    if not _demande_par_le_besoin(skill.declencheurs, etat.besoin):
+    if type != type_existant and not _demande_par_le_besoin(skill.declencheurs, etat.besoin):
         return (
             f"ERREUR : {type} est un visuel RARE, reserve aux besoins qui le demandent en "
             f"toutes lettres ({', '.join(skill.declencheurs)}) ; ce besoin ne le demande "
@@ -221,8 +225,9 @@ def ajouter_visuel(
                 f"ERREUR : doublon du visuel {i} ({_resume_visuel(existant)}) : meme mesure "
                 f"{', '.join(sorted(doublon))} sur le meme axe"
             )
-    if len(etat.visualisations) >= MAX_VISUELS:
-        return f"ERREUR : deja {MAX_VISUELS} visuels, maximum atteint (cartes KPI comprises)"
+    limite = etat.limite_visuels or MAX_VISUELS
+    if len(etat.visualisations) >= limite:
+        return f"ERREUR : deja {limite} visuels, maximum atteint (cartes KPI comprises)"
     etat.visualisations.append(visuel)
     return f"ok : visuel {len(etat.visualisations)} = {_resume_visuel(visuel)}"
 
@@ -244,6 +249,39 @@ def retirer_visuel(etat: EtatAgent, numero: int) -> str:
         return f"ERREUR : pas de visuel {numero} (il y en a {len(etat.visualisations)})"
     visuel = etat.visualisations.pop(numero - 1)
     return f"ok : visuel {numero} retire ({_resume_visuel(visuel)}) ; les suivants sont renumerotes"
+
+
+def modifier_visuel(
+    etat: EtatAgent,
+    dico: DataDictionary,
+    numero: int,
+    type: str | None = None,
+    titre: str | None = None,
+    mesures: list[str] | None = None,
+    axe: str | None = None,
+    legende: str | None = None,
+) -> str:
+    """Remplace le visuel `numero` sur place (mode modification) ; un argument None
+    garde la valeur actuelle, "" retire l'axe ou la legende. Memes controles
+    qu'ajouter_visuel ; en cas d'erreur le visuel reste inchange."""
+    if not 1 <= numero <= len(etat.visualisations):
+        return f"ERREUR : pas de visuel {numero} (il y en a {len(etat.visualisations)})"
+    ancien = etat.visualisations.pop(numero - 1)
+    resultat = ajouter_visuel(
+        etat, dico,
+        _val(type) if type else _val(ancien.type),
+        ancien.titre if titre is None else titre,
+        list(ancien.mesures) if mesures is None else list(mesures),
+        ancien.axe if axe is None else axe,
+        ancien.legende if legende is None else legende,
+        type_existant=_val(ancien.type),
+    )
+    if not resultat.startswith("ok"):
+        etat.visualisations.insert(numero - 1, ancien)
+        return resultat
+    nouveau = etat.visualisations.pop()
+    etat.visualisations.insert(numero - 1, nouveau)
+    return f"ok : visuel {numero} = {_resume_visuel(nouveau)} - {nouveau.titre!r} (avant : {_resume_visuel(ancien)})"
 
 
 def ajouter_filtre(
