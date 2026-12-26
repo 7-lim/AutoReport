@@ -1,7 +1,7 @@
 # Trace de generation - golden
 
 - Genere le : <date>
-- Besoin reformule : Analyse du taux de résiliation en fonction de l'ancienneté des clients.
+- Besoin reformule : Suivre l'évolution du taux de résiliation en fonction de l'ancienneté des clients.
 - Modele cible : Telco.SemanticModel  (table `Clients`)
 - Dossier : `golden.Report/`
 
@@ -19,9 +19,6 @@
     - fichier : `definition/pages/golden/visuals/v01_taux_de_resiliation_par_ancienne/visual.json`
     - mesure(s) : Taux de resiliation
     - axe : anciennete_mois
-- carte_kpi - "Taux de résiliation global"
-    - fichier : `definition/pages/golden/visuals/v02_taux_de_resiliation_global/visual.json`
-    - mesure(s) : Taux de resiliation
 
 ## Reconciliation
 - champs du modele fournis : id_client, genre, senior, partenaire, personnes_a_charge, anciennete_mois, service_telephonique, lignes_multiples, service_internet, securite_en_ligne, sauvegarde_en_ligne, protection_appareil, support_technique, streaming_tv, streaming_films, contrat, facturation_dematerialisee, mode_paiement, charges_mensuelles, charges_totales, resiliation, tranche_anciennete, nombre_services, Nombre de clients, Nombre de clients resilies, Taux de resiliation, Revenu mensuel moyen, Revenu total, Anciennete moyenne, Nombre moyen de services souscrits, Taux d'abonnes a la securite en ligne, Taux d'abonnes a la sauvegarde en ligne
@@ -37,7 +34,6 @@
 - `golden.Report/definition/pages/pages.json`
 - `golden.Report/definition/pages/golden/page.json`
 - `golden.Report/definition/pages/golden/visuals/v01_taux_de_resiliation_par_ancienne/visual.json`
-- `golden.Report/definition/pages/golden/visuals/v02_taux_de_resiliation_global/visual.json`
 
 ## Etape suivante
 1. Placer `golden.Report/` a cote du dossier `Telco.SemanticModel/` (reference relative `../Telco.SemanticModel` dans definition.pbir).

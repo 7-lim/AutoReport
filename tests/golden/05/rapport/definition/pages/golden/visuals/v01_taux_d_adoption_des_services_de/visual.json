@@ -1,6 +1,6 @@
 {
   "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.4.0/schema.json",
-  "name": "v01_taux_d_adoption_par_type_de_cont",
+  "name": "v01_taux_d_adoption_des_services_de",
   "position": {
     "x": 24.0,
     "y": 24.0,
@@ -98,7 +98,7 @@
             "text": {
               "expr": {
                 "Literal": {
-                  "Value": "'Taux d''adoption par type de contrat'"
+                  "Value": "'Taux d''adoption des services de sécurité en ligne et de sauvegarde selon le type de contrat'"
                 }
               }
             }

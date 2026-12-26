@@ -1,7 +1,7 @@
 # Trace de generation - golden
 
 - Genere le : <date>
-- Besoin reformule : Présentation du nombre total de clients, du taux de churn, du revenu mensuel moyen et de l'ancienneté moyenne.
+- Besoin reformule : Affichage du nombre total de clients, du taux de churn, du revenu mensuel moyen et de l'ancienneté moyenne.
 - Modele cible : Telco.SemanticModel  (table `Clients`)
 - Dossier : `golden.Report/`
 
@@ -17,8 +17,8 @@
 - (aucun)
 
 ## Visualisations
-- table - "Indicateurs clés des clients"
-    - fichier : `definition/pages/golden/visuals/v01_indicateurs_cles_des_clients/visual.json`
+- table - "Indicateurs clés globaux"
+    - fichier : `definition/pages/golden/visuals/v01_indicateurs_cles_globaux/visual.json`
     - mesure(s) : Nombre de clients, Taux de resiliation, Revenu mensuel moyen, Anciennete moyenne
 
 ## Reconciliation
@@ -34,7 +34,7 @@
 - `golden.Report/definition/report.json`
 - `golden.Report/definition/pages/pages.json`
 - `golden.Report/definition/pages/golden/page.json`
-- `golden.Report/definition/pages/golden/visuals/v01_indicateurs_cles_des_clients/visual.json`
+- `golden.Report/definition/pages/golden/visuals/v01_indicateurs_cles_globaux/visual.json`
 
 ## Etape suivante
 1. Placer `golden.Report/` a cote du dossier `Telco.SemanticModel/` (reference relative `../Telco.SemanticModel` dans definition.pbir).

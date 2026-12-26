@@ -1,12 +1,11 @@
 # Trace de generation - golden
 
 - Genere le : <date>
-- Besoin reformule : Comparer le nombre de clients et le taux de résiliation selon qu'ils reçoivent leurs factures en format dématérialisé ou papier.
+- Besoin reformule : Comparer le taux de résiliation des clients selon qu'ils reçoivent leurs factures en format dématérialisé ou papier.
 - Modele cible : Telco.SemanticModel  (table `Clients`)
 - Dossier : `golden.Report/`
 
 ## KPIs (mesures)
-- nb_clients  ->  mesure `Nombre de clients`  -- Comptage total de clients (lignes de la table Clients).
 - taux_resiliation  ->  mesure `Taux de resiliation`  -- Part des clients ayant resilie : clients resilies / nombre de clients.
 
 ## Dimensions
@@ -16,12 +15,11 @@
 - (aucun)
 
 ## Visualisations
-- bar_chart - "Nombre de clients par type de facturation"
-    - fichier : `definition/pages/golden/visuals/v01_nombre_de_clients_par_type_de_fa/visual.json`
-    - mesure(s) : Nombre de clients
-    - axe : facturation_dematerialisee
-- bar_chart - "Taux de résiliation par type de facturation"
-    - fichier : `definition/pages/golden/visuals/v02_taux_de_resiliation_par_type_de/visual.json`
+- carte_kpi - "Taux de résiliation global"
+    - fichier : `definition/pages/golden/visuals/v01_taux_de_resiliation_global/visual.json`
+    - mesure(s) : Taux de resiliation
+- bar_chart - "Taux de résiliation selon le mode de facturation"
+    - fichier : `definition/pages/golden/visuals/v02_taux_de_resiliation_selon_le_mod/visual.json`
     - mesure(s) : Taux de resiliation
     - axe : facturation_dematerialisee
 
@@ -38,8 +36,8 @@
 - `golden.Report/definition/report.json`
 - `golden.Report/definition/pages/pages.json`
 - `golden.Report/definition/pages/golden/page.json`
-- `golden.Report/definition/pages/golden/visuals/v01_nombre_de_clients_par_type_de_fa/visual.json`
-- `golden.Report/definition/pages/golden/visuals/v02_taux_de_resiliation_par_type_de/visual.json`
+- `golden.Report/definition/pages/golden/visuals/v01_taux_de_resiliation_global/visual.json`
+- `golden.Report/definition/pages/golden/visuals/v02_taux_de_resiliation_selon_le_mod/visual.json`
 
 ## Etape suivante
 1. Placer `golden.Report/` a cote du dossier `Telco.SemanticModel/` (reference relative `../Telco.SemanticModel` dans definition.pbir).

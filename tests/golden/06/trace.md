@@ -1,7 +1,7 @@
 # Trace de generation - golden
 
 - Genere le : <date>
-- Besoin reformule : Comparer le taux de résiliation entre les clients seniors et les autres clients.
+- Besoin reformule : Comparer le taux de résiliation entre les clients seniors et les autres.
 - Modele cible : Telco.SemanticModel  (table `Clients`)
 - Dossier : `golden.Report/`
 

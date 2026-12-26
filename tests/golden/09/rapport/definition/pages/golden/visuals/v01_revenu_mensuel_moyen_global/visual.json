@@ -1,48 +1,20 @@
 {
   "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.4.0/schema.json",
-  "name": "v01_indicateurs_cles_des_clients",
+  "name": "v01_revenu_mensuel_moyen_global",
   "position": {
     "x": 24.0,
-    "y": 24.0,
+    "y": 24,
     "z": 0,
     "width": 1232.0,
-    "height": 672.0,
+    "height": 120,
     "tabOrder": 0
   },
   "visual": {
-    "visualType": "tableEx",
+    "visualType": "card",
     "query": {
       "queryState": {
         "Values": {
           "projections": [
-            {
-              "field": {
-                "Measure": {
-                  "Expression": {
-                    "SourceRef": {
-                      "Entity": "Clients"
-                    }
-                  },
-                  "Property": "Nombre de clients"
-                }
-              },
-              "queryRef": "Clients.Nombre de clients",
-              "nativeQueryRef": "Nombre de clients"
-            },
-            {
-              "field": {
-                "Measure": {
-                  "Expression": {
-                    "SourceRef": {
-                      "Entity": "Clients"
-                    }
-                  },
-                  "Property": "Taux de resiliation"
-                }
-              },
-              "queryRef": "Clients.Taux de resiliation",
-              "nativeQueryRef": "Taux de resiliation"
-            },
             {
               "field": {
                 "Measure": {
@@ -56,20 +28,6 @@
               },
               "queryRef": "Clients.Revenu mensuel moyen",
               "nativeQueryRef": "Revenu mensuel moyen"
-            },
-            {
-              "field": {
-                "Measure": {
-                  "Expression": {
-                    "SourceRef": {
-                      "Entity": "Clients"
-                    }
-                  },
-                  "Property": "Anciennete moyenne"
-                }
-              },
-              "queryRef": "Clients.Anciennete moyenne",
-              "nativeQueryRef": "Anciennete moyenne"
             }
           ]
         }
@@ -84,7 +42,7 @@
                     "Entity": "Clients"
                   }
                 },
-                "Property": "Nombre de clients"
+                "Property": "Revenu mensuel moyen"
               }
             },
             "direction": "Descending"
@@ -107,7 +65,7 @@
             "text": {
               "expr": {
                 "Literal": {
-                  "Value": "'Indicateurs clés des clients'"
+                  "Value": "'Revenu mensuel moyen global'"
                 }
               }
             }

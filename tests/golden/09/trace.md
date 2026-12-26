@@ -1,7 +1,7 @@
 # Trace de generation - golden
 
 - Genere le : <date>
-- Besoin reformule : Analyse du revenu mensuel moyen (ARPU) selon la présence de personnes à charge et d'un partenaire.
+- Besoin reformule : Analyse de la répartition des clients ayant des personnes à charge ou un partenaire, avec le revenu mensuel moyen associé.
 - Modele cible : Telco.SemanticModel  (table `Clients`)
 - Dossier : `golden.Report/`
 
@@ -16,8 +16,11 @@
 - (aucun)
 
 ## Visualisations
-- bar_chart - "ARPU par présence de personnes à charge et de partenaire"
-    - fichier : `definition/pages/golden/visuals/v01_arpu_par_presence_de_personnes_a/visual.json`
+- carte_kpi - "Revenu mensuel moyen global"
+    - fichier : `definition/pages/golden/visuals/v01_revenu_mensuel_moyen_global/visual.json`
+    - mesure(s) : Revenu mensuel moyen
+- bar_chart - "Revenu mensuel moyen par situation familiale"
+    - fichier : `definition/pages/golden/visuals/v02_revenu_mensuel_moyen_par_situati/visual.json`
     - mesure(s) : Revenu mensuel moyen
     - axe : personnes_a_charge
     - legende : partenaire
@@ -35,7 +38,8 @@
 - `golden.Report/definition/report.json`
 - `golden.Report/definition/pages/pages.json`
 - `golden.Report/definition/pages/golden/page.json`
-- `golden.Report/definition/pages/golden/visuals/v01_arpu_par_presence_de_personnes_a/visual.json`
+- `golden.Report/definition/pages/golden/visuals/v01_revenu_mensuel_moyen_global/visual.json`
+- `golden.Report/definition/pages/golden/visuals/v02_revenu_mensuel_moyen_par_situati/visual.json`
 
 ## Etape suivante
 1. Placer `golden.Report/` a cote du dossier `Telco.SemanticModel/` (reference relative `../Telco.SemanticModel` dans definition.pbir).

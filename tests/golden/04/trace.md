@@ -1,7 +1,7 @@
 # Trace de generation - golden
 
 - Genere le : <date>
-- Besoin reformule : Analyse du revenu total et de l'ARPU selon le type de connexion internet.
+- Besoin reformule : Afficher le revenu total et le revenu mensuel moyen pour chaque type de connexion internet.
 - Modele cible : Telco.SemanticModel  (table `Clients`)
 - Dossier : `golden.Report/`
 
@@ -16,8 +16,8 @@
 - (aucun)
 
 ## Visualisations
-- bar_chart - "Revenu total et ARPU par type de connexion internet"
-    - fichier : `definition/pages/golden/visuals/v01_revenu_total_et_arpu_par_type_de/visual.json`
+- bar_chart - "Revenu total et revenu mensuel moyen par type de connexion internet"
+    - fichier : `definition/pages/golden/visuals/v01_revenu_total_et_revenu_mensuel_m/visual.json`
     - mesure(s) : Revenu total, Revenu mensuel moyen
     - axe : service_internet
 
@@ -34,7 +34,7 @@
 - `golden.Report/definition/report.json`
 - `golden.Report/definition/pages/pages.json`
 - `golden.Report/definition/pages/golden/page.json`
-- `golden.Report/definition/pages/golden/visuals/v01_revenu_total_et_arpu_par_type_de/visual.json`
+- `golden.Report/definition/pages/golden/visuals/v01_revenu_total_et_revenu_mensuel_m/visual.json`
 
 ## Etape suivante
 1. Placer `golden.Report/` a cote du dossier `Telco.SemanticModel/` (reference relative `../Telco.SemanticModel` dans definition.pbir).

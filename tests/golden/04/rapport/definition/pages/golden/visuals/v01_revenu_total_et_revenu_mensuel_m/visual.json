@@ -1,11 +1,11 @@
 {
   "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.4.0/schema.json",
-  "name": "v01_nombre_de_clients_par_type_de_fa",
+  "name": "v01_revenu_total_et_revenu_mensuel_m",
   "position": {
     "x": 24.0,
     "y": 24.0,
     "z": 0,
-    "width": 608.0,
+    "width": 1232.0,
     "height": 672.0,
     "tabOrder": 0
   },
@@ -23,11 +23,11 @@
                       "Entity": "Clients"
                     }
                   },
-                  "Property": "facturation_dematerialisee"
+                  "Property": "service_internet"
                 }
               },
-              "queryRef": "Clients.facturation_dematerialisee",
-              "nativeQueryRef": "facturation_dematerialisee",
+              "queryRef": "Clients.service_internet",
+              "nativeQueryRef": "service_internet",
               "active": true
             }
           ]
@@ -42,11 +42,25 @@
                       "Entity": "Clients"
                     }
                   },
-                  "Property": "Nombre de clients"
+                  "Property": "Revenu total"
                 }
               },
-              "queryRef": "Clients.Nombre de clients",
-              "nativeQueryRef": "Nombre de clients"
+              "queryRef": "Clients.Revenu total",
+              "nativeQueryRef": "Revenu total"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Clients"
+                    }
+                  },
+                  "Property": "Revenu mensuel moyen"
+                }
+              },
+              "queryRef": "Clients.Revenu mensuel moyen",
+              "nativeQueryRef": "Revenu mensuel moyen"
             }
           ]
         }
@@ -61,7 +75,7 @@
                     "Entity": "Clients"
                   }
                 },
-                "Property": "Nombre de clients"
+                "Property": "Revenu total"
               }
             },
             "direction": "Descending"
@@ -84,7 +98,7 @@
             "text": {
               "expr": {
                 "Literal": {
-                  "Value": "'Nombre de clients par type de facturation'"
+                  "Value": "'Revenu total et revenu mensuel moyen par type de connexion internet'"
                 }
               }
             }
