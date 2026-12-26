@@ -132,6 +132,177 @@
           "failed_attempts": null,
           "state": "complete"
         }
+      },
+      {
+        "fournisseur": "google",
+        "modele": "gemini-3.5-flash",
+        "sortie": "outils",
+        "duree_s": 26.85,
+        "enregistre_le": "2026-12-26",
+        "fin_du_prompt": "r le nombre total de clients pour chaque catégorie de facturation.\nChaque mesure attendue doit apparaitre dans un visuel, et chaque axe dans au moins un visuel.",
+        "message": {
+          "parts": [
+            {
+              "tool_name": "ajouter_visuel",
+              "args": {
+                "type": "bar_chart",
+                "mesures": [
+                  "nb_clients"
+                ],
+                "axe": "facturation_dematerialisee",
+                "titre": "Nombre de clients par facturation dématérialisée"
+              },
+              "tool_call_id": "call_9097611451206261639",
+              "tool_kind": null,
+              "ui_visibility": null,
+              "id": null,
+              "provider_name": "google",
+              "provider_details": {
+                "thought_signature": "Eq0BCqoBAVjVB3s6Wfwsnt0Q2PmCLNOWRUgU6Vtb2cn7Kd4upCaO8I7inKXh56q7fXWDdyfhxB1YiYL0Ji6LbYNS2yp/WEdcxMl4uRTUAqRYXhBrRmvsSWFuEyzmLG5lPpLl9+hI8horBgy++lu81JvrE5XaCG6TaEhc9L7iHLZZ1Q/y2fKMQg9ywaFn2IYeuNAvsajjhTzU8HpvQNIJ3dROHrjsXL9X0KqsgYhrARE="
+              },
+              "part_kind": "tool-call"
+            },
+            {
+              "tool_name": "ajouter_visuel",
+              "args": {
+                "type": "bar_chart",
+                "mesures": [
+                  "taux_resiliation"
+                ],
+                "axe": "facturation_dematerialisee",
+                "titre": "Taux de résiliation par facturation dématérialisée"
+              },
+              "tool_call_id": "call_9097611451206261596",
+              "tool_kind": null,
+              "ui_visibility": null,
+              "id": null,
+              "provider_name": null,
+              "provider_details": null,
+              "part_kind": "tool-call"
+            }
+          ],
+          "usage": {
+            "input_tokens": 2992,
+            "cache_write_tokens": 0,
+            "cache_write_1h_tokens": 0,
+            "cache_read_tokens": 0,
+            "output_tokens": 116,
+            "output_reasoning_tokens": 0,
+            "input_audio_tokens": 0,
+            "cache_audio_read_tokens": 0,
+            "output_audio_tokens": 0,
+            "audio_seconds": 0.0,
+            "details": {
+              "text_prompt_tokens": 2992
+            },
+            "cost": null,
+            "input_text_tokens": 2992
+          },
+          "model_name": "gemini-3.6-flash",
+          "model_id": null,
+          "timestamp": "2026-12-26T22:13:24.526613Z",
+          "request_timestamp": "2026-12-26T22:12:57.680745Z",
+          "duration": "PT26.846026S",
+          "kind": "response",
+          "provider_name": "google",
+          "provider_url": "https://generativelanguage.googleapis.com/",
+          "pricing_provider": null,
+          "canonical_system": "google",
+          "provider_details": {
+            "finish_reason": "STOP",
+            "service_tier": "standard"
+          },
+          "provider_response_id": "6jswa8uGErSMkdUP88Pa-A4",
+          "finish_reason": "stop",
+          "run_id": null,
+          "conversation_id": null,
+          "metadata": null,
+          "workspace_ref": null,
+          "history_digest": null,
+          "failed_attempts": null,
+          "state": "complete"
+        }
+      },
+      {
+        "fournisseur": "google",
+        "modele": "gemini-3.6-flash",
+        "sortie": "outils",
+        "duree_s": 5.92,
+        "enregistre_le": "2026-12-26",
+        "fin_du_prompt": "r le nombre total de clients pour chaque catégorie de facturation.\nChaque mesure attendue doit apparaitre dans un visuel, et chaque axe dans au moins un visuel.",
+        "message": {
+          "parts": [
+            {
+              "tool_name": "terminer",
+              "args": {
+                "reformulation": "Analyse du nombre de clients et du taux de résiliation selon le mode de facturation (dématérialisée ou papier).",
+                "titre": "Suivi des clients et résiliation par mode de facturation"
+              },
+              "tool_call_id": "call_4792078268994570461",
+              "tool_kind": null,
+              "ui_visibility": null,
+              "id": null,
+              "provider_name": "google",
+              "provider_details": {
+                "thought_signature": "Eq0BCqoBAVjVB3sPMEP5GRR6dZiFsrZkxsApxcxoc9PG3PF7GsBzi1Uus8sg6wYXikCxmqA1kwihwetSLWxF2nSaC5Yrmz608p0CEPlvNdM9JNHKRDFk0q0DkSoMUKYQeYMcqEkyPpAV021Ua0nVbTAnZagSiDK6EiGAzJDbnZYhp42CbVzCnS1ZWx7rZjxCzkxcuI0d28rGKmzR/RO/HbBm2hS4E2BXmzuIfEhPtfY="
+              },
+              "part_kind": "tool-call"
+            }
+          ],
+          "usage": {
+            "input_tokens": 3184,
+            "cache_write_tokens": 0,
+            "cache_write_1h_tokens": 0,
+            "cache_read_tokens": 0,
+            "output_tokens": 60,
+            "output_reasoning_tokens": 0,
+            "input_audio_tokens": 0,
+            "cache_audio_read_tokens": 0,
+            "output_audio_tokens": 0,
+            "audio_seconds": 0.0,
+            "details": {
+              "text_prompt_tokens": 3184
+            },
+            "cost": null,
+            "input_text_tokens": 3184
+          },
+          "model_name": "gemini-3.6-flash",
+          "model_id": null,
+          "timestamp": "2026-12-26T22:15:00.489443Z",
+          "request_timestamp": "2026-12-26T22:14:54.572916Z",
+          "duration": "PT5.916575S",
+          "kind": "response",
+          "provider_name": "google",
+          "provider_url": "https://generativelanguage.googleapis.com/",
+          "pricing_provider": null,
+          "canonical_system": "google",
+          "provider_details": {
+            "finish_reason": "STOP",
+            "service_tier": "standard"
+          },
+          "provider_response_id": "Xjwwa8CeOLfQvdIPt6TV4QQ",
+          "finish_reason": "stop",
+          "run_id": null,
+          "conversation_id": null,
+          "metadata": null,
+          "workspace_ref": null,
+          "history_digest": null,
+          "failed_attempts": null,
+          "state": "complete"
+        }
+      }
+    ],
+    "c4dbc89ac16f8826": [
+      {
+        "fournisseur": "google",
+        "modele": "gemini-3.5-flash",
+        "sortie": "native",
+        "duree_s": 13.12,
+        "enregistre_le": "2026-12-26",
+        "fin_du_prompt": "nts par facturation dématérialisée'\nvisuel 2 : bar_chart(taux_resiliation par facturation_dematerialisee) - 'Taux de résiliation par facturation dématérialisée'",
+        "reponse": {
+          "correctifs": []
+        }
       }
     ]
   }
