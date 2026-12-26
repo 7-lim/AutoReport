@@ -10,6 +10,8 @@ from skills._commun import assembler, projection_dimension, projections_mesures
 
 VISUAL_TYPE = "tableEx"
 AXE_OBLIGATOIRE = False
+#: mesures d'unites differentes admises (une colonne par mesure)
+UNITES_MIXTES = True
 
 
 def construire(visualisation: Visualisation, contexte: ContexteVisuel) -> dict:

@@ -247,24 +247,27 @@ def _script_agent(fixture_id: int) -> list:
     return parts
 
 
-def test_agent_enregistre_puis_rejoue(tmp_path, llm_scripte):
-    appels = llm_scripte(_script_agent(1))
+def test_agent_enregistre_puis_rejoue(tmp_path, llm_scripte, reponse_analyste, reponse_revue):
+    analyse = reponse_analyste(mesures=["taux_resiliation", "arpu"], axes=["contrat"])
+    appels = llm_scripte(analyse, _script_agent(1), reponse_revue())
     (enregistree,) = _evaluer(tmp_path, [1], enregistrer=True, mode="agent")
-    assert appels == ["groq:m1"]
+    assert appels == ["groq:m1"] * 3
     assert enregistree.statut == ev.STATUT_OK
     assert (enregistree.spec_valide, enregistree.binding_ok, enregistree.pbir_ok) == (True, True, True)
     assert enregistree.pertinence == (1.0, 1.0, 1.0)
 
     fiche = json.loads((tmp_path / "enregistrements" / FICHE_1).read_text(encoding="utf-8"))
     assert fiche["format"] == 2
-    ((reponse,),) = fiche["reponses"].values()
+    # une conversation par etape : Analyste, Concepteur, revue du Critique
+    (analyste,), (reponse,), (revue,) = fiche["reponses"].values()
+    assert analyste["sortie"] == revue["sortie"] == "native"
     assert reponse["sortie"] == "outils" and "reponse" not in reponse
     noms = [p["tool_name"] for p in reponse["message"]["parts"]]
     assert noms == ["ajouter_visuel", "ajouter_visuel", "terminer"]
 
     llm_scripte()  # plus aucune reponse : un appel reel ferait echouer le test
     (rejouee,) = _evaluer(tmp_path, [1], mode="agent")
-    assert (rejouee.statut, rejouee.appels_llm, rejouee.appels_reels) == (ev.STATUT_OK, 1, 0)
+    assert (rejouee.statut, rejouee.appels_llm, rejouee.appels_reels) == (ev.STATUT_OK, 3, 0)
     assert rejouee.pertinence == (1.0, 1.0, 1.0)
 
 

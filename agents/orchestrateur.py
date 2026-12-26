@@ -1,6 +1,8 @@
-"""Orchestrateur : enchaine Concepteur et Critique, tient l'etat et les limites.
+"""Orchestrateur : enchaine Analyste, Concepteur et Critique, tient l'etat et les limites.
 
-    Concepteur (LLM + outils) -> Critique (controles deterministes)
+    Analyste (un appel LLM ; questions ou hypotheses)
+    -> Concepteur (LLM + outils) -> Critique (controles deterministes,
+       puis une seule revue LLM quand ils passent)
         -> correctifs ? le Concepteur reprend la meme conversation avec eux
     Arret : la Critique ne trouve plus rien, 3 boucles, budget d'appels epuise,
     ou spec inchangee apres correctifs.
@@ -14,8 +16,8 @@ from __future__ import annotations
 from collections import Counter
 from dataclasses import dataclass, field
 
-from agents import concepteur
-from agents.critique import ResultatCritique, ValideurPbir, critiquer
+from agents import analyste, concepteur
+from agents.critique import ResultatCritique, ValideurPbir, critiquer, revue_llm
 from agents.etat import BoucleCritique, EtatAgent
 from agents.outils import resume_brouillon
 from nlu import llm
@@ -27,6 +29,8 @@ from nlu.schema import RapportSpec
 
 AGENT = "orchestrateur"
 MAX_BOUCLES_DEFAUT = 3
+#: appels restants requis pour la revue LLM : la revue, puis une boucle de correction
+APPELS_REVUE = 2
 
 ARRET_SUCCES = "succes"
 ARRET_MAX_BOUCLES = "max_boucles"
@@ -58,6 +62,8 @@ class ResultatAgent:
     max_appels: int | None
     erreur_llm: str | None = None
     jetons: llm.Jetons = field(default_factory=llm.Jetons)
+    #: appels hors boucles Concepteur -> Critique : (etape, modele)
+    autres_appels: list[tuple[str, str]] = field(default_factory=list)
 
     @property
     def ok(self) -> bool:
@@ -109,8 +115,17 @@ def orchestrer(
     session: llm.SessionLLM | None = None,
     max_boucles: int = MAX_BOUCLES_DEFAUT,
     valideur_pbir: ValideurPbir | None = None,
+    analyser: bool = True,
+    demander: analyste.Demander | None = None,
+    revue: bool = True,
 ) -> ResultatAgent:
-    """Execute l'agent sur un besoin. Leve AgentError si aucune spec n'est produite."""
+    """Execute l'agent sur un besoin. Leve AgentError si aucune spec n'est produite.
+
+    `analyser` : passe d'abord par l'Analyste (un appel LLM). `demander` : pose ses
+    questions a l'utilisateur ; sans lui, chaque ambiguite devient une hypothese.
+    `revue` : une revue LLM du Critique quand les controles deterministes passent
+    (une fois, s'il reste de quoi appliquer ses correctifs).
+    """
     if not besoin or not besoin.strip():
         raise AgentError("Description metier vide.")
     settings = settings or load_settings()
@@ -120,15 +135,22 @@ def orchestrer(
     max_boucles = max(1, max_boucles)
 
     etat = EtatAgent(besoin=besoin.strip())
-    etat.noter(AGENT, "plan", f"concepteur puis critique, {max_boucles} boucle(s) au plus, "
+    etapes = "analyste, puis concepteur et critique" if analyser else "concepteur puis critique"
+    etat.noter(AGENT, "plan", f"{etapes}, {max_boucles} boucle(s) au plus, "
                               f"budget {session.max_appels or 'illimite'} appel(s)")
+    autres_appels: list[tuple[str, str]] = []
+    if analyser:
+        modele = _analyser(etat, dico, settings, session, demander)
+        if modele:
+            autres_appels.append(("analyste", modele))
     agent = concepteur.creer_concepteur()
-    prompt = concepteur.prompt_initial(besoin)
+    prompt = concepteur.prompt_initial(besoin, analyste.texte_pour_concepteur(etat))
     messages: list | None = None
     critique: ResultatCritique | None = None
     arret = ARRET_MAX_BOUCLES
     erreur_llm: str | None = None
     spec_precedente: RapportSpec | None = None
+    revue_faite = not revue
 
     for numero in range(1, max_boucles + 1):
         depart = etat.model_copy(deep=True)
@@ -164,11 +186,25 @@ def orchestrer(
         if spec_precedente is not None:
             boucle.changements = decrire_changements(spec_precedente, spec)
 
-        critique = critiquer(spec, dico, champs_reels=champs_reels, valideur_pbir=valideur_pbir)
-        boucle.correctifs = list(critique.correctifs)
-        etat.boucles.append(boucle)
+        critique = critiquer(spec, dico, champs_reels=champs_reels, valideur_pbir=valideur_pbir,
+                             analyse=etat.analyse)
         etat.noter("critique", " + ".join(critique.controles),
                    "ok" if critique.ok else f"{len(critique.correctifs)} correctif(s)")
+        if critique.ok and not revue_faite:
+            revue_faite = True
+            reste = _appels_restants(session)
+            if numero >= max_boucles:
+                etat.noter("critique", "revue_llm", "non faite : derniere boucle")
+            elif reste < APPELS_REVUE:
+                etat.noter("critique", "revue_llm",
+                           f"non faite : {reste} appel(s) restant(s), {APPELS_REVUE} requis")
+            else:
+                modele = _revue(etat, spec, dico, settings, session, critique)
+                if modele:
+                    autres_appels.append(("revue", modele))
+        boucle.correctifs = list(critique.correctifs)
+        boucle.origines = list(critique.origines)
+        etat.boucles.append(boucle)
 
         if critique.ok:
             arret = ARRET_SUCCES
@@ -194,15 +230,94 @@ def orchestrer(
         max_appels=session.max_appels,
         jetons=session.jetons,
         erreur_llm=erreur_llm,
+        autres_appels=autres_appels,
     )
+
+
+def _appels_restants(session: llm.SessionLLM) -> float:
+    if not session.max_appels:
+        return float("inf")
+    return session.max_appels - session.appels
+
+
+def _nom_modele(trace_appel: dict) -> str | None:
+    if not trace_appel.get("modele"):
+        return None
+    return f"{trace_appel.get('fournisseur')}:{trace_appel['modele']}"
+
+
+def _revue(
+    etat: EtatAgent,
+    spec: RapportSpec,
+    dico: DataDictionary,
+    settings: Settings,
+    session: llm.SessionLLM,
+    critique: ResultatCritique,
+) -> str | None:
+    """Revue LLM du Critique ; ses correctifs rejoignent `critique`. Un echec ne
+    bloque pas : la spec a passe les controles deterministes."""
+    trace_appel: dict = {}
+    try:
+        retenus, ecartes = revue_llm(
+            spec, dico, besoin=etat.besoin, analyse=analyste.texte_pour_concepteur(etat),
+            settings=settings, session=session, trace=trace_appel,
+        )
+    except llm.AppelLLMError as exc:
+        for incident in trace_appel.get("incidents", []):
+            etat.noter(AGENT, "incident", incident)
+        etat.noter("critique", "revue_llm", f"indisponible ({str(exc).splitlines()[0]})")
+        return None
+    for incident in trace_appel.get("incidents", []):
+        etat.noter(AGENT, "incident", incident)
+    critique.controles.append("revue_llm")
+    critique.ajouter("revue_llm", retenus)
+    etat.noter("critique", "revue_llm",
+               "ok, rien a corriger" if not retenus else f"{len(retenus)} correctif(s)")
+    if ecartes:
+        etat.noter("critique", "revue_llm ecartes",
+                   f"{len(ecartes)} correctif(s) hors dictionnaire ou en trop")
+    return _nom_modele(trace_appel)
+
+
+def _analyser(
+    etat: EtatAgent,
+    dico: DataDictionary,
+    settings: Settings,
+    session: llm.SessionLLM,
+    demander: analyste.Demander | None,
+) -> str | None:
+    """Etape de l'Analyste. Un echec n'arrete pas l'execution : le Concepteur
+    travaille alors sur le besoin seul. Renvoie le modele qui a repondu."""
+    trace_appel: dict = {}
+    try:
+        res = analyste.analyser(etat.besoin, dico, settings=settings, session=session,
+                                trace=trace_appel)
+    except llm.AppelLLMError as exc:
+        for incident in trace_appel.get("incidents", []):
+            etat.noter(AGENT, "incident", incident)
+        etat.noter(analyste.AGENT, "analyser_besoin",
+                   f"indisponible ({str(exc).splitlines()[0]}) : le concepteur part du besoin seul")
+        return None
+    for incident in trace_appel.get("incidents", []):
+        etat.noter(AGENT, "incident", incident)
+    etat.analyse = res.analyse
+    a = res.analyse
+    etat.noter(analyste.AGENT, "analyser_besoin",
+               f"mesures : {', '.join(a.mesures) or '(aucune)'} ; axes : "
+               f"{', '.join(a.axes) or '(aucun)'} ; {len(a.ambiguites)} ambiguite(s)")
+    if res.ecartees:
+        etat.noter(analyste.AGENT, "cles ecartees",
+                   f"absentes du dictionnaire : {', '.join(res.ecartees)}")
+    analyste.resoudre_ambiguites(etat, dico, demander)
+    return _nom_modele(trace_appel)
 
 
 # --------------------------------------------------------------------------- #
 # Trace lisible (<Nom>.trace.md)
 # --------------------------------------------------------------------------- #
-def rendre_trace_agent(resultat: ResultatAgent) -> list[str]:
-    """Sections "Hypotheses", "Questions / reponses" (si renseignees), "Etapes de
-    l'agent", "Boucles de correction" et "Budget"."""
+def rendre_entete_agent(resultat: ResultatAgent) -> list[str]:
+    """Sections "Hypotheses" et "Questions / reponses" (si renseignees), placees en
+    tete de la trace : ce que le relecteur doit valider d'abord."""
     etat = resultat.etat
     L: list[str] = []
     if etat.hypotheses:
@@ -213,7 +328,13 @@ def rendre_trace_agent(resultat: ResultatAgent) -> list[str]:
         L.append("## Questions / réponses")
         L.extend(f"- Q : {q}\n  R : {r}" for q, r in etat.questions_reponses)
         L.append("")
+    return L
 
+
+def rendre_trace_agent(resultat: ResultatAgent) -> list[str]:
+    """Sections "Etapes de l'agent", "Boucles de correction" et "Budget"."""
+    etat = resultat.etat
+    L: list[str] = []
     L.append("## Étapes de l'agent")
     for i, e in enumerate(etat.evenements, start=1):
         L.append(f"{i}. {e.agent} · {e.outil} → {e.resultat}")
@@ -232,8 +353,8 @@ def rendre_trace_agent(resultat: ResultatAgent) -> list[str]:
         L.append(f"- Boucle {b.numero}{modele} : {etat_critique}")
         for c in b.changements:
             L.append(f"    - change : {c}")
-        for c in b.correctifs:
-            L.append(f"    - correctif : {c}")
+        for c, origine in zip(b.correctifs, b.origines or [""] * len(b.correctifs)):
+            L.append(f"    - correctif ({origine}) : {c}" if origine else f"    - correctif : {c}")
     if resultat.erreur_llm:
         L.append(f"- Erreur LLM : {resultat.erreur_llm.splitlines()[0]}")
     L.append("")
@@ -244,9 +365,9 @@ def rendre_trace_agent(resultat: ResultatAgent) -> list[str]:
     if resultat.jetons:
         L.append(f"- Jetons : {resultat.jetons.lisible()}")
     modeles = Counter(b.modele for b in etat.boucles if b.modele)
-    if modeles:
-        L.append("- Modeles : " + ", ".join(
-            f"{llm.modele_lisible(m)} x{n} boucle(s)" for m, n in modeles.items()
-        ))
+    parties = [f"{llm.modele_lisible(m)} x{n} boucle(s)" for m, n in modeles.items()]
+    parties += [f"{etape} : {llm.modele_lisible(m)}" for etape, m in resultat.autres_appels]
+    if parties:
+        L.append("- Modeles : " + ", ".join(parties))
     L.append("")
     return L

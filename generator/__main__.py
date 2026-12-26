@@ -6,6 +6,7 @@ Exemples :
     python -m generator --fixture 2 --sortie out/ --modele Telco --champs-modele data/telco_churn_fr.csv
     python -m generator --fixture 1 --sortie out/ --corriger --champs-modele data/telco_churn_fr.csv
     python -m generator "Taux de resiliation par type de contrat" --sortie out/ --mode agent
+    python -m generator --fixture 3 --sortie out/ --mode agent --sans-questions
 """
 
 from __future__ import annotations
@@ -34,6 +35,15 @@ def _fixture(numero: int) -> str:
         if d.get("id") == numero:
             return d["description_metier"]
     raise SystemExit(f"Aucune fixture d'id {numero}")
+
+
+def _demander(args: argparse.Namespace):
+    """Questions de l'Analyste dans le terminal, sauf --sans-questions ou hors terminal."""
+    if args.mode != "agent" or args.sans_questions or not sys.stdin.isatty():
+        return None
+    from agents.analyste import demander_terminal
+
+    return demander_terminal
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -65,6 +75,16 @@ def main(argv: list[str] | None = None) -> int:
         help="Mode agent : la Critique ne valide pas les schemas PBIR Microsoft "
         "(telecharges puis mis en cache).",
     )
+    p.add_argument(
+        "--sans-questions", action="store_true",
+        help="Mode agent : l'Analyste ne pose pas de question ; chaque ambiguite devient "
+        "une hypothese explicite, en tete de la trace (automatique hors terminal).",
+    )
+    p.add_argument(
+        "--sans-revue-llm", action="store_true",
+        help="Mode agent : pas de revue LLM du Critique (un appel de moins) ; ses "
+        "controles deterministes restent.",
+    )
     args = p.parse_args(argv)
     if args.mode == "agent" and args.corriger:
         p.error("--corriger concerne le mode pipeline : le mode agent a sa propre boucle")
@@ -94,6 +114,8 @@ def main(argv: list[str] | None = None) -> int:
                 None if args.mode != "agent" or args.sans_schemas_pbir
                 else valideur_pbir_microsoft()
             ),
+            demander=_demander(args),
+            revue_llm=not args.sans_revue_llm,
         )
     except GenerationError as exc:
         print(f"ERREUR : {exc}", file=sys.stderr)

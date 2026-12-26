@@ -1,0 +1,298 @@
+"""Agent Analyste : comprend le besoin avant la conception.
+
+    besoin -> notions proches (recherche dans le dictionnaire, en Python, gratuite)
+           -> un appel LLM (sortie structuree AnalyseBesoin)
+           -> cles verifiees contre le dictionnaire
+           -> ambiguites : question a l'utilisateur (2 au plus), ou hypothese explicite
+
+Les outils de l'Analyste (`rechercher_dictionnaire`, `valeurs_dimension`) tournent en
+Python avant l'appel : chez Groq, chaque appel d'outil serait une requete de plus.
+Le LLM ne recoit que le besoin et le dictionnaire (cles, libelles, descriptions,
+valeurs), jamais de donnees.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Callable
+from dataclasses import dataclass, field
+
+from agents import outils
+from agents.etat import AnalyseBesoin, Ambiguite, EtatAgent
+from nlu import llm
+from nlu.config import Settings
+from nlu.dictionary import DataDictionary, Mesure, normaliser
+
+AGENT = "analyste"
+
+#: questions posees au plus (le reste devient des hypotheses)
+MAX_QUESTIONS = 2
+#: options proposees au plus par question
+MAX_OPTIONS = 4
+#: notions du dictionnaire detaillees dans le prompt
+MAX_NOTIONS = 8
+#: pertinence minimale d'une notion pour etre detaillee
+SEUIL_NOTION = 0.8
+
+#: mots sans contenu, ignores dans les groupes de mots du besoin
+_MOTS_VIDES = {
+    "a", "au", "aux", "avec", "ce", "ces", "dans", "de", "des", "du", "en", "entre",
+    "et", "la", "le", "les", "leur", "leurs", "l", "d", "ou", "par", "pour", "selon",
+    "sur", "un", "une", "vs", "versus", "est", "sont", "qui", "que", "quel", "quels",
+    "quelle", "quelles", "afficher", "montrer", "voir", "analyse", "analyser",
+    "rapport", "suivi", "suivre", "comparer", "comparaison",
+}
+
+ROLE = """\
+Tu es l'Analyste d'une equipe qui produit des rapports Power BI. Tu ne construis pas
+le rapport : tu dis ce qu'il doit montrer, avec les cles du dictionnaire.
+"""
+
+CONSIGNES = """\
+CONSIGNES
+1. mesures : les cles des mesures que le rapport doit montrer, mesures implicites
+   comprises : parler des clients eux-memes ("repartition des clients", "suivi des
+   clients") demande le nombre de clients ; une notion large (fidelite, adoption...)
+   peut demander plusieurs mesures. Rien qui ne serve pas le besoin.
+2. axes : les champs des dimensions d'analyse ("par", "selon", "entre", "versus",
+   "evolution"). Pour une dimension continue, prefere sa tranche si elle existe.
+   Vide pour une vue d'ensemble sans axe.
+3. restrictions : la population retenue, en clair ("clients seniors uniquement") ;
+   un "A versus B" est un axe, pas une restriction.
+4. ambiguites : seulement si deux lectures du besoin donnent des rapports differents
+   ET que le dictionnaire ne tranche pas. 2 au plus, souvent aucune. Chaque option
+   est une cle ou un champ de l'INDEX ; hypothese = l'option la plus probable.
+5. hypotheses : les choix d'interpretation faits sans question, en une phrase chacun.
+6. N'utilise QUE les cles de l'INDEX. Textes en francais.
+"""
+
+
+@dataclass
+class ResultatAnalyse:
+    analyse: AnalyseBesoin
+    #: cles proposees par le LLM et absentes du dictionnaire (ecartees)
+    ecartees: list[str] = field(default_factory=list)
+
+
+# --------------------------------------------------------------------------- #
+# Recherche gratuite dans le dictionnaire
+# --------------------------------------------------------------------------- #
+def _groupes_de_mots(besoin: str, longueur_max: int = 4) -> list[str]:
+    mots = re.findall(r"[a-z0-9]+", normaliser(besoin))
+    groupes = []
+    for n in range(longueur_max, 0, -1):
+        for i in range(len(mots) - n + 1):
+            groupe = mots[i:i + n]
+            if groupe[0] in _MOTS_VIDES or groupe[-1] in _MOTS_VIDES:
+                continue
+            if n == 1 and len(groupe[0]) < 4:
+                continue
+            groupes.append(" ".join(groupe))
+    return groupes
+
+
+def notions_proches(dico: DataDictionary, besoin: str, limite: int = MAX_NOTIONS) -> list[dict]:
+    """Fiches des mesures et dimensions que le besoin evoque (description,
+    synonymes, valeurs), les plus pertinentes d'abord. Sans appel LLM."""
+    groupes = _groupes_de_mots(besoin)
+    notes: list[tuple[float, int, dict]] = []
+    for rang, concept in enumerate((*dico.mesures, *dico.dimensions)):
+        cle = concept.cle if isinstance(concept, Mesure) else concept.champ
+        score = 0.0
+        for g in groupes:
+            if dico.resolve(g) == cle:
+                score = 1.0
+                break
+            score = max(score, outils.score_concept(g, concept))
+        if score >= SEUIL_NOTION:
+            notes.append((score, rang, outils.fiche_concept(concept)))
+    notes.sort(key=lambda n: (-n[0], n[1]))
+    return [fiche for _, _, fiche in notes[:limite]]
+
+
+def _ligne_fiche(fiche: dict) -> str:
+    if fiche["genre"] == "mesure":
+        tete = f"- mesure {fiche['cle']} ({fiche['nom']}) : {fiche['description']}"
+    else:
+        tete = f"- dimension {fiche['champ']} ({fiche['libelle']}) : {fiche['description']}"
+    if fiche.get("synonymes"):
+        tete += f" Synonymes : {', '.join(fiche['synonymes'])}."
+    if fiche.get("valeurs"):
+        tete += f" Valeurs : {', '.join(fiche['valeurs'])}."
+    return tete
+
+
+def prompt_analyste(besoin: str, dico: DataDictionary) -> str:
+    """Prompt de l'Analyste. Le besoin vient en dernier : le debut du prompt est
+    identique d'un besoin a l'autre (cache des jetons chez Groq)."""
+    notions = notions_proches(dico, besoin)
+    details = "\n".join(_ligne_fiche(f) for f in notions) or "(aucune notion reconnue)"
+    return (
+        f"{ROLE}\n{CONSIGNES}\n"
+        "INDEX DU DICTIONNAIRE (source de verite) :\n"
+        f"{outils.index_compact(dico)}\n\n"
+        "NOTIONS DU DICTIONNAIRE PROCHES DU BESOIN :\n"
+        f"{details}\n\n"
+        f'BESOIN METIER :\n"""{besoin.strip()}"""'
+    )
+
+
+# --------------------------------------------------------------------------- #
+# Appel LLM et verification
+# --------------------------------------------------------------------------- #
+def _appeler_llm(
+    prompt: str, *, settings: Settings | None, session: llm.SessionLLM | None, trace: dict | None
+) -> AnalyseBesoin:
+    """Seul appel au LLM de l'Analyste (remplace par les tests)."""
+    return llm.generer_structure(prompt, AnalyseBesoin, settings=settings, session=session,
+                                 trace=trace)
+
+
+def _cle(dico: DataDictionary, terme: str, *, mesure: bool) -> str | None:
+    cle = dico.resolve(terme.strip())
+    if cle is None:
+        return None
+    ok = dico.get_mesure(cle) is not None if mesure else dico.get_dimension(cle) is not None
+    return cle if ok else None
+
+
+def verifier_analyse(analyse: AnalyseBesoin, dico: DataDictionary) -> ResultatAnalyse:
+    """Garde-fou : cles ramenees a leur forme canonique, cles inconnues ecartees,
+    2 ambiguites au plus, hypothese toujours parmi les options."""
+    ecartees: list[str] = []
+
+    def cles(termes: list[str], *, mesure: bool) -> list[str]:
+        retenues: list[str] = []
+        for t in termes:
+            cle = _cle(dico, t, mesure=mesure)
+            if cle is None:
+                ecartees.append(t)
+            elif cle not in retenues:
+                retenues.append(cle)
+        return retenues
+
+    ambiguites = []
+    for a in analyse.ambiguites[:MAX_QUESTIONS]:
+        options = [o.strip() for o in a.options if o.strip()][:MAX_OPTIONS]
+        if len(options) < 2 or not a.question.strip():
+            continue
+        hypothese = a.hypothese.strip()
+        if hypothese not in options:
+            hypothese = options[0]
+        ambiguites.append(Ambiguite(question=a.question.strip(), options=options,
+                                    hypothese=hypothese))
+    propre = AnalyseBesoin(
+        mesures=cles(analyse.mesures, mesure=True),
+        axes=cles(analyse.axes, mesure=False),
+        restrictions=[r.strip() for r in analyse.restrictions if r.strip()],
+        ambiguites=ambiguites,
+        hypotheses=[h.strip() for h in analyse.hypotheses if h.strip()],
+    )
+    return ResultatAnalyse(propre, ecartees)
+
+
+def analyser(
+    besoin: str,
+    dico: DataDictionary,
+    *,
+    settings: Settings | None = None,
+    session: llm.SessionLLM | None = None,
+    trace: dict | None = None,
+) -> ResultatAnalyse:
+    """Analyse le besoin (un appel LLM). Leve llm.AppelLLMError en cas d'echec."""
+    brute = _appeler_llm(prompt_analyste(besoin, dico), settings=settings, session=session,
+                         trace=trace)
+    return verifier_analyse(brute, dico)
+
+
+# --------------------------------------------------------------------------- #
+# Questions / hypotheses
+# --------------------------------------------------------------------------- #
+#: (ambiguite, dictionnaire) -> option choisie ou texte libre ; "" = hypothese par defaut
+Demander = Callable[[Ambiguite, DataDictionary], str]
+
+
+def libelle_option(option: str, dico: DataDictionary) -> str:
+    """Option lisible : la cle et son nom ("arpu (Revenu mensuel moyen)")."""
+    m, d = dico.get_mesure(option), dico.get_dimension(option)
+    if m is not None:
+        return f"{option} ({m.nom})"
+    if d is not None:
+        return f"{option} ({d.libelle})"
+    return option
+
+
+def demander_terminal(ambiguite: Ambiguite, dico: DataDictionary) -> str:
+    """Pose la question dans le terminal : numero d'option, texte libre, ou Entree
+    pour l'hypothese par defaut."""
+    print(f"\nQuestion de l'Analyste : {ambiguite.question}")
+    for i, o in enumerate(ambiguite.options, start=1):
+        defaut = "  (par defaut)" if o == ambiguite.hypothese else ""
+        print(f"  {i}. {libelle_option(o, dico)}{defaut}")
+    try:
+        saisie = input("Votre choix (numero, texte, ou Entree) : ").strip()
+    except EOFError:
+        return ""
+    if saisie.isdigit() and 1 <= int(saisie) <= len(ambiguite.options):
+        return ambiguite.options[int(saisie) - 1]
+    return saisie
+
+
+def _ajuster(analyse: AnalyseBesoin, ambiguite: Ambiguite, choix: str, dico: DataDictionary) -> None:
+    """Le choix fixe les cles : les options ecartees qui sont des cles sortent des
+    mesures / axes attendus, l'option retenue y entre si c'est une cle."""
+    for o in ambiguite.options:
+        if o == choix:
+            continue
+        if o in analyse.mesures:
+            analyse.mesures.remove(o)
+        if o in analyse.axes:
+            analyse.axes.remove(o)
+    if dico.get_mesure(choix) is not None and choix not in analyse.mesures:
+        analyse.mesures.append(choix)
+    if dico.get_dimension(choix) is not None and choix not in analyse.axes:
+        analyse.axes.append(choix)
+
+
+def resoudre_ambiguites(
+    etat: EtatAgent, dico: DataDictionary, demander: Demander | None = None
+) -> None:
+    """Pour chaque ambiguite de `etat.analyse` : question a l'utilisateur si
+    `demander` est fourni, sinon hypothese explicite. Met a jour l'etat."""
+    analyse = etat.analyse
+    if analyse is None:
+        return
+    etat.hypotheses.extend(analyse.hypotheses)
+    for a in analyse.ambiguites:
+        reponse = demander(a, dico).strip() if demander is not None else ""
+        if reponse:
+            etat.questions_reponses.append((a.question, libelle_option(reponse, dico)))
+            choix = _cle(dico, reponse, mesure=True) or _cle(dico, reponse, mesure=False) or reponse
+            etat.noter(AGENT, "demander_utilisateur", f"{a.question} -> {reponse}")
+        else:
+            choix = a.hypothese
+            prefixe = "sans reponse" if demander is not None else "sans question"
+            etat.hypotheses.append(
+                f"{a.question} -> {libelle_option(choix, dico)} ({prefixe}, hypothese par defaut)"
+            )
+            etat.noter(AGENT, "hypothese", f"{a.question} -> {choix}")
+        _ajuster(analyse, a, choix, dico)
+
+
+def texte_pour_concepteur(etat: EtatAgent) -> str:
+    """Bloc ajoute au premier message du Concepteur ("" sans analyse)."""
+    analyse = etat.analyse
+    if analyse is None:
+        return ""
+    lignes = ["ANALYSE DU BESOIN (Analyste ; cles verifiees dans le dictionnaire) :"]
+    lignes.append(f"- mesures attendues : {', '.join(analyse.mesures) or '(aucune)'}")
+    lignes.append(f"- axes d'analyse : {', '.join(analyse.axes) or '(aucun : vue d ensemble)'}")
+    if analyse.restrictions:
+        lignes.append(f"- restrictions : {'; '.join(analyse.restrictions)}")
+    for q, r in etat.questions_reponses:
+        lignes.append(f"- reponse de l'utilisateur : {q} -> {r}")
+    for h in etat.hypotheses:
+        lignes.append(f"- hypothese : {h}")
+    lignes.append("Chaque mesure attendue doit apparaitre dans un visuel, et chaque axe "
+                  "dans au moins un visuel.")
+    return "\n".join(lignes)

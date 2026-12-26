@@ -209,6 +209,39 @@ enregistrements dans l'historique git).
 - Jetons de l'agent : 78 425 en entrée, dont 53 248 en cache, 3 485 en sortie
   (28 662 hors cache).
 
+## Phase 5 : Analyste et boucle du Critique
+
+L'agent commence par un Analyste (1 appel structuré : mesures, axes, restrictions,
+ambiguïtés, hypothèses, clés vérifiées dans le dictionnaire) et se termine par une
+revue LLM (1 appel, seulement si les contrôles déterministes passent et qu'il reste
+au moins 2 appels). Le Critique vérifie aussi que chaque mesure et chaque axe de
+l'analyse a son visuel, et les règles automatisables de `revue_rapport` (titres en
+double, clé technique dans un titre, unités mélangées sur un même axe). Les prompts
+du Concepteur ayant changé, le mode agent a été réenregistré le 2026-12-26 : besoins
+01 à 07 sur Groq `openai/gpt-oss-120b`, puis le quota Groq du jour épuisé, 08 à 10
+sur Gemini (`gemini-3.5-flash`, `gemini-3.6-flash` sur deux 503). Le pipeline n'a
+pas changé (rejeu 0.78 / 0.90 / 0.60).
+
+| Mesure | Phase 4 | Phase 5 |
+| --- | --- | --- |
+| Spec valide / binding / PBIR | 10/10 / 10/10 / 10/10 | 10/10 / 10/10 / 10/10 |
+| Pertinence agent | 0.85 / 1.00 / 0.90 | 0.97 / 1.00 / 0.95 |
+| Appels LLM agent | 34 | 58 (4 à 8 par besoin : 7, 5, 6, 8, 7, 4, 8, 5, 4, 4) |
+| Jetons agent hors cache | 28 662 | 43 171 (89 207 en entrée dont 49 152 en cache, 3 116 en sortie) |
+
+- L'analyse corrige les écarts de la Phase 4 : le nombre de clients en 03 et `arpu`
+  pour « charges mensuelles moyennes » en 04 sont maintenant dans la spec.
+- Seul écart restant : 07 (`nb_clients` en plus, un `bar_chart` sur `nombre_services`
+  au lieu d'un `line_chart`). La revue LLM l'a bien vu (« remplace bar_chart par
+  line_chart, l'axe nombre_services est ordonné »), mais 07 avait déjà utilisé ses 8
+  appels : le correctif n'a pas été appliqué. Même chose en 04 (titre « ARPU »).
+  Piste : budget par défaut à 10, ou plus d'appels restants exigés avant la revue.
+- Les hypothèses de l'Analyste sont parfois des phrases générales plutôt que des
+  choix d'interprétation ; ses consignes peuvent être resserrées (demande un
+  réenregistrement).
+- Deux modèles dans une même évaluation : les chiffres de 08 à 10 ne sont pas
+  strictement comparables à ceux de 01 à 07.
+
 ## Historique : mesures Gemini (août 2026)
 
 Avant le harnais, l'ancien script `score_extraction.py` (10 appels réels, remplacé

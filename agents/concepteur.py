@@ -83,8 +83,10 @@ def instructions(dico: DataDictionary) -> str:
     )
 
 
-def prompt_initial(besoin: str) -> str:
-    return f'BESOIN METIER A ANALYSER :\n"""{besoin.strip()}"""'
+def prompt_initial(besoin: str, analyse: str = "") -> str:
+    """Premier message : le besoin, puis l'analyse de l'Analyste s'il y en a une."""
+    texte = f'BESOIN METIER A ANALYSER :\n"""{besoin.strip()}"""'
+    return f"{texte}\n\n{analyse}" if analyse else texte
 
 
 @dataclass

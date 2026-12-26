@@ -90,11 +90,14 @@ def generer_rapport(
     nettoyer: bool = True,
     correction: ResultatCorrection | None = None,
     sections_trace: list[str] | None = None,
+    sections_entete: list[str] | None = None,
 ) -> RapportGenere:
     """Ecrit <sortie>/<slug>.Report/ pour une RapportSpec deja validee.
 
     `correction` : resultat de la boucle d'auto-correction, rendu dans la trace.
     `sections_trace` : lignes Markdown ajoutees a la trace (sections de l'agent).
+    `sections_entete` : lignes placees juste apres l'en-tete de la trace
+    (hypotheses et questions de l'Analyste).
     """
     dico = dico or load_dictionary()
 
@@ -167,7 +170,7 @@ def generer_rapport(
     trace.write_text(
         _rendre_trace(
             spec, dico, nom_rapport, modele_nom, binding, visuels_info, fichiers, dossier,
-            correction, sections_trace, filtres,
+            correction, sections_trace, filtres, sections_entete,
         ),
         encoding="utf-8",
     )
@@ -187,12 +190,16 @@ def generer_depuis_besoin(
     max_tours: int = 3,
     mode: str = "pipeline",
     valideur_pbir: Valideur | None = None,
+    demander: Any = None,
+    revue_llm: bool = True,
 ) -> RapportGenere:
     """Chaine complete : besoin metier FR -> extraction -> validation -> rapport PBIR.
 
     `mode` : "pipeline" (une extraction, chemin historique) ou "agent"
-    (Concepteur + Critique, `agents/`). En mode agent, `max_tours` borne les
-    boucles Concepteur -> Critique et `valideur_pbir` sert a la Critique.
+    (Analyste, Concepteur + Critique, `agents/`). En mode agent, `max_tours` borne les
+    boucles Concepteur -> Critique et `valideur_pbir` sert a la Critique ;
+    `demander` pose les questions de l'Analyste (sinon : hypotheses explicites) ;
+    `revue_llm` : revue LLM du Critique apres ses controles deterministes.
     `corriger` (mode pipeline) : boucle d'auto-correction (le LLM corrige sa spec
     tant qu'elle a des erreurs ou des dimensions absentes du modele), au plus
     `max_tours` tours.
@@ -202,7 +209,7 @@ def generer_depuis_besoin(
         return _generer_par_agent(
             description, dico=dico, sortie=sortie, nom_rapport=nom_rapport,
             modele_nom=modele_nom, champs_modele=champs_modele, max_boucles=max_tours,
-            valideur_pbir=valideur_pbir,
+            valideur_pbir=valideur_pbir, demander=demander, revue_llm=revue_llm,
         )
     if mode != "pipeline":
         raise GenerationError(f"mode inconnu : {mode!r} (pipeline ou agent)")
@@ -246,13 +253,15 @@ def _generer_par_agent(
     champs_modele: list[str] | None,
     max_boucles: int,
     valideur_pbir: Valideur | None,
+    demander: Any = None,
+    revue_llm: bool = True,
 ) -> RapportGenere:
-    from agents import orchestrer, rendre_trace_agent
+    from agents import orchestrer, rendre_entete_agent, rendre_trace_agent
 
     try:
         resultat = orchestrer(
             description, dico=dico, champs_reels=champs_modele, max_boucles=max_boucles,
-            valideur_pbir=valideur_pbir,
+            valideur_pbir=valideur_pbir, demander=demander, revue=revue_llm,
         )
     except ExtractionError as exc:  # AgentError comprise
         raise GenerationError(str(exc)) from exc
@@ -266,6 +275,7 @@ def _generer_par_agent(
         modele_nom=modele_nom,
         champs_modele=champs_modele,
         sections_trace=rendre_trace_agent(resultat),
+        sections_entete=rendre_entete_agent(resultat),
     )
 
 
@@ -281,6 +291,7 @@ def _rendre_trace(
     correction: ResultatCorrection | None = None,
     sections_trace: list[str] | None = None,
     filtres: Any = None,
+    sections_entete: list[str] | None = None,
 ) -> str:
     """`filtres` : ResultatFiltres du skill filtres_pbir (filtres ecrits / manuels)."""
     entity = entite(dico)
@@ -292,6 +303,8 @@ def _rendre_trace(
     L.append(f"- Modele cible : {modele_nom}.SemanticModel  (table `{entity}`)")
     L.append(f"- Dossier : `{dossier.name}/`")
     L.append("")
+    if sections_entete:
+        L.extend(sections_entete)
 
     L.append("## KPIs (mesures)")
     for cle in spec.kpis:

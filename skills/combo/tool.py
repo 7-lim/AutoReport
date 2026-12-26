@@ -12,6 +12,8 @@ from skills._commun import assembler, avertissement, exiger_axe, mesures_avec_en
 
 VISUAL_TYPE = "lineStackedColumnComboChart"
 AXE_OBLIGATOIRE = True
+#: mesures d'unites differentes admises (colonnes et courbe ont chacune leur axe)
+UNITES_MIXTES = True
 
 
 def construire(visualisation: Visualisation, contexte: ContexteVisuel) -> dict:

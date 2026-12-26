@@ -412,12 +412,15 @@ def executer_correction(
 def executer_agent_mode(
     description: str, dico: DataDictionary, settings: Settings, champs: list[str] | None
 ) -> ResultatMode:
-    """Agents (Phase 2) : Concepteur + Critique. La Critique ne valide pas les
-    schemas PBIR (le harnais le fait apres, sur le rapport genere)."""
+    """Agents : Analyste (sans questions : hypotheses), Concepteur + Critique (revue
+    LLM comprise). La Critique ne valide pas les schemas PBIR (le harnais le fait
+    apres, sur le rapport genere)."""
     from agents import orchestrer
 
     res = orchestrer(description, dico=dico, champs_reels=champs, settings=settings)
-    notes = [f"agent : boucle {b.numero} : {c}" for b in res.etat.boucles for c in b.correctifs]
+    notes = [f"agent : hypothese : {h}" for h in res.etat.hypotheses]
+    notes += [f"agent : boucle {b.numero} ({o or '?'}) : {c}" for b in res.etat.boucles
+              for c, o in zip(b.correctifs, b.origines or [""] * len(b.correctifs))]
     notes += [f"agent : boucle {b.numero} change {c}"
               for b in res.etat.boucles for c in b.changements]
     if not res.ok:

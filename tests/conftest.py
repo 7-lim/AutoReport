@@ -119,6 +119,39 @@ def llm_scripte(monkeypatch: pytest.MonkeyPatch) -> Callable[..., list[str]]:
     return installer
 
 
+@pytest.fixture
+def reponse_analyste() -> Callable[..., list]:
+    """`reponse_analyste(mesures=[...], axes=[...], ...)` : etape de `llm_scripte`
+    ou l'Analyste repond (sortie structuree AnalyseBesoin, en texte JSON)."""
+    import json
+
+    from pydantic_ai.messages import TextPart
+
+    def construire(mesures: list[str] | None = None, axes: list[str] | None = None,
+                   restrictions: list[str] | None = None, ambiguites: list[dict] | None = None,
+                   hypotheses: list[str] | None = None) -> list:
+        analyse = {"mesures": mesures or [], "axes": axes or [],
+                   "restrictions": restrictions or [], "ambiguites": ambiguites or [],
+                   "hypotheses": hypotheses or []}
+        return [TextPart(json.dumps(analyse, ensure_ascii=False))]
+
+    return construire
+
+
+@pytest.fixture
+def reponse_revue() -> Callable[..., list]:
+    """`reponse_revue("correctif", ...)` : etape de `llm_scripte` ou la revue LLM du
+    Critique repond (sortie structuree RevueLLM ; sans argument : rien a corriger)."""
+    import json
+
+    from pydantic_ai.messages import TextPart
+
+    def construire(*correctifs: str) -> list:
+        return [TextPart(json.dumps({"correctifs": list(correctifs)}, ensure_ascii=False))]
+
+    return construire
+
+
 @functools.lru_cache(maxsize=None)
 def _profil_en_cache(nom: str, chemin: str) -> Any:
     from dictionary_builder.profiler import profiler_table
