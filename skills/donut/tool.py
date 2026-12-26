@@ -9,6 +9,8 @@ from skills import ContexteVisuel
 from skills._commun import assembler, avertissement, exiger_axe, projection_dimension, projections_mesures
 
 VISUAL_TYPE = "donutChart"
+#: roles PBIR -> champ de la spec (relecture : generator.lecture)
+ROLES = {"Category": "axe", "Y": "mesures"}
 AXE_OBLIGATOIRE = True
 
 

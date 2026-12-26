@@ -9,6 +9,8 @@ from skills import ContexteVisuel
 from skills._commun import assembler, projections_mesures
 
 VISUAL_TYPE = "card"
+#: roles PBIR -> champ de la spec (relecture : generator.lecture)
+ROLES = {"Values": "mesures"}
 AXE_OBLIGATOIRE = False
 GRAPHIQUE = False
 

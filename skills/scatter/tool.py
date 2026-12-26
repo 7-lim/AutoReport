@@ -11,6 +11,8 @@ from skills import ContexteVisuel
 from skills._commun import assembler, avertissement, exiger_axe, mesures_avec_entite, projection_dimension
 
 VISUAL_TYPE = "scatterChart"
+#: roles PBIR -> champ de la spec (relecture : generator.lecture)
+ROLES = {"Category": "axe", "Series": "legende", "X": "mesures", "Y": "mesures"}
 AXE_OBLIGATOIRE = True
 #: mesures d'unites differentes admises (X et Y ont chacun leur axe)
 UNITES_MIXTES = True

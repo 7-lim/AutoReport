@@ -9,6 +9,8 @@ from skills import ContexteVisuel
 from skills._commun import assembler, projection_dimension, projections_mesures
 
 VISUAL_TYPE = "tableEx"
+#: roles PBIR -> champ de la spec (relecture : generator.lecture)
+ROLES = {"Values": "champs"}
 AXE_OBLIGATOIRE = False
 #: mesures d'unites differentes admises (une colonne par mesure)
 UNITES_MIXTES = True

@@ -11,6 +11,8 @@ from skills import ContexteVisuel
 from skills._commun import assembler, avertissement, exiger_axe, mesures_avec_entite, projection_dimension
 
 VISUAL_TYPE = "lineStackedColumnComboChart"
+#: roles PBIR -> champ de la spec (relecture : generator.lecture)
+ROLES = {"Category": "axe", "Y": "mesures", "Y2": "mesures"}
 AXE_OBLIGATOIRE = True
 #: mesures d'unites differentes admises (colonnes et courbe ont chacune leur axe)
 UNITES_MIXTES = True

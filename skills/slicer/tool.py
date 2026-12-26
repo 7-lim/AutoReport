@@ -9,6 +9,8 @@ from skills import ContexteVisuel
 from skills._commun import assembler, avertissement, exiger_axe, projection_dimension
 
 VISUAL_TYPE = "slicer"
+#: roles PBIR -> champ de la spec (relecture : generator.lecture)
+ROLES = {"Values": "axe"}
 AXE_OBLIGATOIRE = True
 MESURES_REQUISES = False
 GRAPHIQUE = False
