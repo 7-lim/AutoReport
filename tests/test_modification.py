@@ -5,6 +5,8 @@ from __future__ import annotations
 
 import functools
 
+import pytest
+
 from pydantic_ai.messages import ToolCallPart
 
 from agents import orchestrer
@@ -211,3 +213,146 @@ def test_correctif_nouveau_renvoye_avec_les_outils_de_modification(llm_scripte, 
     assert res.etat.boucles[0].origines == ["regles_conception"]
     assert "modifier_visuel" in retours[0]
     assert res.spec.visualisations[0].titre == "Taux de resiliation (%)"
+
+
+# --------------------------------------------------------------------------- #
+# Resume des modifications (trace)
+# --------------------------------------------------------------------------- #
+def test_decrire_modifications(dico):
+    from generator import decrire_modifications
+
+    assert decrire_modifications(DEPART, DEPART) == []
+    apres = DEPART.model_copy(update={
+        "titre_rapport": "Resiliation et revenu",
+        "visualisations": [
+            DEPART.visualisations[0].model_copy(update={"type": "line_chart", "legende": "senior"}),
+            Visualisation(type="carte_kpi", titre="Nombre de clients", mesures=["nb_clients"]),
+        ],
+        "filtres": [Filtre(champ="senior", operateur="egal", valeurs=["Oui"])],
+    })
+    assert decrire_modifications(DEPART, apres) == [
+        "titre du rapport : 'Resiliation par contrat' -> 'Resiliation et revenu'",
+        "visuel 1 modifie : type bar_chart -> line_chart ; legende - -> senior",
+        "visuel 2 modifie : type bar_chart -> carte_kpi ; titre 'Revenu mensuel moyen par "
+        "contrat' -> 'Nombre de clients' ; mesures arpu -> nb_clients ; axe contrat -> -",
+        "filtre ajoute : senior egal Oui",
+    ]
+    retrait = DEPART.model_copy(update={"visualisations": DEPART.visualisations[1:]})
+    assert decrire_modifications(DEPART, retrait) == [
+        "visuel retire : bar_chart(taux_resiliation par contrat) 'Taux de resiliation par contrat'"]
+    ajout = DEPART.model_copy(update={"visualisations": [
+        *DEPART.visualisations,
+        Visualisation(type="bar_chart", titre="Taux par paiement", mesures=["taux_resiliation"],
+                      axe="mode_paiement")]})
+    assert decrire_modifications(DEPART, ajout) == [
+        "visuel 3 ajoute : bar_chart(taux_resiliation par mode_paiement) 'Taux par paiement'"]
+
+
+# --------------------------------------------------------------------------- #
+# modifier_rapport et CLI --modifier
+# --------------------------------------------------------------------------- #
+DEMANDE = "transforme le premier bar chart en line chart"
+EN_COURBE = [appel("modifier_visuel", numero=1, type="line_chart"), *TERMINER]
+
+
+def _rapport_de_depart(tmp_path, dico, spec: RapportSpec = DEPART):
+    from generator import generer_rapport
+
+    return generer_rapport(spec, dico=dico, sortie=tmp_path, nom_rapport="Churn contrat")
+
+
+@pytest.fixture
+def env_agent(monkeypatch):
+    monkeypatch.setenv("GROQ_API_KEY", "cle-de-test")
+    monkeypatch.setenv("AUTOREPORT_MODELE", "groq:m1")
+    monkeypatch.setenv("AUTOREPORT_MAX_APPELS", "8")
+
+
+def test_modifier_rapport_sur_place_avec_sauvegarde(llm_scripte, env_agent, dico, tmp_path):
+    from generator import lire_rapport, modifier_rapport
+
+    depart = _rapport_de_depart(tmp_path, dico)
+    llm_scripte(EN_COURBE)
+    res = modifier_rapport(depart.dossier, DEMANDE, dico=dico)
+
+    assert res.dossier == depart.dossier and res.trace == depart.trace
+    sauvegarde = tmp_path / "churn_contrat.Report.bak"
+    assert (sauvegarde / "definition" / "report.json").exists()
+    assert (tmp_path / "churn_contrat.trace.bak.md").exists()
+    assert [v.type for v in lire_rapport(sauvegarde, dico).spec.visualisations] == ["bar_chart"] * 2
+    relu = lire_rapport(res.dossier, dico).spec
+    assert [v.type for v in relu.visualisations] == ["line_chart", "bar_chart"]
+    assert relu.titre_rapport == DEPART.titre_rapport
+
+    trace = res.trace.read_text(encoding="utf-8")
+    assert trace.index("## Modifications") < trace.index("## KPIs")
+    assert f"- Demande : {DEMANDE}" in trace
+    assert "- Version precedente : `churn_contrat.Report.bak/` (trace : `churn_contrat.trace.bak.md`)" in trace
+    assert "- visuel 1 modifie : type bar_chart -> line_chart" in trace
+    assert "orchestrateur · rapport de depart" in trace and "## Budget" in trace
+
+
+def test_modifier_rapport_deux_fois_remplace_la_sauvegarde(llm_scripte, env_agent, dico, tmp_path):
+    from generator import lire_rapport, modifier_rapport
+
+    depart = _rapport_de_depart(tmp_path, dico)
+    llm_scripte(EN_COURBE, [appel("modifier_visuel", numero=2, type="line_chart"), *TERMINER])
+    modifier_rapport(depart.dossier, DEMANDE, dico=dico)
+    modifier_rapport(depart.dossier, "le second aussi en courbe", dico=dico)
+    sauvegarde = lire_rapport(tmp_path / "churn_contrat.Report.bak", dico).spec
+    assert [v.type for v in sauvegarde.visualisations] == ["line_chart", "bar_chart"]
+
+
+def test_modifier_rapport_refuse_ce_qui_serait_perdu(llm_scripte, env_agent, dico, tmp_path):
+    from generator import GenerationError, modifier_rapport
+
+    depart = _rapport_de_depart(tmp_path, dico)
+    visuel = sorted((depart.dossier / "definition").rglob("visual.json"))[1]
+    visuel.write_text(visuel.read_text(encoding="utf-8").replace('"barChart"', '"gauge"'),
+                      encoding="utf-8")
+    appels = llm_scripte(EN_COURBE)
+    with pytest.raises(GenerationError, match="--forcer") as erreur:
+        modifier_rapport(depart.dossier, DEMANDE, dico=dico)
+    assert "'gauge' non gere" in str(erreur.value)
+    assert appels == [] and not (tmp_path / "churn_contrat.Report.bak").exists()
+
+    res = modifier_rapport(depart.dossier, DEMANDE, dico=dico, forcer=True)
+    trace = res.trace.read_text(encoding="utf-8")
+    assert "- PERDU a la relecture (--forcer) : visuel " in trace
+    assert "visuel retire" not in trace  # le visuel ignore n'etait pas dans la spec relue
+
+
+def test_modifier_rapport_dossier_invalide(env_agent, dico, tmp_path):
+    from generator import GenerationError, modifier_rapport
+
+    with pytest.raises(GenerationError, match="pas un dossier de rapport"):
+        modifier_rapport(tmp_path, DEMANDE, dico=dico)
+    with pytest.raises(GenerationError, match="vide"):
+        modifier_rapport(tmp_path, "  ", dico=dico)
+
+
+def test_cli_modifier(llm_scripte, env_agent, dico, tmp_path, capsys):
+    from generator.__main__ import main
+
+    depart = _rapport_de_depart(tmp_path, dico)
+    llm_scripte(EN_COURBE)
+    code = main(["--modifier", str(depart.dossier), DEMANDE, "--sans-schemas-pbir"])
+    sortie = capsys.readouterr().out
+    assert code == 0
+    assert sortie.startswith(f"Rapport modifie : {depart.dossier}")
+    assert "## Modifications" in sortie
+
+
+@pytest.mark.parametrize(("arguments", "message"), [
+    (["--modifier", "x.Report", DEMANDE, "--sortie", "out"], "--sortie sans objet"),
+    (["--modifier", "x.Report", DEMANDE, "--mode", "agent"], "--mode sans objet"),
+    (["--modifier", "x.Report"], "donner la modification demandee"),
+    (["Taux de resiliation par contrat"], "--sortie est obligatoire"),
+    (["Taux de resiliation par contrat", "--sortie", "out", "--forcer"], "--forcer accompagne"),
+])
+def test_cli_modifier_arguments(arguments, message, capsys):
+    from generator.__main__ import main
+
+    with pytest.raises(SystemExit):
+        main(arguments)
+    assert message in capsys.readouterr().err

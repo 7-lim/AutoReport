@@ -71,7 +71,8 @@ def _preparer_dossier(dossier: Path) -> None:
     if not dossier.is_dir():
         raise GenerationError(f"La cible existe et n'est pas un dossier : {dossier}")
     contenu = {p.name for p in dossier.iterdir()}
-    if contenu and not (contenu <= {"definition.pbir", ".platform", "definition", "StaticResources"}):
+    # .pbi : reglages locaux de Power BI Desktop (localSettings.json)
+    if contenu and not (contenu <= {"definition.pbir", ".platform", "definition", "StaticResources", ".pbi"}):
         raise GenerationError(
             f"Le dossier {dossier} contient des fichiers inattendus ; suppression refusee. "
             "Choisis un --sortie vide ou supprime-le manuellement."
@@ -91,8 +92,12 @@ def generer_rapport(
     correction: ResultatCorrection | None = None,
     sections_trace: list[str] | None = None,
     sections_entete: list[str] | None = None,
+    nom_dossier: str | None = None,
 ) -> RapportGenere:
     """Ecrit <sortie>/<slug>.Report/ pour une RapportSpec deja validee.
+
+    `nom_dossier` : nom du dossier .Report a ecrire (mode modification : le dossier
+    garde son nom meme si le titre change) ; par defaut, slug de `nom_rapport`.
 
     `correction` : resultat de la boucle d'auto-correction, rendu dans la trace.
     `sections_trace` : lignes Markdown ajoutees a la trace (sections de l'agent).
@@ -113,7 +118,7 @@ def generer_rapport(
         binding = reconcilier_dimensions(dico, spec, champs_modele)
 
     sortie = Path(sortie)
-    dossier = sortie / f"{slugifier(nom_rapport, defaut='rapport')}.Report"
+    dossier = sortie / (nom_dossier or f"{slugifier(nom_rapport, defaut='rapport')}.Report")
     if nettoyer:
         _preparer_dossier(dossier)
     dossier.mkdir(parents=True, exist_ok=True)

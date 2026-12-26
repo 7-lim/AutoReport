@@ -53,3 +53,31 @@ def test_rapport_genere_conforme_aux_schemas(fixture_metier, tmp_path, dico):
         if erreurs:
             problemes[str(chemin.relative_to(res.dossier))] = erreurs
     assert not problemes, json.dumps(problemes, indent=2, ensure_ascii=False)
+
+
+def test_rapport_modifie_conforme_aux_schemas(llm_scripte, monkeypatch, tmp_path, dico):
+    """Mode modification : le rapport regenere reste conforme (visuel change de type,
+    filtre ajoute)."""
+    from pydantic_ai.messages import ToolCallPart
+
+    from generator import modifier_rapport
+    from tests.test_golden import SPEC_COUVERTURE
+    from nlu.schema import RapportSpec
+
+    monkeypatch.setenv("GROQ_API_KEY", "cle-de-test")
+    monkeypatch.setenv("AUTOREPORT_MODELE", "groq:m1")
+    spec = RapportSpec.model_validate(SPEC_COUVERTURE)
+    depart = generer_rapport(spec, sortie=tmp_path, nom_rapport="Test", dico=dico)
+    llm_scripte([
+        ToolCallPart("modifier_visuel", {"numero": 2, "type": "line_chart", "legende": ""}),
+        ToolCallPart("ajouter_filtre", {"champ": "contrat", "operateur": "different",
+                                        "valeurs": ["Mensuel"]}),
+        ToolCallPart("terminer", {"titre": spec.titre_rapport}),
+    ])
+    res = modifier_rapport(depart.dossier, "le visuel 2 en courbe sans legende, hors mensuel",
+                           dico=dico)
+    resultats = valider_pbir.valider_dossier(res.dossier)
+    erreurs = {rel.as_posix(): e for rel, e in resultats.items() if e}
+    assert not erreurs, json.dumps(erreurs, indent=2, ensure_ascii=False)
+    assert len(json.loads((res.dossier / "definition" / "report.json").read_text("utf-8"))
+               ["filterConfig"]["filters"]) == 2
