@@ -170,6 +170,45 @@ Phase 2).
 - Le Critique est surtout un filet : les outils refusent déjà les clés inconnues et
   les doublons. Ses boucles sont couvertes par les tests (`tests/test_agents.py`).
 
+## Phase 4 : nouveaux skills
+
+La règle de choix des visuels est désormais assemblée depuis la ligne `regle` de
+chaque skill, et le Concepteur reçoit la liste des skills et l'outil `charger_skill` :
+les prompts du pipeline et de l'agent ont changé, donc tout a été réenregistré le
+2026-12-26 (Groq `openai/gpt-oss-120b`). Ces enregistrements remplacent ceux des
+phases 0 à 2 : les tableaux ci-dessus restent comme historique (anciens
+enregistrements dans l'historique git).
+
+| Mesure | Avant (Phases 0 à 2) | Phase 4 |
+| --- | --- | --- |
+| Spec valide / binding / PBIR, tous modes | 10/10 / 10/10 / 10/10 | 10/10 / 10/10 / 10/10 |
+| Pertinence pipeline et correction | 0.85 / 0.90 / 0.65 | 0.78 / 0.90 / 0.60 |
+| Pertinence agent | 0.90 / 1.00 / 0.90 | 0.85 / 1.00 / 0.90 |
+| Appels LLM agent | 32 | 34 (2 à 5 par besoin, 8 pour 09) |
+
+- Types RARES : avec la seule règle, le besoin 01 (« taux de résiliation par type de
+  contrat, avec le revenu mensuel moyen associé ») donnait un `combo` au lieu de deux
+  `bar_chart`, au pipeline puis à l'agent même après une règle plus stricte. Les
+  skills `combo`, `scatter`, `donut`, `matrix` et `slicer` portent maintenant des
+  `declencheurs` (en-tête du SKILL.md) : `ajouter_visuel` refuse le type si aucun de
+  ces mots n'est dans le besoin et propose un `bar_chart` par mesure. Sur 01, l'agent
+  a alors construit les deux barres attendues (3 requêtes de plus). Le pipeline n'a
+  pas cette garde ; la règle plus stricte (« avec », « et », « associé » ne suffisent
+  pas) y a suffi. Aucun des 10 besoins n'utilise plus un nouveau type.
+- Pipeline : les écarts sont ceux de la référence (cartes KPI non demandées en 03,
+  06, 08, 09 ; nombre de clients implicite manquant en 08 et 09, remplacé par `nb_clients_resilies` en 03 ; 07 et 10 comme
+  avant). Un premier enregistrement du même jour, avec un prompt presque identique,
+  donnait 0.83 / 0.90 / 0.70 : une seule extraction varie de 0.05 à 0.10 d'un
+  enregistrement à l'autre.
+- Agent : mêmes écarts qu'avant en 03 (nombre de clients) et 07 (fidélité). Un
+  nouvel écart en 04 : le modèle appelle `rechercher_dictionnaire` avec un paramètre
+  `notion` au lieu de `requete`, reçoit l'erreur de validation, puis appelle
+  `terminer` sans le visuel des charges mensuelles moyennes (la recherche, elle,
+  renvoie bien `arpu`). Piste pour la Phase 5 : un contrôle du Critique qui vérifie
+  que chaque mesure citée par le besoin a son visuel.
+- Jetons de l'agent : 78 425 en entrée, dont 53 248 en cache, 3 485 en sortie
+  (28 662 hors cache).
+
 ## Historique : mesures Gemini (août 2026)
 
 Avant le harnais, l'ancien script `score_extraction.py` (10 appels réels, remplacé
