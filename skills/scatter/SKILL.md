@@ -2,6 +2,7 @@
 name: scatter
 description: Montrer la relation entre deux mesures, un point par valeur d'une dimension (nuage de points).
 regle: RARE. Relation entre deux mesures : exactement 2 mesures (X puis Y), un point par valeur de l'axe (axe obligatoire). Seulement si le besoin demande de croiser ou correler deux indicateurs.
+declencheurs: correl, relation entre, lien entre, nuage, croiser deux, scatter
 ---
 
 # scatter (visuel PBIR `scatterChart`)

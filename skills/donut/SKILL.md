@@ -2,6 +2,7 @@
 name: donut
 description: Montrer les parts d'un total entre quelques categories (anneau).
 regle: RARE. Parts d'un total entre quelques categories (axe obligatoire, une seule mesure additive : nombre ou somme, jamais un taux ni une moyenne). Seulement si le besoin demande explicitement une part du total ; sinon bar_chart.
+declencheurs: part du total, parts, proportion, pourcentage du total, donut, camembert, anneau
 ---
 
 # donut (visuel PBIR `donutChart`)

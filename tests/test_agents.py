@@ -76,7 +76,8 @@ def test_recherche_sans_resultat(dico):
 
 
 def test_ajouter_visuel_verifie_chaque_cle(dico):
-    etat = EtatAgent(besoin="b")
+    # besoin qui autorise les types RARES utilises plus bas (slicer, scatter)
+    etat = EtatAgent(besoin="Pouvoir choisir le contrat ; correler revenu et resiliation.")
     reponse = outils.ajouter_visuel(etat, dico, "bar_chart", "t", ["taux_resiliaton"], "contrat")
     assert reponse.startswith("ERREUR : mesure inconnue du dictionnaire : 'taux_resiliaton'")
     assert "proches : taux_resiliation" in reponse
@@ -100,6 +101,33 @@ def test_ajouter_visuel_verifie_chaque_cle(dico):
     # slicer : aucune mesure requise
     assert outils.ajouter_visuel(etat, dico, "slicer", "Contrat", [], "contrat") == (
         "ok : visuel 1 = slicer(contrat)")
+
+
+def test_types_rares_reserves_aux_besoins_qui_les_demandent(dico):
+    # fixture 1 : "avec le revenu mensuel moyen associe" ne demande pas un combo
+    etat = EtatAgent(
+        besoin="Taux de resiliation par type de contrat, avec le revenu mensuel moyen associe.")
+    reponse = outils.ajouter_visuel(
+        etat, dico, "combo", "t", ["taux_resiliation", "arpu"], "contrat")
+    assert reponse.startswith("ERREUR : combo est un visuel RARE")
+    assert "bar_chart par mesure" in reponse
+    assert etat.visualisations == []
+    # un type sans declencheurs reste libre
+    assert outils.ajouter_visuel(etat, dico, "bar_chart", "t", ["arpu"], "contrat").startswith("ok")
+    # declencheur present (accents et casse ignores)
+    etat = EtatAgent(besoin="Clients et taux de résiliation par contrat, dans le MÊME graphique.")
+    assert outils.ajouter_visuel(
+        etat, dico, "combo", "t", ["nb_clients", "taux_resiliation"], "contrat").startswith("ok")
+
+
+def test_declencheurs_des_skills():
+    from skills import skills_visuels
+
+    visuels = skills_visuels()
+    for nom in ("combo", "scatter", "donut", "matrix", "slicer"):
+        assert visuels[nom].declencheurs, nom
+    for nom in ("bar_chart", "line_chart", "carte_kpi", "table"):
+        assert visuels[nom].declencheurs == (), nom
 
 
 def test_maximum_de_visuels(dico):

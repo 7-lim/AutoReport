@@ -2,6 +2,7 @@
 name: slicer
 description: Selecteur interactif sur une dimension, pour que le lecteur filtre lui-meme le rapport.
 regle: RARE. Selecteur interactif sur une dimension (axe obligatoire, aucune mesure). Seulement si le besoin demande de pouvoir choisir ou filtrer soi-meme une valeur ; une restriction fixe est un filtre, pas un slicer.
+declencheurs: choisir, selectionner, selecteur, filtrer soi-meme, filtrer lui-meme, interactif, slicer, segment
 ---
 
 # slicer (visuel PBIR `slicer`)

@@ -167,6 +167,16 @@ def definir_rapport(etat: EtatAgent, titre: str, reformulation: str) -> str:
     return f"ok : titre {etat.titre_rapport!r}"
 
 
+def _demande_par_le_besoin(declencheurs: tuple[str, ...], besoin: str) -> bool:
+    """Vrai si le visuel n'a pas de declencheurs, ou si l'un d'eux figure dans le
+    besoin (comparaison sans accents ni casse). Garde deterministe des types RARES :
+    une regle de prompt seule ne suffit pas a les ecarter."""
+    if not declencheurs:
+        return True
+    texte = normaliser(besoin)
+    return any(normaliser(mot) in texte for mot in declencheurs)
+
+
 def ajouter_visuel(
     etat: EtatAgent,
     dico: DataDictionary,
@@ -188,6 +198,12 @@ def ajouter_visuel(
         for d in (axe, legende) if d is not None and dico.get_dimension(d) is None
     ]
     skill = skills_visuels()[type]
+    if not _demande_par_le_besoin(skill.declencheurs, etat.besoin):
+        return (
+            f"ERREUR : {type} est un visuel RARE, reserve aux besoins qui le demandent en "
+            f"toutes lettres ({', '.join(skill.declencheurs)}) ; ce besoin ne le demande "
+            "pas : choisis un autre type (regle 3), le plus souvent un bar_chart par mesure"
+        )
     if not mesures and skill.mesures_requises:
         erreurs.append("ERREUR : au moins une mesure est requise")
     visuel = Visualisation(type=type, titre=titre.strip() or type, mesures=list(mesures),

@@ -10,7 +10,9 @@ Contenu d'un dossier de skill :
   au skill, appelees via `obtenir_skill(nom).outil`.
 
 Un skill de visuel est un dossier avec `template.json`. Son en-tete peut porter
-`regle` : la ligne de choix du visuel injectee dans les prompts (skill `choix_visuel`).
+`regle` : la ligne de choix du visuel injectee dans les prompts (skill `choix_visuel`),
+et `declencheurs` : mots dont l'un doit figurer dans le besoin pour que l'agent ait
+le droit de choisir ce visuel (types RARES ; separes par des virgules).
 
 Un dossier sans `SKILL.md` n'est pas un skill. Le registre (en-tetes des SKILL.md)
 est lu une fois par processus ; un module `tool.py` n'est charge qu'au premier usage
@@ -107,6 +109,13 @@ class Skill:
     def regle(self) -> str:
         """Regle de choix en une ligne (en-tete `regle`, sinon la description)."""
         return self.entete.get("regle") or self.description
+
+    @property
+    def declencheurs(self) -> tuple[str, ...]:
+        """Mots (en-tete `declencheurs`) dont l'un doit figurer dans le besoin pour
+        choisir ce visuel ; vide = aucune restriction."""
+        brut = self.entete.get("declencheurs", "")
+        return tuple(m.strip() for m in brut.split(",") if m.strip())
 
     def documentation(self) -> str:
         return (self.dossier / FICHIER_DOC).read_text(encoding="utf-8")
