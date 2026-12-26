@@ -13,6 +13,7 @@ chemin relatif `../<modèle>.SemanticModel`.
 python -m generator --fixture 1 --sortie out/
 python -m generator "Taux de résiliation par type de contrat" --sortie out/ --nom "Churn contrat"
 python -m generator --fixture 2 --sortie out/ --modele Telco --champs-modele data/telco_churn_fr.csv
+python -m generator --modifier out/churn_contrat.Report "transforme le bar chart en line chart"
 ```
 
 Puis : placer `out/<Nom>.Report/` à côté de `<modèle>.SemanticModel/`, et ouvrir
@@ -44,6 +45,8 @@ Puis : placer `out/<Nom>.Report/` à côté de `<modèle>.SemanticModel/`, et ou
 | `visuals.py` | `construire_visuel()` : délègue au skill du type de visuel (`skills/<type>/`) |
 | `report_files.py` | `definition.pbir`, `version.json`, `report.json`, `pages.json`, `page.json`, `.platform` |
 | `build.py` | orchestration : `generer_rapport()`, `generer_depuis_besoin()`, trace |
+| `lecture.py` | `lire_rapport()` : dossier `<Nom>.Report/` -> `RapportSpec` (rôles `ROLES` des skills) |
+| `modification.py` | `modifier_rapport()` : relecture, agents, sauvegarde `.bak`, section « Modifications » |
 
 ## Résolution des noms
 

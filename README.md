@@ -18,6 +18,7 @@ Pour comprendre le flux, les dossiers et le rôle des fichiers, voir
 | Extraction LLM multi-fournisseurs : Groq (principal), Gemini (secours), via Pydantic AI (`nlu/llm.py`) | fait |
 | Boucle d'auto-correction de la spec (`nlu/correction.py`, `--corriger`) | fait |
 | Mode agent : Concepteur + Critique (`agents/`, `--mode agent`) | fait |
+| Mode modification d'un rapport existant (`--modifier`, `generator/lecture.py`) | fait |
 | Réconciliation concept ↔ nom de colonne réel (`nlu/binding.py`) | fait |
 | Templates PBIR + génération du dossier `<Nom>.Report/` (`generator/`) | fait |
 | Conformité aux schémas PBIR Microsoft (`scripts/valider_pbir.py`) | vérifiée |
@@ -102,6 +103,25 @@ python -m generator --fixture 1 --sortie out/ --mode agent
 python -m generator "Taux de resiliation par type de contrat" --sortie out/ --mode agent --sans-schemas-pbir
 ```
 
+### Modifier un rapport généré
+
+`--modifier` relit un dossier `<Nom>.Report/` en spec (`generator/lecture.py`), fait
+appliquer la demande par les agents (Concepteur + Critique, sans Analyste ni revue
+LLM : 2 à 4 appels), puis régénère le rapport dans le même dossier. L'ancienne version
+est copiée dans `<Nom>.Report.bak/` et la trace commence par une section
+« Modifications » (visuels modifiés, ajoutés ou retirés, filtres). Le Critique ne
+renvoie que les problèmes nouveaux : le reste du rapport n'est pas retouché.
+
+```bash
+python -m generator --modifier out/churn_contrat.Report "transforme le bar chart en line chart"
+python -m generator --modifier out/churn_contrat.Report "limite le rapport aux clients seniors" --champs-modele data/telco_churn_fr.csv
+```
+
+Ce que la relecture ne comprend pas (visuel d'un type non géré, champ absent du
+dictionnaire, filtre manuel de l'ancienne trace) arrête la commande, car la
+régénération le perdrait ; `--forcer` continue sans ces éléments et les liste dans la
+trace. Les positions des visuels sont recalculées par `mise_en_page`.
+
 Pour un modèle différent, fournir son dictionnaire et son nom PBIP :
 
 ```powershell
@@ -168,6 +188,7 @@ pytest -m live tests/test_llm_live.py   # 1 appel réel par fournisseur + 1 extr
 pytest -m live         # + score de pertinence sur 10 vrais appels (clés requises)
 python scripts/evaluer_agent.py --mode pipeline   # évaluation sur les 10 besoins, rejouée sans réseau
 python scripts/evaluer_agent.py --mode agent      # idem pour le mode agent
+python scripts/evaluer_agent.py --mode modification   # 6 demandes de modification, rejouées
 pytest -m live tests/test_agents_live.py          # un run agent réel (besoin 1, ~5 appels Groq)
 PBIR_SCHEMA_VALIDATION=1 pytest -m pbir_schema   # conformité PBIR (réseau + jsonschema)
 ```
