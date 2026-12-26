@@ -10,7 +10,7 @@ from pydantic_ai.messages import ToolCallPart
 
 import functools
 
-from agents import analyste, rendre_trace_agent
+from agents import analyste, rendre_entete_agent, rendre_trace_agent
 from agents import orchestrer as _orchestrer
 from agents.etat import AnalyseBesoin, Ambiguite, EtatAgent
 from nlu.config import FIXTURES_DIR, Settings
@@ -199,8 +199,9 @@ def test_questions_posees_par_l_orchestrateur(llm_scripte, reponse_analyste, dic
     res = orchestrer(BESOIN_1, dico=dico, settings=_settings(), demander=demander)
     assert questions == ["Quel revenu montrer ?"]
     assert res.etat.questions_reponses == [("Quel revenu montrer ?", "1")]
-    texte = "\n".join(rendre_trace_agent(res))
-    assert "## Questions / réponses\n- Q : Quel revenu montrer ?\n  R : 1" in texte
+    entete = "\n".join(rendre_entete_agent(res))
+    assert "## Questions / réponses\n- Q : Quel revenu montrer ?\n  R : 1" in entete
+    assert "## Questions" not in "\n".join(rendre_trace_agent(res))
 
 
 def test_analyste_indisponible_le_concepteur_continue(llm_scripte, dico):

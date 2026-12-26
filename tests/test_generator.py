@@ -340,6 +340,8 @@ def test_mode_agent_ecrit_les_etapes_dans_la_trace(tmp_path, llm_scripte, monkey
     assert code == 0 and len(appels) == 3
     trace = (tmp_path / "f1.trace.md").read_text(encoding="utf-8")
     assert "## Hypothèses\n- Quel revenu montrer ? -> arpu (Revenu mensuel moyen)" in trace
+    # hypotheses en tete : juste apres l'en-tete, avant les KPIs
+    assert trace.index("- Dossier : ") < trace.index("## Hypothèses") < trace.index("## KPIs")
     assert "analyste · analyser_besoin → mesures : taux_resiliation, arpu ; axes : contrat" in trace
     assert "## Étapes de l'agent" in trace
     assert "concepteur · rechercher_dictionnaire" in trace

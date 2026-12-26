@@ -90,11 +90,14 @@ def generer_rapport(
     nettoyer: bool = True,
     correction: ResultatCorrection | None = None,
     sections_trace: list[str] | None = None,
+    sections_entete: list[str] | None = None,
 ) -> RapportGenere:
     """Ecrit <sortie>/<slug>.Report/ pour une RapportSpec deja validee.
 
     `correction` : resultat de la boucle d'auto-correction, rendu dans la trace.
     `sections_trace` : lignes Markdown ajoutees a la trace (sections de l'agent).
+    `sections_entete` : lignes placees juste apres l'en-tete de la trace
+    (hypotheses et questions de l'Analyste).
     """
     dico = dico or load_dictionary()
 
@@ -167,7 +170,7 @@ def generer_rapport(
     trace.write_text(
         _rendre_trace(
             spec, dico, nom_rapport, modele_nom, binding, visuels_info, fichiers, dossier,
-            correction, sections_trace, filtres,
+            correction, sections_trace, filtres, sections_entete,
         ),
         encoding="utf-8",
     )
@@ -253,7 +256,7 @@ def _generer_par_agent(
     demander: Any = None,
     revue_llm: bool = True,
 ) -> RapportGenere:
-    from agents import orchestrer, rendre_trace_agent
+    from agents import orchestrer, rendre_entete_agent, rendre_trace_agent
 
     try:
         resultat = orchestrer(
@@ -272,6 +275,7 @@ def _generer_par_agent(
         modele_nom=modele_nom,
         champs_modele=champs_modele,
         sections_trace=rendre_trace_agent(resultat),
+        sections_entete=rendre_entete_agent(resultat),
     )
 
 
@@ -287,6 +291,7 @@ def _rendre_trace(
     correction: ResultatCorrection | None = None,
     sections_trace: list[str] | None = None,
     filtres: Any = None,
+    sections_entete: list[str] | None = None,
 ) -> str:
     """`filtres` : ResultatFiltres du skill filtres_pbir (filtres ecrits / manuels)."""
     entity = entite(dico)
@@ -298,6 +303,8 @@ def _rendre_trace(
     L.append(f"- Modele cible : {modele_nom}.SemanticModel  (table `{entity}`)")
     L.append(f"- Dossier : `{dossier.name}/`")
     L.append("")
+    if sections_entete:
+        L.extend(sections_entete)
 
     L.append("## KPIs (mesures)")
     for cle in spec.kpis:

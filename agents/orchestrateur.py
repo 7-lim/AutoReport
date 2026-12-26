@@ -315,9 +315,9 @@ def _analyser(
 # --------------------------------------------------------------------------- #
 # Trace lisible (<Nom>.trace.md)
 # --------------------------------------------------------------------------- #
-def rendre_trace_agent(resultat: ResultatAgent) -> list[str]:
-    """Sections "Hypotheses", "Questions / reponses" (si renseignees), "Etapes de
-    l'agent", "Boucles de correction" et "Budget"."""
+def rendre_entete_agent(resultat: ResultatAgent) -> list[str]:
+    """Sections "Hypotheses" et "Questions / reponses" (si renseignees), placees en
+    tete de la trace : ce que le relecteur doit valider d'abord."""
     etat = resultat.etat
     L: list[str] = []
     if etat.hypotheses:
@@ -328,7 +328,13 @@ def rendre_trace_agent(resultat: ResultatAgent) -> list[str]:
         L.append("## Questions / réponses")
         L.extend(f"- Q : {q}\n  R : {r}" for q, r in etat.questions_reponses)
         L.append("")
+    return L
 
+
+def rendre_trace_agent(resultat: ResultatAgent) -> list[str]:
+    """Sections "Etapes de l'agent", "Boucles de correction" et "Budget"."""
+    etat = resultat.etat
+    L: list[str] = []
     L.append("## Étapes de l'agent")
     for i, e in enumerate(etat.evenements, start=1):
         L.append(f"{i}. {e.agent} · {e.outil} → {e.resultat}")
