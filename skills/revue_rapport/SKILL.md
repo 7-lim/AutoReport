@@ -6,12 +6,14 @@ description: Grille de relecture d'un rapport genere (titres, doublons, choix de
 # revue_rapport (connaissance, pas d'outil)
 
 Grille appliquee au rapport avant de le rendre a l'equipe Power BI. Les points
-marques **[Critique]** sont deja verifies sans LLM par `agents/critique.py`.
+marques **[Critique]** sont deja verifies sans LLM par `agents/critique.py` ;
+la revue LLM du Critique relit le reste.
 
 ## Contenu
 
-- Chaque mesure et chaque axe du besoin apparaissent dans au moins un visuel ;
-  rien n'est ajoute qui ne serve le besoin.
+- **[Critique]** Chaque mesure et chaque axe du besoin (analyse de l'Analyste)
+  apparaissent dans au moins un visuel.
+- Rien n'est ajoute qui ne serve le besoin.
 - **[Critique]** Pas de doublon : deux visuels ne montrent pas la meme mesure sur le
   meme axe.
 - **[Critique]** Pas de table qui repete un graphique (meme axe, memes mesures).
@@ -22,14 +24,16 @@ marques **[Critique]** sont deja verifies sans LLM par `agents/critique.py`.
 ## Choix des visuels
 
 - Barres pour des categories sans ordre, courbe pour une dimension ordonnee.
-- Pas de taux (%) et de montant (EUR) dans le meme visuel.
+- **[Critique]** Pas de taux (%), de montant (EUR) et de nombre sur un meme axe de
+  valeurs ; un combo, un nuage de points, une table ou une matrice les separent.
 - Une legende (`Series`) a peu de valeurs ; sinon, un visuel par valeur ou une table.
 
 ## Titres
 
-- En francais, explicites : "<mesure> par <axe>" ("Taux de resiliation par type de
+- **[Critique]** En francais, explicites : "<mesure> par <axe>" ("Taux de resiliation par type de
   contrat"), sans cle technique (`taux_resiliation`) ni abreviation obscure.
-- Le titre du rapport resume le besoin ; deux visuels n'ont pas le meme titre.
+- Le titre du rapport resume le besoin ; **[Critique]** deux visuels n'ont pas le
+  meme titre.
 
 ## Accessibilite
 

@@ -179,8 +179,10 @@ def orchestrer(
         if spec_precedente is not None:
             boucle.changements = decrire_changements(spec_precedente, spec)
 
-        critique = critiquer(spec, dico, champs_reels=champs_reels, valideur_pbir=valideur_pbir)
+        critique = critiquer(spec, dico, champs_reels=champs_reels, valideur_pbir=valideur_pbir,
+                             analyse=etat.analyse)
         boucle.correctifs = list(critique.correctifs)
+        boucle.origines = list(critique.origines)
         etat.boucles.append(boucle)
         etat.noter("critique", " + ".join(critique.controles),
                    "ok" if critique.ok else f"{len(critique.correctifs)} correctif(s)")
@@ -283,8 +285,8 @@ def rendre_trace_agent(resultat: ResultatAgent) -> list[str]:
         L.append(f"- Boucle {b.numero}{modele} : {etat_critique}")
         for c in b.changements:
             L.append(f"    - change : {c}")
-        for c in b.correctifs:
-            L.append(f"    - correctif : {c}")
+        for c, origine in zip(b.correctifs, b.origines or [""] * len(b.correctifs)):
+            L.append(f"    - correctif ({origine}) : {c}" if origine else f"    - correctif : {c}")
     if resultat.erreur_llm:
         L.append(f"- Erreur LLM : {resultat.erreur_llm.splitlines()[0]}")
     L.append("")

@@ -12,8 +12,8 @@ from pydantic_ai.messages import TextPart, ToolCallPart, ToolReturnPart
 from agents import AgentError, orchestrer, rendre_trace_agent
 from agents import outils
 from agents.concepteur import instructions, prompt_initial
-from agents.critique import critiquer, regles_conception
-from agents.etat import EtatAgent
+from agents.critique import couverture, critiquer, regles_conception, regles_revue
+from agents.etat import AnalyseBesoin, EtatAgent
 from nlu.binding import champs_depuis_source
 from nlu.config import FIXTURES_DIR, Settings
 from nlu.schema import RapportSpec
@@ -194,8 +194,47 @@ def test_critique_regles_de_conception():
         "visuel 3 : doublon du visuel 2 (meme mesure arpu, meme axe) -> retire le visuel 3",
         "visuel 4 : doublon du visuel 1 (meme mesure taux_resiliation, meme axe) -> retire le visuel 4",
         "visuel 3 : table qui repete le visuel 2 -> retire la table",
-        "4 graphiques : au plus 3 -> retire le moins utile",
+        "4 graphiques : au plus 3 -> retire le moins utile "
+        "(une mesure et un axe deja montres par un autre visuel)",
     ]
+
+
+def test_critique_regles_de_revue(dico):
+    donnees = ATTENDUE.model_dump(mode="json")
+    donnees["visualisations"] = [
+        {"type": "bar_chart", "titre": "Taux de resiliation par contrat",
+         "mesures": ["taux_resiliation"], "axe": "contrat"},
+        {"type": "bar_chart", "titre": "Taux de résiliation par CONTRAT",
+         "mesures": ["nb_clients"], "axe": "senior"},
+        {"type": "bar_chart", "titre": "arpu et taux_resiliation par contrat",
+         "mesures": ["arpu", "taux_resiliation"], "axe": "service_internet"},
+        # un combo a un axe par mesure : unites differentes admises
+        {"type": "combo", "titre": "Clients et taux par contrat",
+         "mesures": ["nb_clients", "taux_resiliation"], "axe": "tranche_anciennete"},
+    ]
+    assert regles_revue(RapportSpec.model_validate(donnees), dico) == [
+        "visuel 2 : meme titre que le visuel 1 ('Taux de résiliation par CONTRAT') "
+        "-> donne-lui un titre distinct",
+        "visuel 3 : cle technique dans le titre (taux_resiliation) "
+        "-> titre en francais avec les libelles (\"<mesure> par <axe>\")",
+        "visuel 3 : unites differentes sur un seul axe de valeurs "
+        "(montant (EUR), taux (%)) -> un visuel par mesure",
+    ]
+
+
+def test_critique_couverture_de_l_analyse(dico):
+    analyse = AnalyseBesoin(mesures=["taux_resiliation", "arpu", "nb_clients"],
+                            axes=["contrat", "senior"], restrictions=[], ambiguites=[],
+                            hypotheses=[])
+    assert couverture(ATTENDUE, None) == []
+    assert couverture(ATTENDUE, analyse) == [
+        "mesure nb_clients attendue par l'analyse, dans aucun visuel "
+        "-> ajoute un visuel pour nb_clients",
+        "axe senior attendu par l'analyse, dans aucun visuel -> utilise senior en axe d'un visuel",
+    ]
+    res = critiquer(ATTENDUE, dico, analyse=analyse)
+    assert res.controles == ["valider_spec", "couverture", "regles_conception"]
+    assert res.origines == ["couverture", "couverture"]
 
 
 def test_critique_dimension_absente_du_modele(dico):
@@ -335,7 +374,10 @@ def test_boucle_critique_puis_succes(llm_scripte, dico):
     llm_scripte(CONSTRUCTION + EN_TROP + TERMINER, correction)
     res = _orch(BESOIN, dico=dico, champs_reels=CHAMPS, settings=_settings())
     assert res.ok and res.boucles == 2 and res.tours_correction == 1 and res.appels == 2
-    assert res.etat.boucles[0].correctifs == ["4 graphiques : au plus 3 -> retire le moins utile"]
+    assert res.etat.boucles[0].correctifs == [
+        "4 graphiques : au plus 3 -> retire le moins utile "
+        "(une mesure et un axe deja montres par un autre visuel)"]
+    assert res.etat.boucles[0].origines == ["regles_conception"]
     assert res.etat.boucles[1].changements == ["kpis : -revenu_total",
                                                "visuels : -bar_chart(revenu_total par contrat)"]
     assert retour_vu[0].startswith("RETOUR DU CRITIQUE")
@@ -414,6 +456,7 @@ def test_trace_de_l_agent(llm_scripte, dico):
     assert "- Boucles : 2 / 3 au plus  —  arret : succes" in texte
     assert "- Boucle 1 (Groq (m1), 2 appel(s)) : 1 correctif(s)" in texte
     assert "    - change : visuels : -bar_chart(revenu_total par contrat)" in texte
+    assert "    - correctif (regles_conception) : 4 graphiques : au plus 3" in texte
     assert "## Budget\n- Appels LLM : 3 / 8\n- Jetons : " in texte
     assert "hors cache\n- Modeles : Groq (m1) x2 boucle(s)" in texte
     assert "## Hypothèses" not in texte  # Phase 5

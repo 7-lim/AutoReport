@@ -10,6 +10,8 @@ from skills._commun import assembler, exiger_axe, projection_dimension, projecti
 
 VISUAL_TYPE = "pivotTable"
 AXE_OBLIGATOIRE = True
+#: mesures d'unites differentes admises (une colonne par mesure)
+UNITES_MIXTES = True
 
 
 def construire(visualisation: Visualisation, contexte: ContexteVisuel) -> dict:

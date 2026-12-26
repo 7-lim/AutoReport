@@ -106,6 +106,12 @@ class Skill:
         return bool(getattr(self._outil_visuel(), "GRAPHIQUE", True))
 
     @property
+    def unites_mixtes(self) -> bool:
+        """Vrai si le visuel peut montrer des mesures d'unites differentes (un axe
+        par mesure, ou une colonne par mesure) ; faux pour un seul axe de valeurs."""
+        return bool(getattr(self._outil_visuel(), "UNITES_MIXTES", False))
+
+    @property
     def regle(self) -> str:
         """Regle de choix en une ligne (en-tete `regle`, sinon la description)."""
         return self.entete.get("regle") or self.description
