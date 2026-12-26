@@ -40,6 +40,8 @@ METHODE (outils) - chaque appel d'outil coute un appel au LLM et le budget est b
    chiffres cles), ajouter_cartes_kpi pour toutes les cartes en un seul appel.
    ajouter_filtre si le besoin restreint la population (valeurs : valeurs_dimension).
 3. Si un outil repond ERREUR, corrige-toi avec l'appel suivant.
+   Si le type de visuel ou une notion metier reste incertain, charger_skill(nom) pour
+   le detail d'un SKILL DISPONIBLE ; seulement en cas de doute (un appel de plus).
 4. Quand chaque mesure reperee a son visuel, appelle terminer(titre, reformulation).
    N'appelle retirer_visuel que pour corriger une ERREUR ou un RETOUR DU CRITIQUE.
 """
@@ -74,6 +76,8 @@ REGLES STRICTES
 def instructions(dico: DataDictionary) -> str:
     return (
         f"{ROLE}\n{METHODE}\n{REGLES}\n"
+        "SKILLS DISPONIBLES (detail : charger_skill) :\n"
+        f"{outils.liste_skills(outils.skills_concepteur())}\n\n"
         "INDEX DU DICTIONNAIRE (source de verite) :\n"
         f"{outils.index_compact(dico)}\n"
     )
@@ -128,6 +132,19 @@ def creer_concepteur() -> Any:
         return resultats
 
     @agent.tool(sequential=True)
+    def charger_skill(ctx: RunContext[ContexteConcepteur], nom: str) -> str:
+        """Documentation complete d'un skill (SKILLS DISPONIBLES) : quand l'utiliser,
+        roles des champs, pieges, exemples.
+
+        Args:
+            nom: nom du skill, par exemple "scatter" ou "choix_visuel".
+        """
+        texte = outils.charger_skill(nom)
+        resultat = texte if texte.startswith("ERREUR") else f"{len(texte)} caracteres"
+        ctx.deps.etat.noter(AGENT, f"charger_skill({nom!r})", _court(resultat))
+        return texte
+
+    @agent.tool(sequential=True)
     def valeurs_dimension(ctx: RunContext[ContexteConcepteur], champ: str) -> dict | str:
         """Detail d'une dimension : description et valeurs possibles (pour un filtre).
 
@@ -164,11 +181,14 @@ def creer_concepteur() -> Any:
         """Ajoute un visuel au rapport.
 
         Args:
-            type: carte_kpi, bar_chart, line_chart ou table.
+            type: type de visuel (regle 3 "Choix des visuels").
             titre: titre affiche, en francais.
-            mesures: cles de mesures de l'INDEX (une seule pour une carte_kpi).
-            axe: champ de dimension en axe (obligatoire pour bar_chart et line_chart).
-            legende: champ de dimension secondaire (serie / couleur), optionnel.
+            mesures: cles de mesures de l'INDEX (une seule pour une carte_kpi ou un
+                donut ; scatter : X puis Y ; combo : colonnes puis courbe ; slicer : aucune).
+            axe: champ de dimension en axe (obligatoire sauf carte_kpi et table ;
+                lignes d'une matrix).
+            legende: champ de dimension secondaire (serie / couleur ; colonnes d'une
+                matrix), optionnel.
         """
         resultat = outils.ajouter_visuel(
             ctx.deps.etat, ctx.deps.dico, _valeur(type), titre, mesures, axe, legende

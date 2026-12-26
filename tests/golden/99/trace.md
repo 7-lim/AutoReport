@@ -15,8 +15,8 @@
 - Type de connexion internet [service_internet]  ->  colonne `service_internet`  [exact]
 - Client senior [senior]  ->  colonne `senior`  [exact]
 
-## Filtres (a ajouter manuellement dans Power BI Desktop)
-- Client senior  egal  Non
+## Filtres
+- Client senior  egal  Non  ->  ecrit dans le rapport (filtre de niveau rapport)
 
 ## Visualisations
 - carte_kpi - "Nombre de clients"

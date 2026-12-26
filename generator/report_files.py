@@ -38,7 +38,8 @@ def version_json() -> dict:
     return {"$schema": SCHEMA_VERSION_METADATA, "version": PBIR_VERSION}
 
 
-def report_json() -> dict:
+def report_json(filtres: list[dict] | None = None) -> dict:
+    """report.json ; `filtres` : entrees de filterConfig (niveau rapport)."""
     return {
         "$schema": SCHEMA_REPORT,
         "themeCollection": {
@@ -48,7 +49,7 @@ def report_json() -> dict:
                 "type": "SharedResources",
             }
         },
-        "filterConfig": {"filters": []},
+        "filterConfig": {"filters": list(filtres or [])},
         "resourcePackages": [
             {
                 "name": "SharedResources",
@@ -70,11 +71,12 @@ def report_json() -> dict:
     }
 
 
-def pages_json(page_name: str) -> dict:
+def pages_json(page_names: list[str]) -> dict:
+    """pages.json : ordre des pages ; la premiere est ouverte par defaut."""
     return {
         "$schema": SCHEMA_PAGES_METADATA,
-        "pageOrder": [page_name],
-        "activePageName": page_name,
+        "pageOrder": list(page_names),
+        "activePageName": page_names[0],
     }
 
 

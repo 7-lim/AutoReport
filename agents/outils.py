@@ -15,7 +15,8 @@ from difflib import SequenceMatcher, get_close_matches
 from agents.etat import EtatAgent
 from nlu.dictionary import DataDictionary, Dimension, Mesure, normaliser
 from nlu.schema import Filtre, Operateur, TypeVisuel, Visualisation
-from skills import skills_visuels
+from skills import SkillInconnu, lister_skills, skills_visuels
+from skills import charger_skill as _lire_skill
 
 #: au-dela, un visuel de plus est refuse (la regle d'economie en demande 1 a 3)
 MAX_VISUELS = 4
@@ -104,6 +105,36 @@ def rechercher_dictionnaire(dico: DataDictionary, requete: str, limite: int = 5)
     return [fiche_concept(c) for _, c in notes[:limite]]
 
 
+#: skills inutiles pour construire la spec (mise en page, theme et DAX sont geres
+#: hors de la spec) : absents de la liste montree au Concepteur
+SKILLS_HORS_CONCEPTION = {"mise_en_page", "theme_branding", "dax_patterns"}
+
+
+def skills_concepteur() -> list[tuple[str, str]]:
+    """(nom, description) des skills utiles au Concepteur ; tout nouveau visuel en fait partie."""
+    return [(n, d) for n, d in lister_skills() if n not in SKILLS_HORS_CONCEPTION]
+
+
+def liste_skills(skills: list[tuple[str, str]]) -> str:
+    """Noms des skills, visuels d'abord (chaque visuel est deja decrit par la regle
+    "Choix des visuels") : quelques dizaines de caracteres au lieu des descriptions."""
+    visuels = skills_visuels()
+    noms_visuels = [n for n, _ in skills if n in visuels]
+    guides = [n for n, _ in skills if n not in visuels]
+    return f"- visuels : {', '.join(noms_visuels)}\n- guides : {', '.join(guides)}"
+
+
+def charger_skill(nom: str) -> str:
+    """SKILL.md complet d'un skill, ou ERREUR avec les noms valides."""
+    noms = [n for n, _ in skills_concepteur()]
+    if nom not in noms:
+        return f"ERREUR : skill inconnu {nom!r} (skills : {', '.join(noms)})"
+    try:
+        return _lire_skill(nom)
+    except SkillInconnu as exc:  # pragma: no cover - liste et registre concordent
+        return f"ERREUR : {exc}"
+
+
 def valeurs_dimension(dico: DataDictionary, champ: str) -> dict | str:
     dim = dico.get_dimension(champ)
     if dim is None:
@@ -121,6 +152,8 @@ def _erreur_cle(genre: str, cle: str | None, valides: set[str]) -> str:
 # Construction de la spec
 # --------------------------------------------------------------------------- #
 def _resume_visuel(v: Visualisation) -> str:
+    if not v.mesures:  # ex. slicer : la dimension seule
+        return f"{v.type}({v.axe or ''})"
     axe = f" par {v.axe}" if v.axe else ""
     legende = f" / {v.legende}" if v.legende else ""
     return f"{v.type}({', '.join(v.mesures)}{axe}{legende})"
@@ -132,6 +165,16 @@ def definir_rapport(etat: EtatAgent, titre: str, reformulation: str) -> str:
     etat.titre_rapport = titre.strip()
     etat.reformulation = reformulation.strip()
     return f"ok : titre {etat.titre_rapport!r}"
+
+
+def _demande_par_le_besoin(declencheurs: tuple[str, ...], besoin: str) -> bool:
+    """Vrai si le visuel n'a pas de declencheurs, ou si l'un d'eux figure dans le
+    besoin (comparaison sans accents ni casse). Garde deterministe des types RARES :
+    une regle de prompt seule ne suffit pas a les ecarter."""
+    if not declencheurs:
+        return True
+    texte = normaliser(besoin)
+    return any(normaliser(mot) in texte for mot in declencheurs)
 
 
 def ajouter_visuel(
@@ -154,21 +197,23 @@ def ajouter_visuel(
         _erreur_cle("dimension", d, dico.dimension_keys())
         for d in (axe, legende) if d is not None and dico.get_dimension(d) is None
     ]
-    if not mesures:
+    skill = skills_visuels()[type]
+    if not _demande_par_le_besoin(skill.declencheurs, etat.besoin):
+        return (
+            f"ERREUR : {type} est un visuel RARE, reserve aux besoins qui le demandent en "
+            f"toutes lettres ({', '.join(skill.declencheurs)}) ; ce besoin ne le demande "
+            "pas : choisis un autre type (regle 3), le plus souvent un bar_chart par mesure"
+        )
+    if not mesures and skill.mesures_requises:
         erreurs.append("ERREUR : au moins une mesure est requise")
-    skill = skills_visuels().get(type)
-    if skill is not None and skill.axe_obligatoire and axe is None:
-        erreurs.append(f"ERREUR : un {type} a besoin d'un axe (dimension)")
-    if type == TypeVisuel.CARTE_KPI.value:
-        if axe or legende:
-            erreurs.append("ERREUR : une carte_kpi n'a ni axe ni legende")
-        if len(mesures) > 1:
-            erreurs.append("ERREUR : une carte_kpi porte une seule mesure (une carte par mesure)")
+    visuel = Visualisation(type=type, titre=titre.strip() or type, mesures=list(mesures),
+                           axe=axe, legende=legende)
+    # regles du type de visuel (skills/<type>/tool.py) : refusees ici, pas seulement
+    # signalees, pour que le LLM corrige dans le meme run
+    erreurs += [f"ERREUR : {pb.message}" for pb in skill.valider(visuel, dico)]
     if erreurs:
         return "\n".join(erreurs)
 
-    visuel = Visualisation(type=type, titre=titre.strip() or type, mesures=list(mesures),
-                           axe=axe, legende=legende)
     for i, existant in enumerate(etat.visualisations, start=1):
         doublon = set(existant.mesures) & set(visuel.mesures)
         if doublon and existant.axe == visuel.axe:

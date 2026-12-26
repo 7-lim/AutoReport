@@ -10,6 +10,7 @@ Le prompt donne au LLM :
 from __future__ import annotations
 
 from nlu.dictionary import DataDictionary
+from skills import obtenir_skill
 
 #: role de l'assistant (commun au pipeline et a l'agent Concepteur)
 ROLE = """\
@@ -19,16 +20,9 @@ ebauche de rapport Power BI : KPIs, dimensions, filtres et visualisations. Cette
 sera relue et publiee par l'equipe Power BI ; elle ne doit contenir aucune invention.
 """
 
-#: regle de choix des visuels (futur skill `choix_visuel`, Phase 4)
-REGLE_CHOIX_VISUELS = """\
-   - "carte_kpi" : une valeur unique, sans axe (une carte par mesure) ;
-   - "bar_chart" : comparer une mesure entre les categories d'une dimension (axe obligatoire) ;
-   - "line_chart" : evolution d'une mesure le long d'une dimension ordonnee
-     (ex. tranche_anciennete, nombre_services, anciennete_mois) (axe obligatoire) ;
-   - "table" : RARE. Uniquement si le besoin demande explicitement un detail ou une
-     liste, ou si 3 mesures ou plus doivent etre lues cote a cote par categorie.
-     Ne mets JAMAIS une table qui repete ce qu'un graphique montre deja.
-"""
+#: regle de choix des visuels : une ligne par type, assemblee par le skill choix_visuel
+#: a partir de l'en-tete `regle` de chaque skill de visuel (skills/<type>/SKILL.md)
+REGLE_CHOIX_VISUELS = obtenir_skill("choix_visuel").outil.regle_choix_visuels()
 
 #: regle d'economie de visuels
 REGLE_ECONOMIE = """\

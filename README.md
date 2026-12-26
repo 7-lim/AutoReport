@@ -91,7 +91,7 @@ python -m nlu --fixture 1 --corriger --max-tours 2
 
 Mode agent (à côté du pipeline, qui reste le défaut) : un agent Concepteur construit la
 spec par outils (index compact du dictionnaire, `rechercher_dictionnaire`,
-`ajouter_visuel`, `ajouter_filtre`…), puis un Critique fait les contrôles
+`charger_skill`, `ajouter_visuel`, `ajouter_filtre`…), puis un Critique fait les contrôles
 déterministes (`valider_spec`, règles de conception, binding, génération d'essai,
 schémas PBIR) et lui renvoie des correctifs concrets, 3 boucles au plus, dans le budget
 `AUTOREPORT_MAX_APPELS`. Le LLM n'écrit jamais de JSON PBIR. La trace gagne les sections
@@ -211,7 +211,8 @@ Power BI pour les dates et accepte le TMDL avec les CSV afin de combiner mesures
 relations, valeurs et contrôles de qualité. Le guide complet est dans
 `DEMO_TELECOMCHURN_GUIDE.txt`.
 
-Les visualisations actuellement supportées sont `carte_kpi`, `bar_chart`,
-`line_chart` et `table`. Le type est choisi par l'extraction structurée selon la
-demande métier ; un type absent du schéma, comme `pie_chart`, nécessite une
-extension du générateur.
+Les visualisations supportées sont `carte_kpi`, `bar_chart`, `line_chart`, `table`,
+`matrix`, `slicer`, `donut`, `scatter` et `combo` (un skill chacun dans `skills/`).
+Le type est choisi selon la demande métier (règle « Choix des visuels », assemblée
+par le skill `choix_visuel`) ; un nouveau type demande un dossier de skill et une
+valeur de `TypeVisuel` (voir `skills/README.md`).

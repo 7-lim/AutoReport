@@ -81,7 +81,8 @@ le défaut) :
 - `agents/concepteur.py` est un agent Pydantic AI. Il reçoit le besoin et un index
   compact du dictionnaire (clés et libellés, environ 1 500 caractères), et construit la
   spec par outils (`agents/outils.py`) : `rechercher_dictionnaire`,
-  `valeurs_dimension`, `ajouter_visuel`, `ajouter_cartes_kpi` (toutes les cartes en un
+  `valeurs_dimension`, `charger_skill` (le `SKILL.md` d'un skill, en cas de doute ;
+  ses instructions listent les noms des skills de conception), `ajouter_visuel`, `ajouter_cartes_kpi` (toutes les cartes en un
   appel), `retirer_visuel`, `ajouter_filtre`, `retirer_filtre`, puis
   `terminer(titre, reformulation)`. Chaque outil vérifie les clés
   contre le dictionnaire et renvoie une erreur lisible avec les clés proches ;
@@ -109,16 +110,18 @@ introuvables, ambigus ou en collision sont signalés avant la génération.
 
 ### Étape 4 : générer la couche rapport
 
-`generator/build.py` orchestre la création. `generator/visuals.py` choisit un
-template (`carte_kpi`, `bar_chart`, `line_chart` ou `table`) et y injecte les
-projections de champs. `generator/layout.py` place les visuels sur une page, tandis
+`generator/build.py` orchestre la création. `generator/visuals.py` délègue chaque
+visuel au skill de son type (`skills/<type>/` : `carte_kpi`, `bar_chart`,
+`line_chart`, `table`, `matrix`, `slicer`, `donut`, `scatter`, `combo`), qui injecte les projections de champs dans son template. Le skill
+`mise_en_page` répartit les visuels en pages (4 au plus par page) et les place, tandis
 que `generator/report_files.py` écrit les fichiers PBIR et la référence au modèle
 sémantique.
 
 La sortie contient un dossier `<Nom>.Report/` et une trace Markdown. La trace permet
 de vérifier les choix de l'IA et les fichiers produits avant ouverture dans Power BI.
-Les filtres sont actuellement conservés dans la trace et doivent être ajoutés
-manuellement dans Power BI.
+Les filtres de la spec sont écrits dans `report.json` (filtres de niveau rapport,
+skill `filtres_pbir`). Une comparaison sur une dimension non numérique reste dans
+la trace, à ajouter à la main, avec la raison.
 
 ## 3. Rôle des dossiers
 
@@ -175,7 +178,8 @@ artefacts applicatifs à versionner. Le fichier `.env` ne doit jamais être comm
   `skills/__init__.py` est le registre (`lister_skills`, `charger_skill`).
 - `generator/fields.py` construit les projections de colonnes et mesures.
 - `generator/visuals.py` transforme une visualisation de la spec en JSON PBIR.
-- `generator/layout.py` calcule la disposition de la page.
+- `skills/mise_en_page/` répartit les visuels en pages et calcule leur disposition.
+- `skills/filtres_pbir/` écrit les filtres de la spec dans `report.json`.
 - `generator/report_files.py` écrit `definition.pbir`, les pages et les visuels.
 - `generator/build.py` expose l'orchestration publique et écrit la trace.
 - `generator/pbir.py` enveloppe la validation des schémas PBIR Microsoft.
@@ -229,8 +233,9 @@ Pour ouvrir le résultat, placer `<Nom>.Report/` à côté de
 
 ## 6. Limites actuelles
 
-- Une seule page est générée par rapport.
-- Les filtres sont listés dans la trace mais pas encore écrits en PBIR.
+- La spec ne choisit pas les pages : au-delà de 4 visuels, `mise_en_page` en ajoute.
+- Les comparaisons (`superieur`, `inferieur`, `entre`) ne sont écrites que sur des
+  dimensions numériques ; les autres restent à ajouter à la main (trace).
 - Le modèle sémantique et ses connexions sont préparés manuellement dans Power BI.
 - La publication Power BI Service est hors périmètre de la licence actuelle.
 - Les schémas PBIR évoluent encore ; la validation et l'ouverture dans Power BI

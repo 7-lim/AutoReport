@@ -1,6 +1,7 @@
 ---
 name: bar_chart
 description: Comparer une ou plusieurs mesures entre les categories d'une dimension (barres groupees).
+regle: comparer une mesure entre les categories d'une dimension (axe obligatoire) ;
 ---
 
 # bar_chart (visuel PBIR `barChart`)

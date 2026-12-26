@@ -7,20 +7,19 @@
 
 ## KPIs (mesures)
 - taux_resiliation  ->  mesure `Taux de resiliation`  -- Part des clients ayant resilie : clients resilies / nombre de clients.
-- nb_moyen_services  ->  mesure `Nombre moyen de services souscrits`  -- Moyenne du nombre de services souscrits par client (colonne derivee nombre_services).
 
 ## Dimensions
 - Nombre de services souscrits [nombre_services]  ->  colonne `nombre_services`  [exact]
 
-## Filtres (a ajouter manuellement dans Power BI Desktop)
+## Filtres
 - (aucun)
 
 ## Visualisations
 - carte_kpi - "Taux de résiliation global"
     - fichier : `definition/pages/golden/visuals/v01_taux_de_resiliation_global/visual.json`
     - mesure(s) : Taux de resiliation
-- bar_chart - "Taux de résiliation selon le nombre de services souscrits"
-    - fichier : `definition/pages/golden/visuals/v02_taux_de_resiliation_selon_le_nom/visual.json`
+- bar_chart - "Taux de résiliation par nombre de services souscrits"
+    - fichier : `definition/pages/golden/visuals/v02_taux_de_resiliation_par_nombre_d/visual.json`
     - mesure(s) : Taux de resiliation
     - axe : nombre_services
 
@@ -38,7 +37,7 @@
 - `golden.Report/definition/pages/pages.json`
 - `golden.Report/definition/pages/golden/page.json`
 - `golden.Report/definition/pages/golden/visuals/v01_taux_de_resiliation_global/visual.json`
-- `golden.Report/definition/pages/golden/visuals/v02_taux_de_resiliation_selon_le_nom/visual.json`
+- `golden.Report/definition/pages/golden/visuals/v02_taux_de_resiliation_par_nombre_d/visual.json`
 
 ## Etape suivante
 1. Placer `golden.Report/` a cote du dossier `Telco.SemanticModel/` (reference relative `../Telco.SemanticModel` dans definition.pbir).

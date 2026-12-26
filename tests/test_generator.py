@@ -177,7 +177,7 @@ def test_tous_les_types_de_la_spec_sont_generables():
     assert {t.value for t in TypeVisuel} <= set(skills_visuels())
 
 
-def test_template_manquant_leve_generation_error(tmp_path, dico, monkeypatch):
+def test_template_invalide_leve_generation_error(tmp_path, dico, monkeypatch):
     import shutil
 
     import skills
@@ -185,13 +185,13 @@ def test_template_manquant_leve_generation_error(tmp_path, dico, monkeypatch):
 
     copie = tmp_path / "skills"
     shutil.copytree(skills.DOSSIER_SKILLS / "carte_kpi", copie / "carte_kpi")
-    (copie / "carte_kpi" / "template.json").unlink()
+    (copie / "carte_kpi" / "template.json").write_text("{pas du json", encoding="utf-8")
     monkeypatch.setattr("generator.visuals.skills_visuels", lambda: charger_registre(copie))
     spec = RapportSpec(
         titre_rapport="T", reformulation="R", kpis=["nb_clients"], dimensions=[],
         visualisations=[Visualisation(type="carte_kpi", titre="C", mesures=["nb_clients"])],
     )
-    with pytest.raises(GenerationError, match="template introuvable"):
+    with pytest.raises(GenerationError, match="template JSON invalide"):
         generer_rapport(spec, sortie=tmp_path / "out", nom_rapport="X", dico=dico)
 
 

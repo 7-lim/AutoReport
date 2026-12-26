@@ -3,62 +3,61 @@
   "fixture": 8,
   "nom": "facturation_dematerialisee_et_churn",
   "reponses": {
-    "632795f2bfab607d": [
+    "ed49d4c816557c48": [
       {
         "fournisseur": "groq",
         "modele": "openai/gpt-oss-120b",
         "sortie": "native",
-        "duree_s": 2.02,
-        "enregistre_le": "2026-12-24",
+        "duree_s": 2.12,
+        "enregistre_le": "2026-12-26",
         "fin_du_prompt": "\"Suivi des clients en facturation dematerialisee versus facturation papier, et leur taux de resiliation.\"\"\"\n\nProduis la specification de rapport au format JSON.",
         "reponse": {
           "titre_rapport": "Suivi de la facturation dématérialisée vs papier et taux de résiliation",
-          "reformulation": "Comparer le nombre de clients et le taux de résiliation selon qu'ils reçoivent leurs factures en format dématérialisé ou papier.",
-          "kpis": [
-            "nb_clients",
-            "taux_resiliation"
-          ],
+          "reformulation": "Comparer le taux de résiliation des clients selon qu'ils reçoivent leurs factures en format dématérialisé ou papier.",
           "dimensions": [
             "facturation_dematerialisee"
+          ],
+          "kpis": [
+            "taux_resiliation"
           ],
           "filtres": [],
           "visualisations": [
             {
-              "type": "bar_chart",
-              "titre": "Nombre de clients par type de facturation",
-              "axe": "facturation_dematerialisee",
-              "legende": null,
+              "type": "carte_kpi",
+              "titre": "Taux de résiliation global",
               "mesures": [
-                "nb_clients"
-              ]
+                "taux_resiliation"
+              ],
+              "axe": null,
+              "legende": null
             },
             {
               "type": "bar_chart",
-              "titre": "Taux de résiliation par type de facturation",
-              "axe": "facturation_dematerialisee",
-              "legende": null,
+              "titre": "Taux de résiliation selon le mode de facturation",
               "mesures": [
                 "taux_resiliation"
-              ]
+              ],
+              "axe": "facturation_dematerialisee",
+              "legende": null
             }
           ]
         }
       }
     ],
-    "206af74b54a08af6": [
+    "3f98d87bfd2ef6e1": [
       {
         "fournisseur": "groq",
         "modele": "openai/gpt-oss-120b",
         "sortie": "outils",
-        "duree_s": 0.59,
-        "enregistre_le": "2026-12-25",
+        "duree_s": 0.87,
+        "enregistre_le": "2026-12-26",
         "fin_du_prompt": "BESOIN METIER A ANALYSER :\n\"\"\"Suivi des clients en facturation dematerialisee versus facturation papier, et leur taux de resiliation.\"\"\"",
         "message": {
           "parts": [
             {
               "tool_name": "ajouter_visuel",
               "args": "{\"axe\":\"facturation_dematerialisee\",\"mesures\":[\"nb_clients\"],\"titre\":\"Nombre de clients par facturation dématérialisée\",\"type\":\"bar_chart\"}",
-              "tool_call_id": "fc_b30adce1-b817-432f-a3a0-925734cca5d4",
+              "tool_call_id": "fc_7dd60df7-334c-41ef-b128-21ebf5d8826e",
               "tool_kind": null,
               "ui_visibility": null,
               "id": null,
@@ -68,26 +67,26 @@
             }
           ],
           "usage": {
-            "input_tokens": 2011,
+            "input_tokens": 2510,
             "cache_write_tokens": 0,
             "cache_write_1h_tokens": 0,
-            "cache_read_tokens": 1792,
-            "output_tokens": 145,
-            "output_reasoning_tokens": 73,
+            "cache_read_tokens": 2304,
+            "output_tokens": 283,
+            "output_reasoning_tokens": 215,
             "input_audio_tokens": 0,
             "cache_audio_read_tokens": 0,
             "output_audio_tokens": 0,
             "audio_seconds": 0.0,
             "details": {
-              "reasoning_tokens": 73
+              "reasoning_tokens": 215
             },
             "cost": null
           },
           "model_name": "openai/gpt-oss-120b",
           "model_id": null,
-          "timestamp": "2026-12-25T15:10:13.055834Z",
-          "request_timestamp": "2026-12-25T15:10:12.462021Z",
-          "duration": "PT0.593943S",
+          "timestamp": "2026-12-26T15:24:08.100708Z",
+          "request_timestamp": "2026-12-26T15:24:07.226496Z",
+          "duration": "PT0.874326S",
           "kind": "response",
           "provider_name": "groq",
           "provider_url": "https://api.groq.com",
@@ -95,10 +94,10 @@
           "canonical_system": null,
           "provider_details": {
             "finish_reason": "tool_calls",
-            "timestamp": "2026-12-25T15:10:14Z",
+            "timestamp": "2026-12-26T15:24:07Z",
             "service_tier": "on_demand"
           },
-          "provider_response_id": "chatcmpl-98ba181c-1cb6-4a7f-9c93-32947bd5e8c0",
+          "provider_response_id": "chatcmpl-c91aa9c7-1ab4-4064-81e1-423c21457602",
           "finish_reason": "tool_call",
           "run_id": null,
           "conversation_id": null,
@@ -113,15 +112,15 @@
         "fournisseur": "groq",
         "modele": "openai/gpt-oss-120b",
         "sortie": "outils",
-        "duree_s": 0.3,
-        "enregistre_le": "2026-12-25",
+        "duree_s": 0.36,
+        "enregistre_le": "2026-12-26",
         "fin_du_prompt": "BESOIN METIER A ANALYSER :\n\"\"\"Suivi des clients en facturation dematerialisee versus facturation papier, et leur taux de resiliation.\"\"\"",
         "message": {
           "parts": [
             {
               "tool_name": "ajouter_visuel",
               "args": "{\"axe\":\"facturation_dematerialisee\",\"mesures\":[\"taux_resiliation\"],\"titre\":\"Taux de résiliation par facturation dématérialisée\",\"type\":\"bar_chart\"}",
-              "tool_call_id": "fc_87657a2c-7cec-4583-b89c-093c580577c2",
+              "tool_call_id": "fc_e8070892-2f10-48d6-ac1a-1c8fc1726acd",
               "tool_kind": null,
               "ui_visibility": null,
               "id": null,
@@ -131,26 +130,26 @@
             }
           ],
           "usage": {
-            "input_tokens": 2089,
+            "input_tokens": 2588,
             "cache_write_tokens": 0,
             "cache_write_1h_tokens": 0,
-            "cache_read_tokens": 1792,
-            "output_tokens": 96,
-            "output_reasoning_tokens": 38,
+            "cache_read_tokens": 2304,
+            "output_tokens": 97,
+            "output_reasoning_tokens": 39,
             "input_audio_tokens": 0,
             "cache_audio_read_tokens": 0,
             "output_audio_tokens": 0,
             "audio_seconds": 0.0,
             "details": {
-              "reasoning_tokens": 38
+              "reasoning_tokens": 39
             },
             "cost": null
           },
           "model_name": "openai/gpt-oss-120b",
           "model_id": null,
-          "timestamp": "2026-12-25T15:10:13.456702Z",
-          "request_timestamp": "2026-12-25T15:10:13.157614Z",
-          "duration": "PT0.299376S",
+          "timestamp": "2026-12-26T15:24:08.566840Z",
+          "request_timestamp": "2026-12-26T15:24:08.207659Z",
+          "duration": "PT0.359346S",
           "kind": "response",
           "provider_name": "groq",
           "provider_url": "https://api.groq.com",
@@ -158,10 +157,10 @@
           "canonical_system": null,
           "provider_details": {
             "finish_reason": "tool_calls",
-            "timestamp": "2026-12-25T15:10:14Z",
+            "timestamp": "2026-12-26T15:24:08Z",
             "service_tier": "on_demand"
           },
-          "provider_response_id": "chatcmpl-939c6909-f123-4ebe-aab7-bb614b8c52ea",
+          "provider_response_id": "chatcmpl-72b3c9e2-747c-4368-894a-9b06b6fe8196",
           "finish_reason": "tool_call",
           "run_id": null,
           "conversation_id": null,
@@ -176,15 +175,69 @@
         "fournisseur": "groq",
         "modele": "openai/gpt-oss-120b",
         "sortie": "outils",
-        "duree_s": 0.55,
-        "enregistre_le": "2026-12-25",
+        "duree_s": 0.37,
+        "enregistre_le": "2026-12-26",
+        "fin_du_prompt": "BESOIN METIER A ANALYSER :\n\"\"\"Suivi des clients en facturation dematerialisee versus facturation papier, et leur taux de resiliation.\"\"\"",
+        "message": {
+          "parts": [
+            {
+              "content": "Rapport terminé :  \n- Titre : **Suivi des clients en facturation dématérialisée vs papier et taux de résiliation**  \n- Reformulation du besoin : *Comparer le nombre de clients et le taux de résiliation selon qu’ils utilisent la facturation dématérialisée ou la facturation papier.*  \n\nVisuels créés :  \n1. Bar chart – Nombre de clients par facturation dématérialisée  \n2. Bar chart – Taux de résiliation par facturation dématérialisée  ",
+              "id": null,
+              "provider_name": null,
+              "provider_details": null,
+              "citations": null,
+              "part_kind": "text"
+            }
+          ],
+          "usage": {
+            "input_tokens": 0,
+            "cache_write_tokens": 0,
+            "cache_write_1h_tokens": 0,
+            "cache_read_tokens": 0,
+            "output_tokens": 0,
+            "output_reasoning_tokens": 0,
+            "input_audio_tokens": 0,
+            "cache_audio_read_tokens": 0,
+            "output_audio_tokens": 0,
+            "audio_seconds": 0.0,
+            "details": {},
+            "cost": null
+          },
+          "model_name": "openai/gpt-oss-120b",
+          "model_id": null,
+          "timestamp": "2026-12-26T15:24:08.955520Z",
+          "request_timestamp": "2026-12-26T15:24:08.581213Z",
+          "duration": "PT0.374484S",
+          "kind": "response",
+          "provider_name": "groq",
+          "provider_url": "https://api.groq.com",
+          "pricing_provider": null,
+          "canonical_system": null,
+          "provider_details": null,
+          "provider_response_id": null,
+          "finish_reason": "error",
+          "run_id": null,
+          "conversation_id": null,
+          "metadata": null,
+          "workspace_ref": null,
+          "history_digest": null,
+          "failed_attempts": null,
+          "state": "complete"
+        }
+      },
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-120b",
+        "sortie": "outils",
+        "duree_s": 0.31,
+        "enregistre_le": "2026-12-26",
         "fin_du_prompt": "BESOIN METIER A ANALYSER :\n\"\"\"Suivi des clients en facturation dematerialisee versus facturation papier, et leur taux de resiliation.\"\"\"",
         "message": {
           "parts": [
             {
               "tool_name": "terminer",
-              "args": "{\"reformulation\":\"Analyse du nombre de clients et du taux de résiliation selon le mode de facturation (dématérialisée ou papier).\",\"titre\":\"Suivi des clients en facturation dématérialisée vs papier et taux de résiliation\"}",
-              "tool_call_id": "fc_88f77a80-ae34-4795-b851-e31542b60354",
+              "args": "{\"reformulation\":\"Comparer le nombre de clients et le taux de résiliation selon le mode de facturation (dématérialisée ou papier).\",\"titre\":\"Suivi des clients en facturation dématérialisée vs papier et taux de résiliation\"}",
+              "tool_call_id": "fc_7106b4ca-6865-4cc9-b8e4-93f01e846beb",
               "tool_kind": null,
               "ui_visibility": null,
               "id": null,
@@ -194,26 +247,26 @@
             }
           ],
           "usage": {
-            "input_tokens": 2173,
+            "input_tokens": 2805,
             "cache_write_tokens": 0,
             "cache_write_1h_tokens": 0,
-            "cache_read_tokens": 0,
-            "output_tokens": 98,
-            "output_reasoning_tokens": 26,
+            "cache_read_tokens": 2560,
+            "output_tokens": 82,
+            "output_reasoning_tokens": 10,
             "input_audio_tokens": 0,
             "cache_audio_read_tokens": 0,
             "output_audio_tokens": 0,
             "audio_seconds": 0.0,
             "details": {
-              "reasoning_tokens": 26
+              "reasoning_tokens": 10
             },
             "cost": null
           },
           "model_name": "openai/gpt-oss-120b",
           "model_id": null,
-          "timestamp": "2026-12-25T15:10:14.035557Z",
-          "request_timestamp": "2026-12-25T15:10:13.484910Z",
-          "duration": "PT0.550854S",
+          "timestamp": "2026-12-26T15:24:09.295575Z",
+          "request_timestamp": "2026-12-26T15:24:08.984907Z",
+          "duration": "PT0.310867S",
           "kind": "response",
           "provider_name": "groq",
           "provider_url": "https://api.groq.com",
@@ -221,10 +274,10 @@
           "canonical_system": null,
           "provider_details": {
             "finish_reason": "tool_calls",
-            "timestamp": "2026-12-25T15:10:15Z",
+            "timestamp": "2026-12-26T15:24:08Z",
             "service_tier": "on_demand"
           },
-          "provider_response_id": "chatcmpl-b40c8f54-608d-48ee-ab00-887fa13eeff4",
+          "provider_response_id": "chatcmpl-01cba799-44ce-4964-9801-81fae0619a7b",
           "finish_reason": "tool_call",
           "run_id": null,
           "conversation_id": null,

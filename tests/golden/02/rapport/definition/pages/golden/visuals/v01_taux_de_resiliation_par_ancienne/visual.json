@@ -3,11 +3,11 @@
   "name": "v01_taux_de_resiliation_par_ancienne",
   "position": {
     "x": 24.0,
-    "y": 160.0,
-    "z": 1,
+    "y": 24.0,
+    "z": 0,
     "width": 1232.0,
-    "height": 536.0,
-    "tabOrder": 1
+    "height": 672.0,
+    "tabOrder": 0
   },
   "visual": {
     "visualType": "lineChart",

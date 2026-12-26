@@ -12,6 +12,7 @@ import shutil
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
+from typing import Any
 
 from nlu.binding import Binding, reconcilier_dimensions
 from nlu.correction import ResultatCorrection, extraire_avec_correction, rendre_boucle_correction
@@ -19,10 +20,10 @@ from nlu.dictionary import DataDictionary, load_dictionary
 from nlu.extractor import ExtractionError, extraire_et_valider
 from nlu.schema import RapportSpec
 from nlu.validation import valider_spec
+from skills import obtenir_skill
 
 from generator.errors import GenerationError, GenerationVisuelError
 from generator.fields import entite, nom_reel_dimension, nom_reel_mesure
-from generator.layout import calculer_positions
 from generator.names import Nommeur, est_nom_valide, slugifier
 from generator.pbir import Valideur
 from generator.report_files import (
@@ -127,20 +128,32 @@ def generer_rapport(
     fichiers.append(_ecrire_json(dossier / "definition.pbir", definition_pbir(modele_nom)))
     fichiers.append(_ecrire_json(dossier / ".platform", platform_json(nom_rapport)))
     fichiers.append(_ecrire_json(dossier / "definition" / "version.json", version_json()))
-    fichiers.append(_ecrire_json(dossier / "definition" / "report.json", report_json()))
+    filtres = obtenir_skill("filtres_pbir").outil.construire_filtres(
+        list(spec.filtres), dico=dico, binding=binding
+    )
+    fichiers.append(
+        _ecrire_json(dossier / "definition" / "report.json", report_json(filtres.filtres))
+    )
 
-    # -- page unique + visuels ------------------------------------
-    page_name = slugifier(nom_rapport, defaut="page")
-    if not est_nom_valide(page_name):
-        page_name = "page1"
-    page_dir = dossier / "definition" / "pages" / page_name
-    fichiers.append(_ecrire_json(dossier / "definition" / "pages" / "pages.json", pages_json(page_name)))
-    fichiers.append(_ecrire_json(page_dir / "page.json", page_json(page_name, nom_rapport)))
+    # -- pages + visuels (skill mise_en_page) ----------------------
+    pages = obtenir_skill("mise_en_page").outil.paginer(list(spec.visualisations))
+    base_page = slugifier(nom_rapport, defaut="page")
+    if not est_nom_valide(base_page):
+        base_page = "page1"
+    noms_pages = [base_page] + [f"{base_page}_p{p.numero}" for p in pages[1:]]
+    pages_dir = dossier / "definition" / "pages"
+    fichiers.append(_ecrire_json(pages_dir / "pages.json", pages_json(noms_pages)))
+    placement: dict[int, tuple[Path, dict]] = {}  # indice du visuel -> (dossier de page, position)
+    for page, nom_page in zip(pages, noms_pages):
+        affiche = nom_rapport if len(pages) == 1 else f"{nom_rapport} ({page.numero}/{len(pages)})"
+        fichiers.append(_ecrire_json(pages_dir / nom_page / "page.json", page_json(nom_page, affiche)))
+        for indice, position in page.placements:
+            placement[indice] = (pages_dir / nom_page, position)
 
-    positions = calculer_positions(list(spec.visualisations))
     nommeur = Nommeur()
     visuels_info: list[tuple[str, str]] = []  # (nom, chemin relatif)
-    for i, (v, pos) in enumerate(zip(spec.visualisations, positions), start=1):
+    for i, v in enumerate(spec.visualisations, start=1):
+        page_dir, pos = placement[i - 1]
         base = f"v{i:02d}_{slugifier(v.titre, defaut='visuel', max_len=32)}"
         name = nommeur.unique(base if est_nom_valide(base) else f"v{i:02d}")
         visuel = construire_visuel(v, dico=dico, name=name, position=pos, binding=binding)
@@ -154,7 +167,7 @@ def generer_rapport(
     trace.write_text(
         _rendre_trace(
             spec, dico, nom_rapport, modele_nom, binding, visuels_info, fichiers, dossier,
-            correction, sections_trace,
+            correction, sections_trace, filtres,
         ),
         encoding="utf-8",
     )
@@ -267,7 +280,9 @@ def _rendre_trace(
     dossier: Path,
     correction: ResultatCorrection | None = None,
     sections_trace: list[str] | None = None,
+    filtres: Any = None,
 ) -> str:
+    """`filtres` : ResultatFiltres du skill filtres_pbir (filtres ecrits / manuels)."""
     entity = entite(dico)
     L: list[str] = []
     L.append(f"# Trace de generation - {nom_rapport}")
@@ -297,16 +312,27 @@ def _rendre_trace(
         L.append(f"- {libelle} [{champ}]  ->  colonne `{reel}`{methode}")
     L.append("")
 
-    L.append("## Filtres (a ajouter manuellement dans Power BI Desktop)")
+    L.append("## Filtres")
     if not spec.filtres:
         L.append("- (aucun)")
-    for f in spec.filtres:
+
+    def _filtre(f) -> str:
         d = dico.get_dimension(f.champ)
         op = _val(f.operateur)
-        L.append(f"- {(d.libelle if d else f.champ)}  {op}  {', '.join(f.valeurs) or '(sans valeur)'}")
+        return f"{(d.libelle if d else f.champ)}  {op}  {', '.join(f.valeurs) or '(sans valeur)'}"
+
+    for f in filtres.ecrits:
+        L.append(f"- {_filtre(f)}  ->  ecrit dans le rapport (filtre de niveau rapport)")
+    for m in filtres.manuels:
+        L.append(f"- {_filtre(m.filtre)}  ->  A AJOUTER MANUELLEMENT dans Power BI Desktop "
+                 f"({m.raison})")
     L.append("")
 
     L.append("## Visualisations")
+    pages_visuels = list(dict.fromkeys(rel.split("/")[2] for _, rel in visuels_info))
+    if len(pages_visuels) > 1:
+        L.append(f"- {len(pages_visuels)} pages (4 visuels au plus par page) : "
+                 f"{', '.join(pages_visuels)}")
     for (name, rel), v in zip(visuels_info, spec.visualisations):
         L.append(f"- {_val(v.type)} - \"{v.titre}\"")
         L.append(f"    - fichier : `{rel}`")

@@ -1,32 +1,28 @@
 # Trace de generation - golden
 
 - Genere le : <date>
-- Besoin reformule : Comparer le taux de résiliation des clients en fonction du mode de paiement utilisé.
+- Besoin reformule : Comparer le taux de résiliation des clients selon le mode de paiement utilisé.
 - Modele cible : Telco.SemanticModel  (table `Clients`)
 - Dossier : `golden.Report/`
 
 ## KPIs (mesures)
 - taux_resiliation  ->  mesure `Taux de resiliation`  -- Part des clients ayant resilie : clients resilies / nombre de clients.
-- nb_clients  ->  mesure `Nombre de clients`  -- Comptage total de clients (lignes de la table Clients).
 - nb_clients_resilies  ->  mesure `Nombre de clients resilies`  -- Nombre de clients ayant resilie (resiliation = Oui).
 
 ## Dimensions
 - Mode de paiement [mode_paiement]  ->  colonne `mode_paiement`  [exact]
 
-## Filtres (a ajouter manuellement dans Power BI Desktop)
+## Filtres
 - (aucun)
 
 ## Visualisations
+- carte_kpi - "Taux de résiliation global"
+    - fichier : `definition/pages/golden/visuals/v01_taux_de_resiliation_global/visual.json`
+    - mesure(s) : Taux de resiliation
 - bar_chart - "Taux de résiliation par mode de paiement"
-    - fichier : `definition/pages/golden/visuals/v01_taux_de_resiliation_par_mode_de/visual.json`
+    - fichier : `definition/pages/golden/visuals/v02_taux_de_resiliation_par_mode_de/visual.json`
     - mesure(s) : Taux de resiliation
     - axe : mode_paiement
-- carte_kpi - "Nombre total de clients"
-    - fichier : `definition/pages/golden/visuals/v02_nombre_total_de_clients/visual.json`
-    - mesure(s) : Nombre de clients
-- carte_kpi - "Nombre de clients résiliés"
-    - fichier : `definition/pages/golden/visuals/v03_nombre_de_clients_resilies/visual.json`
-    - mesure(s) : Nombre de clients resilies
 
 ## Reconciliation
 - champs du modele fournis : id_client, genre, senior, partenaire, personnes_a_charge, anciennete_mois, service_telephonique, lignes_multiples, service_internet, securite_en_ligne, sauvegarde_en_ligne, protection_appareil, support_technique, streaming_tv, streaming_films, contrat, facturation_dematerialisee, mode_paiement, charges_mensuelles, charges_totales, resiliation, tranche_anciennete, nombre_services, Nombre de clients, Nombre de clients resilies, Taux de resiliation, Revenu mensuel moyen, Revenu total, Anciennete moyenne, Nombre moyen de services souscrits, Taux d'abonnes a la securite en ligne, Taux d'abonnes a la sauvegarde en ligne
@@ -41,9 +37,8 @@
 - `golden.Report/definition/report.json`
 - `golden.Report/definition/pages/pages.json`
 - `golden.Report/definition/pages/golden/page.json`
-- `golden.Report/definition/pages/golden/visuals/v01_taux_de_resiliation_par_mode_de/visual.json`
-- `golden.Report/definition/pages/golden/visuals/v02_nombre_total_de_clients/visual.json`
-- `golden.Report/definition/pages/golden/visuals/v03_nombre_de_clients_resilies/visual.json`
+- `golden.Report/definition/pages/golden/visuals/v01_taux_de_resiliation_global/visual.json`
+- `golden.Report/definition/pages/golden/visuals/v02_taux_de_resiliation_par_mode_de/visual.json`
 
 ## Etape suivante
 1. Placer `golden.Report/` a cote du dossier `Telco.SemanticModel/` (reference relative `../Telco.SemanticModel` dans definition.pbir).

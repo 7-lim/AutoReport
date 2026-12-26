@@ -1,7 +1,7 @@
 # Trace de generation - golden
 
 - Genere le : <date>
-- Besoin reformule : Taux d'adoption des services de sécurité en ligne et de sauvegarde, ventilés par type de contrat.
+- Besoin reformule : Taux d'adoption des services de sécurité en ligne et de sauvegarde, segmentés par type de contrat.
 - Modele cible : Telco.SemanticModel  (table `Clients`)
 - Dossier : `golden.Report/`
 
@@ -12,12 +12,12 @@
 ## Dimensions
 - Type de contrat [contrat]  ->  colonne `contrat`  [exact]
 
-## Filtres (a ajouter manuellement dans Power BI Desktop)
+## Filtres
 - (aucun)
 
 ## Visualisations
-- bar_chart - "Taux d'adoption par type de contrat"
-    - fichier : `definition/pages/golden/visuals/v01_taux_d_adoption_par_type_de_cont/visual.json`
+- bar_chart - "Taux d'adoption des services de sécurité en ligne et de sauvegarde selon le type de contrat"
+    - fichier : `definition/pages/golden/visuals/v01_taux_d_adoption_des_services_de/visual.json`
     - mesure(s) : Taux d'abonnes a la securite en ligne, Taux d'abonnes a la sauvegarde en ligne
     - axe : contrat
 
@@ -34,7 +34,7 @@
 - `golden.Report/definition/report.json`
 - `golden.Report/definition/pages/pages.json`
 - `golden.Report/definition/pages/golden/page.json`
-- `golden.Report/definition/pages/golden/visuals/v01_taux_d_adoption_par_type_de_cont/visual.json`
+- `golden.Report/definition/pages/golden/visuals/v01_taux_d_adoption_des_services_de/visual.json`
 
 ## Etape suivante
 1. Placer `golden.Report/` a cote du dossier `Telco.SemanticModel/` (reference relative `../Telco.SemanticModel` dans definition.pbir).

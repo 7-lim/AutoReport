@@ -40,7 +40,6 @@ Puis : placer `out/<Nom>.Report/` à côté de `<modèle>.SemanticModel/`, et ou
 | --- | --- |
 | `schemas.py` | URLs + versions de schéma PBIR (jeu cohérent d'un export réel) |
 | `names.py` | slugs conformes `[a-zA-Z0-9_-]`, uniques ; nom == nom de dossier |
-| `layout.py` | placement 1280×720 : cartes en haut, grille 2 colonnes dessous |
 | `fields.py` | projections PBIR (Column / Measure) + résolution des noms réels |
 | `visuals.py` | `construire_visuel()` : délègue au skill du type de visuel (`skills/<type>/`) |
 | `report_files.py` | `definition.pbir`, `version.json`, `report.json`, `pages.json`, `page.json`, `.platform` |
@@ -58,12 +57,13 @@ Puis : placer `out/<Nom>.Report/` à côté de `<modèle>.SemanticModel/`, et ou
 
 ## Limites v1
 
-- Les **filtres** de la spec ne sont pas écrits en PBIR (trop fragiles) : ils sont
-  listés dans la trace, à ajouter manuellement.
-- Une seule page par rapport.
+- Les **filtres** de la spec sont écrits dans `report.json` par le skill
+  `filtres_pbir` ; ceux qu'il ne sait pas traduire restent dans la trace.
+- Pages et placement : skill `mise_en_page` (cartes en haut, grille 2 colonnes,
+  4 visuels au plus par page, pages suivantes `<nom>_p2`...).
 
-Les 4 types de `TypeVisuel` sont générables (`carte_kpi`, `bar_chart`, `line_chart`,
-`table`) — un test garde-fou vérifie que l'ensemble reste couvert, pour qu'un type
+Les 9 types de `TypeVisuel` sont générables (`carte_kpi`, `bar_chart`, `line_chart`,
+`table`, `matrix`, `slicer`, `donut`, `scatter`, `combo`), un skill chacun ; un test garde-fou vérifie que l'ensemble reste couvert, pour qu'un type
 produit par le LLM ne fasse jamais planter la génération.
 
 ## Validation

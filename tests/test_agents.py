@@ -76,14 +76,20 @@ def test_recherche_sans_resultat(dico):
 
 
 def test_ajouter_visuel_verifie_chaque_cle(dico):
-    etat = EtatAgent(besoin="b")
+    # besoin qui autorise les types RARES utilises plus bas (slicer, scatter)
+    etat = EtatAgent(besoin="Pouvoir choisir le contrat ; correler revenu et resiliation.")
     reponse = outils.ajouter_visuel(etat, dico, "bar_chart", "t", ["taux_resiliaton"], "contrat")
     assert reponse.startswith("ERREUR : mesure inconnue du dictionnaire : 'taux_resiliaton'")
     assert "proches : taux_resiliation" in reponse
-    assert outils.ajouter_visuel(etat, dico, "bar_chart", "t", ["arpu"]).endswith(
-        "un bar_chart a besoin d'un axe (dimension)")
-    assert "ni axe ni legende" in outils.ajouter_visuel(etat, dico, "carte_kpi", "t", ["arpu"], "contrat")
+    # regles du type de visuel : portees par son skill, refusees par l'outil
+    assert outils.ajouter_visuel(etat, dico, "bar_chart", "t", ["arpu"]) == (
+        "ERREUR : un visuel bar_chart devrait avoir un axe")
+    assert "pas avoir d'axe" in outils.ajouter_visuel(etat, dico, "carte_kpi", "t", ["arpu"], "contrat")
+    assert "pas de legende" in outils.ajouter_visuel(etat, dico, "carte_kpi", "t", ["arpu"], None, "senior")
     assert "une seule mesure" in outils.ajouter_visuel(etat, dico, "carte_kpi", "t", ["arpu", "nb_clients"])
+    assert "au moins une mesure" in outils.ajouter_visuel(etat, dico, "bar_chart", "t", [], "contrat")
+    assert "ne porte pas de mesure" in outils.ajouter_visuel(etat, dico, "slicer", "t", ["arpu"], "contrat")
+    assert "2 mesures (X puis Y)" in outils.ajouter_visuel(etat, dico, "scatter", "t", ["arpu"], "contrat")
     assert "type de visuel inconnu" in outils.ajouter_visuel(etat, dico, "camembert", "t", ["arpu"])
     assert etat.visualisations == []
 
@@ -92,6 +98,36 @@ def test_ajouter_visuel_verifie_chaque_cle(dico):
     assert "doublon du visuel 1" in outils.ajouter_visuel(etat, dico, "line_chart", "t", ["arpu"], "contrat")
     assert outils.retirer_visuel(etat, 1).startswith("ok : visuel 1 retire")
     assert "pas de visuel 1" in outils.retirer_visuel(etat, 1)
+    # slicer : aucune mesure requise
+    assert outils.ajouter_visuel(etat, dico, "slicer", "Contrat", [], "contrat") == (
+        "ok : visuel 1 = slicer(contrat)")
+
+
+def test_types_rares_reserves_aux_besoins_qui_les_demandent(dico):
+    # fixture 1 : "avec le revenu mensuel moyen associe" ne demande pas un combo
+    etat = EtatAgent(
+        besoin="Taux de resiliation par type de contrat, avec le revenu mensuel moyen associe.")
+    reponse = outils.ajouter_visuel(
+        etat, dico, "combo", "t", ["taux_resiliation", "arpu"], "contrat")
+    assert reponse.startswith("ERREUR : combo est un visuel RARE")
+    assert "bar_chart par mesure" in reponse
+    assert etat.visualisations == []
+    # un type sans declencheurs reste libre
+    assert outils.ajouter_visuel(etat, dico, "bar_chart", "t", ["arpu"], "contrat").startswith("ok")
+    # declencheur present (accents et casse ignores)
+    etat = EtatAgent(besoin="Clients et taux de résiliation par contrat, dans le MÊME graphique.")
+    assert outils.ajouter_visuel(
+        etat, dico, "combo", "t", ["nb_clients", "taux_resiliation"], "contrat").startswith("ok")
+
+
+def test_declencheurs_des_skills():
+    from skills import skills_visuels
+
+    visuels = skills_visuels()
+    for nom in ("combo", "scatter", "donut", "matrix", "slicer"):
+        assert visuels[nom].declencheurs, nom
+    for nom in ("bar_chart", "line_chart", "carte_kpi", "table"):
+        assert visuels[nom].declencheurs == (), nom
 
 
 def test_maximum_de_visuels(dico):
@@ -382,3 +418,35 @@ def test_texte_libre_du_llm_est_refuse_puis_corrige(llm_scripte, dico):
     llm_scripte([TextPart("Voici le rapport.")], CONSTRUCTION + TERMINER)
     res = orchestrer(BESOIN, dico=dico, settings=_settings())
     assert res.ok and res.appels == 2
+
+
+# --------------------------------------------------------------------------- #
+# charger_skill : le Concepteur lit un SKILL.md en cas de doute
+# --------------------------------------------------------------------------- #
+def test_instructions_listent_les_skills_de_conception(dico):
+    texte = instructions(dico)
+    assert "SKILLS DISPONIBLES" in texte
+    ligne_visuels = next(l for l in texte.splitlines() if l.startswith("- visuels : "))
+    ligne_guides = next(l for l in texte.splitlines() if l.startswith("- guides : "))
+    assert "scatter" in ligne_visuels and "choix_visuel" in ligne_guides
+    assert "mise_en_page" not in ligne_guides and "theme_branding" not in ligne_guides
+
+
+def test_charger_skill_outil(dico):
+    assert outils.charger_skill("donut").startswith("---\nname: donut\n")
+    erreur = outils.charger_skill("mise_en_page")
+    assert erreur.startswith("ERREUR : skill inconnu 'mise_en_page'") and "scatter" in erreur
+
+
+def test_agent_charge_un_skill_puis_construit(llm_scripte, dico):
+    retours = []
+
+    def apres_skill(messages, info):
+        retours.extend(_retours(messages))
+        return CONSTRUCTION + TERMINER
+
+    llm_scripte([ToolCallPart(tool_name="charger_skill", args={"nom": "bar_chart"})], apres_skill)
+    res = orchestrer(BESOIN, dico=dico, settings=_settings())
+    assert res.ok and res.appels == 2
+    assert any(r.startswith("---\nname: bar_chart\n") for r in retours)
+    assert any("charger_skill('bar_chart')" in e.outil for e in res.etat.evenements)

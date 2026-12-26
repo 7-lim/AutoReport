@@ -3,17 +3,17 @@
   "fixture": 10,
   "nom": "vue_d_ensemble",
   "reponses": {
-    "ecae64c49ea9462d": [
+    "e5b4e6c9168b5e18": [
       {
         "fournisseur": "groq",
         "modele": "openai/gpt-oss-120b",
         "sortie": "native",
-        "duree_s": 34.52,
-        "enregistre_le": "2026-12-24",
+        "duree_s": 3.55,
+        "enregistre_le": "2026-12-26",
         "fin_du_prompt": " d'ensemble : nombre total de clients, taux de churn global, revenu mensuel moyen et anciennete moyenne.\"\"\"\n\nProduis la specification de rapport au format JSON.",
         "reponse": {
-          "titre_rapport": "Vue d'ensemble des indicateurs clients",
-          "reformulation": "Présentation du nombre total de clients, du taux de churn, du revenu mensuel moyen et de l'ancienneté moyenne.",
+          "titre_rapport": "Vue d'ensemble des indicateurs clés",
+          "reformulation": "Affichage du nombre total de clients, du taux de churn, du revenu mensuel moyen et de l'ancienneté moyenne.",
           "kpis": [
             "nb_clients",
             "taux_resiliation",
@@ -25,7 +25,7 @@
           "visualisations": [
             {
               "type": "table",
-              "titre": "Indicateurs clés des clients",
+              "titre": "Indicateurs clés globaux",
               "mesures": [
                 "nb_clients",
                 "taux_resiliation",
@@ -39,20 +39,20 @@
         }
       }
     ],
-    "a15d3a90628c8138": [
+    "9228d48529c8ade2": [
       {
         "fournisseur": "groq",
         "modele": "openai/gpt-oss-120b",
         "sortie": "outils",
-        "duree_s": 0.53,
-        "enregistre_le": "2026-12-25",
+        "duree_s": 0.55,
+        "enregistre_le": "2026-12-26",
         "fin_du_prompt": "BESOIN METIER A ANALYSER :\n\"\"\"Vue d'ensemble : nombre total de clients, taux de churn global, revenu mensuel moyen et anciennete moyenne.\"\"\"",
         "message": {
           "parts": [
             {
               "tool_name": "ajouter_cartes_kpi",
               "args": "{\"mesures\":[\"nb_clients\",\"taux_resiliation\",\"arpu\",\"anciennete_moyenne\"]}",
-              "tool_call_id": "fc_fc75c233-5e4a-482f-9936-4590709e792e",
+              "tool_call_id": "fc_f3b6e260-c146-455f-bbbe-b2942d41f575",
               "tool_kind": null,
               "ui_visibility": null,
               "id": null,
@@ -62,26 +62,26 @@
             }
           ],
           "usage": {
-            "input_tokens": 2012,
+            "input_tokens": 2511,
             "cache_write_tokens": 0,
             "cache_write_1h_tokens": 0,
-            "cache_read_tokens": 1792,
-            "output_tokens": 117,
-            "output_reasoning_tokens": 59,
+            "cache_read_tokens": 2304,
+            "output_tokens": 98,
+            "output_reasoning_tokens": 47,
             "input_audio_tokens": 0,
             "cache_audio_read_tokens": 0,
             "output_audio_tokens": 0,
             "audio_seconds": 0.0,
             "details": {
-              "reasoning_tokens": 59
+              "reasoning_tokens": 47
             },
             "cost": null
           },
           "model_name": "openai/gpt-oss-120b",
           "model_id": null,
-          "timestamp": "2026-12-25T15:12:10.449608Z",
-          "request_timestamp": "2026-12-25T15:12:09.917072Z",
-          "duration": "PT0.532641S",
+          "timestamp": "2026-12-26T15:26:34.306183Z",
+          "request_timestamp": "2026-12-26T15:26:33.752634Z",
+          "duration": "PT0.553637S",
           "kind": "response",
           "provider_name": "groq",
           "provider_url": "https://api.groq.com",
@@ -89,10 +89,10 @@
           "canonical_system": null,
           "provider_details": {
             "finish_reason": "tool_calls",
-            "timestamp": "2026-12-25T15:12:11Z",
+            "timestamp": "2026-12-26T15:26:33Z",
             "service_tier": "on_demand"
           },
-          "provider_response_id": "chatcmpl-050b74b4-ded0-448b-8692-5548911379cf",
+          "provider_response_id": "chatcmpl-2a2573bd-cda1-4152-a9c6-7fc194f7389c",
           "finish_reason": "tool_call",
           "run_id": null,
           "conversation_id": null,
@@ -108,14 +108,14 @@
         "modele": "openai/gpt-oss-120b",
         "sortie": "outils",
         "duree_s": 0.45,
-        "enregistre_le": "2026-12-25",
+        "enregistre_le": "2026-12-26",
         "fin_du_prompt": "BESOIN METIER A ANALYSER :\n\"\"\"Vue d'ensemble : nombre total de clients, taux de churn global, revenu mensuel moyen et anciennete moyenne.\"\"\"",
         "message": {
           "parts": [
             {
               "tool_name": "terminer",
-              "args": "{\"reformulation\":\"Vue d'ensemble : nombre total de clients, taux de churn global, revenu mensuel moyen et ancienneté moyenne\",\"titre\":\"Vue d'ensemble des indicateurs clés\"}",
-              "tool_call_id": "fc_71da2123-2c9d-45ea-8322-360a1c2f5a25",
+              "args": "{\"reformulation\":\"Nombre total de clients, taux de churn global, revenu mensuel moyen et ancienneté moyenne\",\"titre\":\"Vue d'ensemble des indicateurs clés\"}",
+              "tool_call_id": "fc_4723c420-bf8a-441e-a87e-951c67b3a24d",
               "tool_kind": null,
               "ui_visibility": null,
               "id": null,
@@ -125,11 +125,11 @@
             }
           ],
           "usage": {
-            "input_tokens": 2121,
+            "input_tokens": 2620,
             "cache_write_tokens": 0,
             "cache_write_1h_tokens": 0,
-            "cache_read_tokens": 0,
-            "output_tokens": 64,
+            "cache_read_tokens": 2304,
+            "output_tokens": 60,
             "output_reasoning_tokens": 8,
             "input_audio_tokens": 0,
             "cache_audio_read_tokens": 0,
@@ -142,9 +142,9 @@
           },
           "model_name": "openai/gpt-oss-120b",
           "model_id": null,
-          "timestamp": "2026-12-25T15:12:11.000778Z",
-          "request_timestamp": "2026-12-25T15:12:10.547075Z",
-          "duration": "PT0.453949S",
+          "timestamp": "2026-12-26T15:26:34.876066Z",
+          "request_timestamp": "2026-12-26T15:26:34.424771Z",
+          "duration": "PT0.451528S",
           "kind": "response",
           "provider_name": "groq",
           "provider_url": "https://api.groq.com",
@@ -152,10 +152,10 @@
           "canonical_system": null,
           "provider_details": {
             "finish_reason": "tool_calls",
-            "timestamp": "2026-12-25T15:12:12Z",
+            "timestamp": "2026-12-26T15:26:34Z",
             "service_tier": "on_demand"
           },
-          "provider_response_id": "chatcmpl-672a8892-3535-4a7b-b60f-51d8122d10e4",
+          "provider_response_id": "chatcmpl-627df91e-c117-4463-ab45-ee50e3ee5c9f",
           "finish_reason": "tool_call",
           "run_id": null,
           "conversation_id": null,

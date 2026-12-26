@@ -99,12 +99,12 @@ def _valider_visuel(
             p.append(ProblemeValidation(NIVEAU_AVERTISSEMENT, f"{base}.{nom_champ}",
                                         f"dimension {valeur!r} absente de la liste 'dimensions'"))
 
-    if not v.mesures:
+    skill = skills_visuels().get(vtype)
+    if not v.mesures and (skill is None or skill.mesures_requises):
         p.append(ProblemeValidation(NIVEAU_AVERTISSEMENT, f"{base}.mesures",
                                     "aucune mesure sur le visuel"))
 
     # regles propres au type de visuel : portees par son skill (skills/<type>/tool.py)
-    skill = skills_visuels().get(vtype)
     if skill is not None:
         p.extend(
             ProblemeValidation(pb.niveau, f"{base}.{pb.chemin}", pb.message)

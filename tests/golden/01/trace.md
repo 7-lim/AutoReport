@@ -1,7 +1,7 @@
 # Trace de generation - golden
 
 - Genere le : <date>
-- Besoin reformule : Analyse du taux de résiliation selon le type de contrat, avec le revenu mensuel moyen correspondant.
+- Besoin reformule : Analyse du taux de résiliation et du revenu mensuel moyen selon le type de contrat.
 - Modele cible : Telco.SemanticModel  (table `Clients`)
 - Dossier : `golden.Report/`
 
@@ -12,7 +12,7 @@
 ## Dimensions
 - Type de contrat [contrat]  ->  colonne `contrat`  [exact]
 
-## Filtres (a ajouter manuellement dans Power BI Desktop)
+## Filtres
 - (aucun)
 
 ## Visualisations

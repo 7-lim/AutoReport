@@ -3,17 +3,17 @@
   "fixture": 2,
   "nom": "churn_selon_anciennete",
   "reponses": {
-    "0bcadd383b6a874a": [
+    "098e7e06446e190b": [
       {
         "fournisseur": "groq",
         "modele": "openai/gpt-oss-120b",
         "sortie": "native",
-        "duree_s": 11.14,
-        "enregistre_le": "2026-12-24",
+        "duree_s": 9.13,
+        "enregistre_le": "2026-12-26",
         "fin_du_prompt": " }\n  ]\n}\n\nBESOIN METIER A ANALYSER :\n\"\"\"Evolution du taux de resiliation selon l'anciennete des clients.\"\"\"\n\nProduis la specification de rapport au format JSON.",
         "reponse": {
-          "titre_rapport": "Évolution du taux de résiliation selon l'ancienneté",
-          "reformulation": "Analyse du taux de résiliation en fonction de l'ancienneté des clients.",
+          "titre_rapport": "Evolution du taux de résiliation selon l'ancienneté",
+          "reformulation": "Suivre l'évolution du taux de résiliation en fonction de l'ancienneté des clients.",
           "kpis": [
             "taux_resiliation"
           ],
@@ -30,34 +30,25 @@
               "mesures": [
                 "taux_resiliation"
               ]
-            },
-            {
-              "type": "carte_kpi",
-              "titre": "Taux de résiliation global",
-              "axe": null,
-              "legende": null,
-              "mesures": [
-                "taux_resiliation"
-              ]
             }
           ]
         }
       }
     ],
-    "243e532b0eb4c8a1": [
+    "b01dd9499aaab315": [
       {
         "fournisseur": "groq",
         "modele": "openai/gpt-oss-120b",
         "sortie": "outils",
-        "duree_s": 0.56,
-        "enregistre_le": "2026-12-25",
+        "duree_s": 0.55,
+        "enregistre_le": "2026-12-26",
         "fin_du_prompt": "BESOIN METIER A ANALYSER :\n\"\"\"Evolution du taux de resiliation selon l'anciennete des clients.\"\"\"",
         "message": {
           "parts": [
             {
               "tool_name": "ajouter_visuel",
               "args": "{\"axe\":\"tranche_anciennete\",\"mesures\":[\"taux_resiliation\"],\"titre\":\"Evolution du taux de résiliation selon l'ancienneté des clients\",\"type\":\"line_chart\"}",
-              "tool_call_id": "fc_77629abc-15a9-4e71-a983-5a9927ee7657",
+              "tool_call_id": "fc_e080ae52-2fc1-4aa5-92b7-91ad5b511084",
               "tool_kind": null,
               "ui_visibility": null,
               "id": null,
@@ -67,26 +58,26 @@
             }
           ],
           "usage": {
-            "input_tokens": 2002,
+            "input_tokens": 2501,
             "cache_write_tokens": 0,
             "cache_write_1h_tokens": 0,
-            "cache_read_tokens": 1792,
-            "output_tokens": 126,
-            "output_reasoning_tokens": 50,
+            "cache_read_tokens": 0,
+            "output_tokens": 111,
+            "output_reasoning_tokens": 35,
             "input_audio_tokens": 0,
             "cache_audio_read_tokens": 0,
             "output_audio_tokens": 0,
             "audio_seconds": 0.0,
             "details": {
-              "reasoning_tokens": 50
+              "reasoning_tokens": 35
             },
             "cost": null
           },
           "model_name": "openai/gpt-oss-120b",
           "model_id": null,
-          "timestamp": "2026-12-25T15:04:38.242907Z",
-          "request_timestamp": "2026-12-25T15:04:37.684082Z",
-          "duration": "PT0.558913S",
+          "timestamp": "2026-12-26T15:18:30.804229Z",
+          "request_timestamp": "2026-12-26T15:18:30.258560Z",
+          "duration": "PT0.545796S",
           "kind": "response",
           "provider_name": "groq",
           "provider_url": "https://api.groq.com",
@@ -94,10 +85,10 @@
           "canonical_system": null,
           "provider_details": {
             "finish_reason": "tool_calls",
-            "timestamp": "2026-12-25T15:04:39Z",
+            "timestamp": "2026-12-26T15:18:30Z",
             "service_tier": "on_demand"
           },
-          "provider_response_id": "chatcmpl-4715dc63-eabd-4a71-9bec-c19d2f1c7884",
+          "provider_response_id": "chatcmpl-24c5dfb7-8141-45f6-8699-e6b2910f5361",
           "finish_reason": "tool_call",
           "run_id": null,
           "conversation_id": null,
@@ -112,15 +103,15 @@
         "fournisseur": "groq",
         "modele": "openai/gpt-oss-120b",
         "sortie": "outils",
-        "duree_s": 0.27,
-        "enregistre_le": "2026-12-25",
+        "duree_s": 0.52,
+        "enregistre_le": "2026-12-26",
         "fin_du_prompt": "BESOIN METIER A ANALYSER :\n\"\"\"Evolution du taux de resiliation selon l'anciennete des clients.\"\"\"",
         "message": {
           "parts": [
             {
               "tool_name": "terminer",
               "args": "{\"reformulation\":\"Evolution du taux de résiliation selon l'ancienneté des clients\",\"titre\":\"Evolution du taux de résiliation selon l'ancienneté des clients\"}",
-              "tool_call_id": "fc_e6a289ba-1407-48b7-8c44-ebc6a5b4cb57",
+              "tool_call_id": "fc_cca23042-2def-4f1e-992c-9bd5f49b187e",
               "tool_kind": null,
               "ui_visibility": null,
               "id": null,
@@ -130,26 +121,26 @@
             }
           ],
           "usage": {
-            "input_tokens": 2085,
+            "input_tokens": 2584,
             "cache_write_tokens": 0,
             "cache_write_1h_tokens": 0,
-            "cache_read_tokens": 1792,
-            "output_tokens": 70,
-            "output_reasoning_tokens": 18,
+            "cache_read_tokens": 0,
+            "output_tokens": 61,
+            "output_reasoning_tokens": 12,
             "input_audio_tokens": 0,
             "cache_audio_read_tokens": 0,
             "output_audio_tokens": 0,
             "audio_seconds": 0.0,
             "details": {
-              "reasoning_tokens": 18
+              "reasoning_tokens": 12
             },
             "cost": null
           },
           "model_name": "openai/gpt-oss-120b",
           "model_id": null,
-          "timestamp": "2026-12-25T15:04:38.606013Z",
-          "request_timestamp": "2026-12-25T15:04:38.340069Z",
-          "duration": "PT0.266177S",
+          "timestamp": "2026-12-26T15:18:31.426569Z",
+          "request_timestamp": "2026-12-26T15:18:30.910427Z",
+          "duration": "PT0.516375S",
           "kind": "response",
           "provider_name": "groq",
           "provider_url": "https://api.groq.com",
@@ -157,10 +148,10 @@
           "canonical_system": null,
           "provider_details": {
             "finish_reason": "tool_calls",
-            "timestamp": "2026-12-25T15:04:39Z",
+            "timestamp": "2026-12-26T15:18:31Z",
             "service_tier": "on_demand"
           },
-          "provider_response_id": "chatcmpl-dc4e7a4c-6b9b-4d79-9f27-1181c3285fd6",
+          "provider_response_id": "chatcmpl-ee7c3156-02d5-4d8b-8d88-799fdc391aa9",
           "finish_reason": "tool_call",
           "run_id": null,
           "conversation_id": null,
