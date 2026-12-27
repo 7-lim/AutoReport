@@ -10,6 +10,9 @@ semantique, creees par l'equipe Power BI (voir `docs/powerbi_setup.md`). Un visu
 reference une mesure par son **nom d'affichage** (`Taux de resiliation`), jamais par
 sa cle (`taux_resiliation`). La definition DAX de chaque concept est dans le
 dictionnaire (`definition_dax`) ; ce skill en donne les modeles.
+L'agent des mesures (`--mesures`, `agents/mesures.py`) suit ces modeles pour proposer
+le DAX d'un KPI absent du dictionnaire, dans `<Nom>.mesures_proposees.md`, a relire
+avant creation dans le modele.
 
 ## Modeles utilises par le dictionnaire
 

@@ -118,6 +118,28 @@ Mode modification (`python -m generator --modifier <Nom>.Report "<demande>"`,
   le même dossier, et la trace commence par la section « Modifications »
   (`decrire_modifications`).
 
+Agent des mesures (`--mesures`, mode agent, `agents/mesures.py`), après le rapport :
+
+- un appel LLM (sortie structurée `PropositionsMesures`) reçoit le besoin, les mesures
+  déjà dans le rapport, et le dictionnaire : colonnes de la table avec leurs valeurs
+  stockées, mesures existantes avec leur DAX. Il propose 0 à 3 mesures pour les notions
+  qu'aucune mesure ne couvre ;
+- contrôles déterministes (`verifier_proposition`) : clé et nom nouveaux, pas d'axe
+  d'analyse dans le nom (« par contrat »), colonnes qualifiées et connues, mesures
+  citées par leur nom d'affichage, valeurs comparées parmi les valeurs stockées,
+  syntaxe minimale, pas de `DEFINE`/`EVALUATE`, pas de copie d'une mesure existante ;
+- validation optionnelle sur le modèle (`--modele-desktop`,
+  `generator/mcp_powerbi.py`) : le serveur MCP Power BI Modeling, lancé en
+  `--readonly`, liste les instances locales de Power BI Desktop, s'y connecte et
+  valide `DEFINE MEASURE … EVALUATE ROW(…)` par l'opération `Validate`, qui n'exécute
+  rien. Python seul appelle ces trois opérations (liste blanche) ;
+- une erreur (contrôle ou modèle) renvoie toutes les propositions et leurs erreurs au
+  LLM, dans le budget `AUTOREPORT_MAX_APPELS_MESURES` (3), séparé du budget principal ;
+- les propositions vont dans `<Nom>.mesures_proposees.md` et dans la section
+  « Mesures proposées » de la trace. Elles ne sont jamais utilisées par le rapport :
+  le dictionnaire reste la source de vérité, l'équipe Power BI les crée après
+  relecture puis les ajoute au dictionnaire.
+
 ### Étape 3 : réconcilier les noms
 
 Le LLM travaille avec des clés canoniques comme `taux_resiliation` ou `contrat`.
@@ -148,7 +170,7 @@ la trace, à ajouter à la main, avec la raison.
 | `data_dictionary/` | Dictionnaire métier utilisé comme contrat d'extraction. |
 | `dictionary_builder/` | Construction et contrôle de dictionnaires depuis TMDL ou CSV. |
 | `nlu/` | Compréhension du langage naturel, validation et réconciliation. |
-| `agents/` | Mode agent : orchestrateur, Concepteur (outils) et Critique. |
+| `agents/` | Mode agent : orchestrateur, Analyste, Concepteur (outils), Critique, agent des mesures. |
 | `skills/` | Registre des skills : un dossier par type de visuel (`SKILL.md`, `template.json`, `tool.py`). |
 | `generator/` | Assemblage des pages, visuels et métadonnées PBIR. |
 | `scripts/` | Conversion, validation, scoring et vérifications de bout en bout. |
@@ -203,6 +225,8 @@ artefacts applicatifs à versionner. Le fichier `.env` ne doit jamais être comm
 - `generator/lecture.py` relit un dossier `<Nom>.Report/` en `RapportSpec`.
 - `generator/modification.py` : mode modification (`modifier_rapport`, sauvegarde,
   section « Modifications » de la trace).
+- `generator/mcp_powerbi.py` : validation DAX par le serveur MCP Power BI Modeling
+  (lecture seule, liste blanche, licence jamais acceptée par le code).
 - `generator/pbir.py` enveloppe la validation des schémas PBIR Microsoft.
 - `generator/assets/` contient le thème Power BI réutilisé par les rapports.
 
@@ -243,6 +267,9 @@ python -m generator --fixture 1 --sortie out/ --mode agent
 # Modification d'un rapport généré (ancienne version dans <Nom>.Report.bak/)
 python -m generator --modifier out/churn_contrat.Report "transforme le bar chart en line chart"
 
+# Mesures manquantes proposées en DAX (validées sur Power BI Desktop si ouvert)
+python -m generator "Part des contrats mensuels par mode de paiement" --sortie out/ --mode agent --mesures --modele-desktop auto
+
 # Construction d'un dictionnaire depuis des CSV
 python -m dictionary_builder --csv clients=data/telecom_clients.csv `
   --csv usage=data/telecom_usage.csv --sortie out/ --nom telecom
@@ -263,6 +290,9 @@ Pour ouvrir le résultat, placer `<Nom>.Report/` à côté de
 - Le mode modification régénère tout le dossier : les positions retouchées à la main
   dans Power BI Desktop sont recalculées, et un visuel d'un type non géré est perdu
   (la commande s'arrête, sauf `--forcer`).
+- L'agent des mesures ne connaît qu'une table (`modele_semantique.table` du
+  dictionnaire) ; la validation sur le modèle n'a pas encore été essayée sur un vrai
+  Power BI Desktop (format des réponses du serveur MCP lu de façon tolérante).
 - Le modèle sémantique et ses connexions sont préparés manuellement dans Power BI.
 - La publication Power BI Service est hors périmètre de la licence actuelle.
 - Les schémas PBIR évoluent encore ; la validation et l'ouverture dans Power BI

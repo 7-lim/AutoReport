@@ -19,6 +19,8 @@ Pour comprendre le flux, les dossiers et le rôle des fichiers, voir
 | Boucle d'auto-correction de la spec (`nlu/correction.py`, `--corriger`) | fait |
 | Mode agent : Concepteur + Critique (`agents/`, `--mode agent`) | fait |
 | Mode modification d'un rapport existant (`--modifier`, `generator/lecture.py`) | fait |
+| Agent des mesures : DAX proposé pour les KPI absents du dictionnaire (`--mesures`, `agents/mesures.py`) | fait |
+| Validation de ce DAX sur le modèle ouvert dans Power BI Desktop (serveur MCP, `--modele-desktop`) | fait, non testé sur un vrai Desktop |
 | Réconciliation concept ↔ nom de colonne réel (`nlu/binding.py`) | fait |
 | Templates PBIR + génération du dossier `<Nom>.Report/` (`generator/`) | fait |
 | Conformité aux schémas PBIR Microsoft (`scripts/valider_pbir.py`) | vérifiée |
@@ -122,6 +124,37 @@ dictionnaire, filtre manuel de l'ancienne trace) arrête la commande, car la
 régénération le perdrait ; `--forcer` continue sans ces éléments et les liste dans la
 trace. Les positions des visuels sont recalculées par `mise_en_page`.
 
+### Proposer les mesures manquantes
+
+Quand le besoin demande un KPI que le dictionnaire n'a pas (« part des contrats
+mensuels », « taux d'adoption de la fibre »), `--mesures` fait écrire son DAX par
+l'agent des mesures, après le rapport. Les propositions vont dans
+`<Nom>.mesures_proposees.md`, à relire par l'équipe Power BI : elles ne sont jamais
+utilisées par le rapport ni créées dans le modèle. Chaque proposition passe d'abord des
+contrôles gratuits (colonnes et mesures du dictionnaire, valeurs stockées, `DIVIDE`
+pour un taux, pas d'axe d'analyse déguisé en mesure, pas de doublon d'une mesure
+existante) ; une erreur déclenche une correction. Budget à part :
+`AUTOREPORT_MAX_APPELS_MESURES` (3 par défaut, en général 1 appel).
+
+```bash
+python -m generator "Part des contrats mensuels selon le mode de paiement" --sortie out/ --mode agent --mesures
+python -m generator --fixture 1 --sortie out/ --mode agent --mesures --modele-desktop telco
+```
+
+`--modele-desktop <nom du fichier ouvert>` (ou `auto`) valide en plus le DAX sur le
+modèle ouvert dans Power BI Desktop, par le serveur MCP Power BI Modeling de Microsoft
+(`@microsoft/powerbi-modeling-mcp`, Node.js requis, Windows) :
+
+- le serveur tourne toujours en `--readonly` ; Python n'appelle que trois opérations
+  (lister les instances locales, s'y connecter, valider une requête) et le LLM ne voit
+  pas ses outils ;
+- l'opération `Validate` analyse la requête sans l'exécuter : aucune donnée ne revient,
+  seul le message d'erreur est renvoyé au LLM pour correction ;
+- la licence du serveur (https://go.microsoft.com/fwlink/?LinkId=2381247) est à lire et
+  à accepter **vous-même** (`PBI_MODELING_MCP_ACCEPT_EULA=true` dans `.env`) ;
+  AutoReport ne l'accepte jamais à votre place. Sans elle, sans Node.js ou sans Desktop
+  ouvert, les propositions sont simplement marquées « non validée sur le modèle ».
+
 Pour un modèle différent, fournir son dictionnaire et son nom PBIP :
 
 ```powershell
@@ -189,6 +222,8 @@ pytest -m live         # + score de pertinence sur 10 vrais appels (clés requis
 python scripts/evaluer_agent.py --mode pipeline   # évaluation sur les 10 besoins, rejouée sans réseau
 python scripts/evaluer_agent.py --mode agent      # idem pour le mode agent
 python scripts/evaluer_agent.py --mode modification   # 6 demandes de modification, rejouées
+python scripts/evaluer_agent.py --mode mesures        # agent des mesures, 5 cas rejoués
+AUTOREPORT_TEST_MCP_DESKTOP=auto pytest -m mcp_powerbi   # DAX validé sur un vrai Power BI Desktop
 pytest -m live tests/test_agents_live.py          # un run agent réel (besoin 1, ~5 appels Groq)
 PBIR_SCHEMA_VALIDATION=1 pytest -m pbir_schema   # conformité PBIR (réseau + jsonschema)
 ```
@@ -215,7 +250,9 @@ skills et le générateur restent génériques.
   `template.json`, `tool.py`). Ajouter un type = un dossier + une valeur de
   `TypeVisuel` (voir `skills/README.md`).
 - Le pipeline **ne télécharge aucune donnée** et **ne gère aucune connexion** : le
-  modèle sémantique est ouvert manuellement dans Power BI Desktop.
+  modèle sémantique est ouvert manuellement dans Power BI Desktop. Seule exception, sur
+  demande (`--modele-desktop`) : une connexion locale, en lecture seule, au modèle déjà
+  ouvert, pour valider du DAX sans lire de données.
 
 ## Démo multi-table TelecomChurn
 

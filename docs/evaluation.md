@@ -286,6 +286,37 @@ renommage). Enregistré le 2026-12-27 sur Groq `openai/gpt-oss-120b`
   (générer puis relire redonne les mêmes visuels, dans le même ordre, et les mêmes
   filtres).
 
+## Phase 7 : agent des mesures
+
+`python scripts/evaluer_agent.py --mode mesures` rejoue l'agent des mesures seul
+(`agents/mesures.py`, sans rapport ni validation sur un modèle) sur 5 cas
+(`tests/fixtures/mesures/`). Quatre demandent un KPI absent du dictionnaire ; le
+cinquième est déjà couvert par des mesures existantes et ne doit rien proposer.
+Enregistré le 2026-12-27 sur Groq `openai/gpt-oss-120b`
+(`tests/enregistrements/mesures/`).
+
+| # | Cas | Mesure proposée | Contrôles | Colonnes attendues | Appels |
+| --- | --- | --- | --- | --- | --- |
+| 01 | part des contrats mensuels | `DIVIDE(CALCULATE(COUNTROWS('Clients'), 'Clients'[contrat] = "Mensuel"), [Nombre de clients])` | oui | oui | 1 |
+| 02 | taux d'adoption de la fibre | `DIVIDE(CALCULATE(COUNTROWS('Clients'), 'Clients'[service_internet] = "Fibre optique"), COUNTROWS('Clients'))` | oui | oui | 1 |
+| 03 | taux d'abonnés au support technique | `DIVIDE(CALCULATE(COUNTROWS('Clients'), 'Clients'[support_technique] = "Oui"), COUNTROWS('Clients'))` | oui | oui | 1 |
+| 04 | revenu mensuel récurrent | `SUM('Clients'[charges_mensuelles])` | oui | oui | 2 |
+| 05 | déjà couvert (taux de résiliation, revenu moyen) | aucune | — | — | 2 |
+| | **Total** | **5/5 attendus** | 4/4 | 4/4 | 7 |
+
+- 04 : la première proposition s'appelait `total_charges_mensuelles_par_internet`.
+  Le contrôle « axe dans le nom » l'a refusée, et la correction l'a renommée
+  `total_charges_mensuelles`.
+- 05 : la première réponse proposait « taux de résiliation par contrat » et « revenu
+  mensuel moyen par contrat », des copies des mesures existantes découpées par un
+  axe. Le même contrôle les a refusées, et la correction n'a rien proposé.
+- Un premier enregistrement, avant ce contrôle et la consigne correspondante, donnait
+  4/5 (05 en échec). Ces 5 appels ont été remplacés.
+- Validation sur un vrai Power BI Desktop : non faite. Le serveur MCP a été lancé
+  (version 1.0.2, 22 outils listés) ; sans licence acceptée, il refuse tout appel
+  d'outil et l'agent marque ses propositions « non validée sur le modèle ». Le test
+  `pytest -m mcp_powerbi` reste à lancer avec Desktop ouvert.
+
 ## Historique : mesures Gemini (août 2026)
 
 Avant le harnais, l'ancien script `score_extraction.py` (10 appels réels, remplacé
