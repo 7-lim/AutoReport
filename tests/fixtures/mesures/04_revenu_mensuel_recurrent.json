@@ -1,0 +1,9 @@
+{
+  "id": 4,
+  "nom": "revenu_mensuel_recurrent",
+  "description_metier": "Montant total des charges mensuelles facturées chaque mois (revenu mensuel récurrent) par type de connexion internet.",
+  "colonnes_attendues": [
+    "charges_mensuelles"
+  ],
+  "aucune_attendue": false
+}

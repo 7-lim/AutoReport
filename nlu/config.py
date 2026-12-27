@@ -67,6 +67,13 @@ DEFAULT_DELAI_S = 90.0
 # Budget d'appels LLM d'une execution (invariant 6 de CLAUDE.md).
 DEFAULT_MAX_APPELS = 10
 
+# Budget separe de l'agent des mesures (--mesures) : une proposition, deux corrections.
+DEFAULT_MAX_APPELS_MESURES = 3
+
+# Serveur MCP Power BI Modeling (validation DAX, --modele-desktop). Version figee ;
+# --readonly est toujours impose par generator/mcp_powerbi.py.
+DEFAULT_MCP_POWERBI = "npx -y @microsoft/powerbi-modeling-mcp@1.0.2 --start --readonly"
+
 
 def normaliser_modele(nom: str) -> str:
     """`fournisseur:modele` canonique. Un nom sans prefixe est un modele Gemini."""
@@ -95,6 +102,9 @@ class Settings:
     tentatives: int = DEFAULT_TENTATIVES
     delai_s: float = DEFAULT_DELAI_S
     max_appels: int = DEFAULT_MAX_APPELS
+    max_appels_mesures: int = DEFAULT_MAX_APPELS_MESURES
+    #: commande du serveur MCP Power BI Modeling
+    mcp_powerbi: str = DEFAULT_MCP_POWERBI
 
     @property
     def modeles(self) -> tuple[str, ...]:
@@ -156,6 +166,8 @@ def load_settings() -> Settings:
     - AUTOREPORT_TENTATIVES (alias : GEMINI_TENTATIVES) : passages sur la chaine (defaut 2).
     - AUTOREPORT_DELAI_S : delai maximal d'une requete (defaut 90 s).
     - AUTOREPORT_MAX_APPELS : budget d'appels LLM d'une execution (defaut 10).
+    - AUTOREPORT_MAX_APPELS_MESURES : budget de l'agent des mesures (defaut 3).
+    - AUTOREPORT_MCP_POWERBI : commande du serveur MCP Power BI Modeling.
 
     GEMINI_MODEL n'est plus lu : AUTOREPORT_MODELE le remplace.
     """
@@ -189,4 +201,7 @@ def load_settings() -> Settings:
         tentatives=entier(_env("AUTOREPORT_TENTATIVES", "GEMINI_TENTATIVES"), DEFAULT_TENTATIVES),
         delai_s=delai if delai > 0 else DEFAULT_DELAI_S,
         max_appels=entier(_env("AUTOREPORT_MAX_APPELS"), DEFAULT_MAX_APPELS),
+        max_appels_mesures=entier(_env("AUTOREPORT_MAX_APPELS_MESURES"),
+                                  DEFAULT_MAX_APPELS_MESURES),
+        mcp_powerbi=_env("AUTOREPORT_MCP_POWERBI") or DEFAULT_MCP_POWERBI,
     )

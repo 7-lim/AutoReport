@@ -21,7 +21,11 @@ Un mode = une fonction de EXECUTEURS : `pipeline` (une extraction),
 Phase 2). `modification` (Phase 6) a ses propres cas, tests/fixtures/modifications/ :
 un rapport de depart, une demande, la spec attendue ; il mesure en plus si la
 modification est appliquee et si le reste est inchange (enregistrements dans
-tests/enregistrements/modifications/).
+tests/enregistrements/modifications/). `mesures` (Phase 7) evalue l'agent des
+mesures seul sur tests/fixtures/mesures/ : une mesure proposee quand le
+dictionnaire ne couvre pas le besoin (controles du dictionnaire passes, colonnes
+attendues utilisees), aucune sinon (enregistrements dans
+tests/enregistrements/mesures/).
 """
 
 from __future__ import annotations
@@ -55,14 +59,18 @@ from nlu.dictionary import DataDictionary, load_dictionary  # noqa: E402
 from nlu.schema import RapportSpec  # noqa: E402
 from nlu.validation import valider_spec  # noqa: E402
 
-MODES = ("pipeline", "correction", "agent", "modification")
+MODES = ("pipeline", "correction", "agent", "modification", "mesures")
 MODE_MODIFICATION = "modification"
+MODE_MESURES = "mesures"
 PHASE_DES_MODES: dict[str, str] = {}
 DOSSIER_ENREGISTREMENTS = RACINE / "tests" / "enregistrements"
 CHAMPS_MODELE_DEFAUT = FIXTURES_DIR / "champs_modele_telco.txt"
 #: cas du mode modification, et sous-dossier de leurs enregistrements
 DOSSIER_MODIFICATIONS = FIXTURES_DIR / "modifications"
 SOUS_DOSSIER_MODIFICATIONS = "modifications"
+#: cas du mode mesures, et sous-dossier de leurs enregistrements
+DOSSIER_MESURES = FIXTURES_DIR / "mesures"
+SOUS_DOSSIER_MESURES = "mesures"
 #: 2 : reponses d'agent (appels d'outils) gardees en entier dans `message`
 FORMAT_FICHE = 2
 PLAFOND_APPELS_REELS = 15
@@ -380,10 +388,13 @@ def reglages_rejeu(settings: Settings | None = None) -> Settings:
 class ResultatMode:
     """Ce qu'un mode renvoie au harnais."""
 
-    spec: RapportSpec
+    #: None pour le mode mesures (pas de rapport)
+    spec: RapportSpec | None
     tours_correction: int = 0
     #: lignes ajoutees aux Details du tableau (tours de correction...)
     notes: list[str] = field(default_factory=list)
+    #: mode mesures : resultat de l'agent des mesures
+    mesures: Any = None
 
 
 #: (besoin, dictionnaire, reglages, champs reels du modele) -> resultat
@@ -466,19 +477,42 @@ def executer_modification(
     return ResultatMode(spec=res.spec, tours_correction=res.tours_correction, notes=notes)
 
 
+def executer_mesures(
+    fixture: dict, dico: DataDictionary, settings: Settings, champs: list[str] | None
+) -> ResultatMode:
+    """Mode mesures (Phase 7) : l'agent des mesures seul sur le besoin, avec son
+    budget (AUTOREPORT_MAX_APPELS_MESURES), sans validation sur un modele."""
+    from agents.mesures import proposer_mesures
+
+    session = llm.SessionLLM(max_appels=settings.max_appels_mesures)
+    res = proposer_mesures(fixture["description_metier"], dico, settings=settings,
+                           session=session)
+    notes = [f"mesures : {etape} : {bilan}" for etape, bilan in res.evenements]
+    for m in res.mesures:
+        p = m.proposition
+        notes.append(f"mesures : {p.cle} ({m.statut}) = {' '.join(p.expression_dax.split())}")
+        notes += [f"mesures : {p.cle} : erreur : {e}" for e in m.erreurs]
+    if res.erreur_llm:
+        notes.append(f"mesures : erreur LLM : {res.erreur_llm.splitlines()[0]}")
+    return ResultatMode(spec=None, tours_correction=max(0, len(res.modeles) - 1), notes=notes,
+                        mesures=res)
+
+
 EXECUTEURS: dict[str, Executeur] = {
     "pipeline": executer_pipeline,
     "correction": executer_correction,
     "agent": executer_agent_mode,
 }
-#: modes evaluables : EXECUTEURS (un besoin) et le mode modification (un cas)
-MODES_DISPONIBLES = (*EXECUTEURS, MODE_MODIFICATION)
+#: modes evaluables : EXECUTEURS (un besoin), modification et mesures (leurs cas)
+MODES_DISPONIBLES = (*EXECUTEURS, MODE_MODIFICATION, MODE_MESURES)
 
 
 def _executer(mode: str, fixture: dict, dico: DataDictionary, settings: Settings,
               champs: list[str] | None) -> ResultatMode:
     if mode == MODE_MODIFICATION:
         return executer_modification(fixture, dico, settings, champs)
+    if mode == MODE_MESURES:
+        return executer_mesures(fixture, dico, settings, champs)
     return EXECUTEURS[mode](fixture["description_metier"], dico, settings, champs)
 
 
@@ -512,6 +546,13 @@ class LigneEvaluation:
     #: mode modification : la demande est appliquee / le reste est inchange
     modification_ok: bool | None = None
     reste_ok: bool | None = None
+    #: mode mesures : propositions, retenues ; attendu (proposition ou aucune),
+    #: controles passes, colonnes attendues utilisees
+    mesures_proposees: int | None = None
+    mesures_retenues: int | None = None
+    mesures_attendu_ok: bool | None = None
+    mesures_controles_ok: bool | None = None
+    mesures_colonnes_ok: bool | None = None
 
 
 def jaccard(a: set[str], b: set[str]) -> float:
@@ -672,6 +713,29 @@ def verifier_resultat(
     ligne.pbir_ok, ligne.pbir_detail = valideur_pbir(rapport.dossier)
 
 
+def verifier_mesures(ligne: LigneEvaluation, resultat: ResultatMode, fixture: dict) -> None:
+    """Mode mesures : une proposition retenue quand il en faut une (controles passes,
+    colonnes attendues utilisees), aucune proposition sinon."""
+    from agents.mesures import colonnes_utilisees
+
+    res = resultat.mesures
+    retenues = res.retenues
+    ligne.mesures_proposees = len(res.mesures)
+    ligne.mesures_retenues = len(retenues)
+    if fixture.get("aucune_attendue"):
+        ligne.mesures_attendu_ok = not res.mesures
+        if res.mesures:
+            ligne.ecarts.append("aucune mesure attendue : le dictionnaire couvre le besoin")
+        return
+    ligne.mesures_attendu_ok = bool(retenues)
+    ligne.mesures_controles_ok = bool(res.mesures) and len(retenues) == len(res.mesures)
+    utilisees = {c for m in retenues for c in colonnes_utilisees(m.proposition.expression_dax)}
+    attendues = set(fixture.get("colonnes_attendues", []))
+    ligne.mesures_colonnes_ok = bool(retenues) and attendues <= utilisees
+    if not ligne.mesures_colonnes_ok:
+        ligne.ecarts.append(f"colonnes attendues={sorted(attendues)} utilisees={sorted(utilisees)}")
+
+
 def charger_fixtures_metier(
     ids: list[int] | None = None, *, dossier: Path = FIXTURES_DIR
 ) -> list[tuple[Path, dict]]:
@@ -694,6 +758,8 @@ def charger_fixtures(mode: str, ids: list[int] | None = None) -> list[tuple[Path
     """Cas du mode : besoins de reference, ou cas de modification."""
     if mode == MODE_MODIFICATION:
         return charger_fixtures_metier(ids, dossier=DOSSIER_MODIFICATIONS)
+    if mode == MODE_MESURES:
+        return charger_fixtures_metier(ids, dossier=DOSSIER_MESURES)
     return charger_fixtures_metier(ids)
 
 
@@ -719,6 +785,8 @@ def evaluer(
         )
     if mode == MODE_MODIFICATION:
         dossier_enregistrements = dossier_enregistrements / SOUS_DOSSIER_MODIFICATIONS
+    elif mode == MODE_MESURES:
+        dossier_enregistrements = dossier_enregistrements / SOUS_DOSSIER_MESURES
     if settings is None:
         settings = load_settings() if enregistrer else reglages_rejeu()
     if enregistrer and not settings.peut_appeler_llm:
@@ -738,13 +806,15 @@ def evaluer(
         )
         if enregistreur.modifiee:
             sauvegarder_fiche(fiche, chemin_fiche(dossier_enregistrements, chemin))
-        if resultat is not None:
+        if resultat is not None and mode == MODE_MESURES:
+            verifier_mesures(ligne, resultat, fixture)
+        elif resultat is not None:
             verifier_resultat(
                 ligne, resultat, fixture, dico=dico, champs=champs,
                 dossier_rapports=dossier_rapports, valideur_pbir=valideur_pbir,
             )
         lignes.append(ligne)
-        afficher(_resume_console(i, len(fixtures), ligne))
+        afficher(_resume_console(i, len(fixtures), ligne, mode))
     return lignes
 
 
@@ -777,14 +847,58 @@ def _pertinence_txt(p: tuple[float, ...] | None) -> str:
     return " / ".join(f"{x:.2f}" for x in p) if p else "—"
 
 
-def _resume_console(i: int, n: int, ligne: LigneEvaluation) -> str:
+def _resume_console(i: int, n: int, ligne: LigneEvaluation, mode: str = "") -> str:
     reels = f" (dont {ligne.appels_reels} réel(s))" if ligne.appels_reels else ""
     incidents = f"  {len(ligne.incidents)} incident(s) API" if ligne.incidents else ""
+    if mode == MODE_MESURES:
+        return (
+            f"[{i:2d}/{n}] {ligne.nom:<38} {_cellule_mesures(ligne):<22} "
+            f"attendu {_oui_non(ligne.mesures_attendu_ok):<3}  controles "
+            f"{_oui_non(ligne.mesures_controles_ok):<3}  colonnes {_oui_non(ligne.mesures_colonnes_ok):<3}  "
+            f"appels {ligne.appels_llm}{reels}  {ligne.temps_s:.1f} s{incidents}"
+        )
     return (
         f"[{i:2d}/{n}] {ligne.nom:<38} spec {_cellule_spec(ligne):<19} "
         f"binding {_oui_non(ligne.binding_ok):<3}  PBIR {_cellule_pbir(ligne):<3}  "
         f"appels {ligne.appels_llm}{reels}  {ligne.temps_s:.1f} s{incidents}"
     )
+
+
+def _cellule_mesures(ligne: LigneEvaluation) -> str:
+    if ligne.statut != STATUT_OK or ligne.mesures_proposees is None:
+        return _cellule_spec(ligne)
+    return f"{ligne.mesures_proposees} proposée(s), {ligne.mesures_retenues} retenue(s)"
+
+
+def _tableau_mesures(lignes: list[LigneEvaluation]) -> list[str]:
+    """Tableau du mode mesures."""
+    entete = ("#", "Besoin", "Propositions", "Attendu", "Contrôles du dictionnaire",
+              "Colonnes attendues", "Corrections", "Appels LLM", "Temps (s)")
+    L = ["| " + " | ".join(entete) + " |", "|" + "|".join("---" for _ in entete) + "|"]
+    for l in lignes:
+        L.append("| " + " | ".join([
+            f"{l.id:02d}", l.nom, _cellule_mesures(l), _oui_non(l.mesures_attendu_ok),
+            _oui_non(l.mesures_controles_ok), _oui_non(l.mesures_colonnes_ok),
+            "—" if l.tours_correction is None else str(l.tours_correction),
+            str(l.appels_llm), f"{l.temps_s:.1f}",
+        ]) + " |")
+    L.append("| " + " | ".join([
+        "", "**Total**", str(sum(l.mesures_proposees or 0 for l in lignes)),
+        f"**{_total_oui(lignes, 'mesures_attendu_ok')}**",
+        _total_oui(lignes, "mesures_controles_ok"), _total_oui(lignes, "mesures_colonnes_ok"),
+        str(sum(l.tours_correction or 0 for l in lignes)),
+        str(sum(l.appels_llm for l in lignes)), f"{sum(l.temps_s for l in lignes):.1f}",
+    ]) + " |")
+    L.append("")
+    L.append("- *Attendu* : au moins une mesure retenue quand le dictionnaire ne couvre pas "
+             "le besoin ; aucune proposition quand il le couvre.")
+    L.append("- *Contrôles du dictionnaire* : toutes les propositions passent les contrôles "
+             "déterministes (colonnes et mesures connues, valeurs stockées, syntaxe).")
+    L.append("- *Colonnes attendues* : les mesures retenues utilisent les colonnes du cas.")
+    L.append("- *Corrections* : appels de correction après la première proposition. "
+             "Pas de validation sur un modèle Power BI ici (voir `pytest -m mcp_powerbi`).")
+    L.append("")
+    return L
 
 
 def _relatif(chemin: Path) -> str:
@@ -864,6 +978,10 @@ def rendre_markdown(
         L.append(f"- **{non_evalues} besoin(s) non évalué(s)** (voir Détails)")
     L.append("")
 
+    if mode == MODE_MESURES:
+        L.extend(_tableau_mesures(lignes))
+        return _details(L, lignes)
+
     entete = ("#", "Besoin", "Spec valide", "Binding OK", "Schéma PBIR OK",
               "Tours de correction", "Appels LLM", "Pertinence KPI / dim / visuel", "Temps (s)")
     modification = mode == MODE_MODIFICATION
@@ -912,7 +1030,10 @@ def rendre_markdown(
             "rien d'autre n'est apparu (titres comparés seulement si la demande porte dessus)."
         )
     L.append("")
+    return _details(L, lignes)
 
+
+def _details(L: list[str], lignes: list[LigneEvaluation]) -> str:
     L.append("## Détails")
     L.append("")
     details = False
@@ -1046,6 +1167,12 @@ def main(argv: list[str] | None = None) -> int:
         encoding="utf-8",
     )
     faites = evaluees(lignes)
+    if args.mode == MODE_MESURES:
+        print(f"\nAttendu : {_total_oui(lignes, 'mesures_attendu_ok')}"
+              f" — appels LLM : {sum(l.appels_llm for l in lignes)}"
+              f" (dont réels : {sum(l.appels_reels for l in lignes)})")
+        print(f"Tableau : {tableau}")
+        return 0 if len(faites) == len(lignes) else 1
     print(f"\nSpecs valides : {sum(1 for l in faites if l.spec_valide)}/{len(faites)}"
           f" — appels LLM : {sum(l.appels_llm for l in lignes)}"
           f" (dont réels : {sum(l.appels_reels for l in lignes)})")

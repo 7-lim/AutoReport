@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "POC : besoin metier en francais -> ebauche de rapport Power BI (PBIR)"
 requires-python = ">=3.11"
 dependencies = [
-    "pydantic-ai-slim[groq,google]>=2.84,<3",
+    "pydantic-ai-slim[groq,google,mcp]>=2.84,<3",
     "google-genai>=2.34,<4",
     "pydantic>=2.6",
     "python-dotenv>=1.0",
@@ -16,10 +16,11 @@ dev = ["pytest>=8.0"]
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]
-addopts = "-m 'not live and not pbir_schema'"
+addopts = "-m 'not live and not pbir_schema and not mcp_powerbi'"
 markers = [
     "live: appelle reellement un LLM (necessite GROQ_API_KEY ou GEMINI_API_KEY)",
     "pbir_schema: valide les fichiers PBIR generes contre les schemas Microsoft (reseau + jsonschema)",
+    "mcp_powerbi: valide du DAX sur un modele ouvert dans Power BI Desktop (serveur MCP, Node.js, licence acceptee)",
 ]
 
 [tool.setuptools]

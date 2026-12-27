@@ -14,6 +14,7 @@ python -m generator --fixture 1 --sortie out/
 python -m generator "Taux de résiliation par type de contrat" --sortie out/ --nom "Churn contrat"
 python -m generator --fixture 2 --sortie out/ --modele Telco --champs-modele data/telco_churn_fr.csv
 python -m generator --modifier out/churn_contrat.Report "transforme le bar chart en line chart"
+python -m generator "Part des contrats mensuels par mode de paiement" --sortie out/ --mode agent --mesures --modele-desktop auto
 ```
 
 Puis : placer `out/<Nom>.Report/` à côté de `<modèle>.SemanticModel/`, et ouvrir
@@ -47,6 +48,7 @@ Puis : placer `out/<Nom>.Report/` à côté de `<modèle>.SemanticModel/`, et ou
 | `build.py` | orchestration : `generer_rapport()`, `generer_depuis_besoin()`, trace |
 | `lecture.py` | `lire_rapport()` : dossier `<Nom>.Report/` -> `RapportSpec` (rôles `ROLES` des skills) |
 | `modification.py` | `modifier_rapport()` : relecture, agents, sauvegarde `.bak`, section « Modifications » |
+| `mcp_powerbi.py` | Validation DAX de l'agent des mesures sur Power BI Desktop (serveur MCP en lecture seule, opération `Validate`) |
 
 ## Résolution des noms
 

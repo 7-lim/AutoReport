@@ -8,6 +8,8 @@ Exemples :
     python -m generator "Taux de resiliation par type de contrat" --sortie out/ --mode agent
     python -m generator --fixture 3 --sortie out/ --mode agent --sans-questions
     python -m generator --modifier out/churn_contrat.Report "transforme le bar chart en line chart"
+    python -m generator "Part des contrats mensuels par mode de paiement" --sortie out/ --mode agent --mesures
+    python -m generator --fixture 1 --sortie out/ --mode agent --mesures --modele-desktop telco
 """
 
 from __future__ import annotations
@@ -98,7 +100,22 @@ def main(argv: list[str] | None = None) -> int:
         help="Mode agent : pas de revue LLM du Critique (un appel de moins) ; ses "
         "controles deterministes restent.",
     )
+    p.add_argument(
+        "--mesures", action="store_true",
+        help="Mode agent : l'agent des mesures propose le DAX des notions du besoin "
+        "absentes du dictionnaire, dans <Nom>.mesures_proposees.md (a relire ; jamais "
+        "utilise par le rapport ; budget AUTOREPORT_MAX_APPELS_MESURES a part).",
+    )
+    p.add_argument(
+        "--modele-desktop", metavar="NOM",
+        help="Avec --mesures : valide ce DAX sur le modele ouvert dans Power BI Desktop "
+        "(nom du fichier, ou 'auto' s'il n'y en a qu'un), par le serveur MCP Power BI "
+        "Modeling en lecture seule. Licence a accepter vous-meme "
+        "(PBI_MODELING_MCP_ACCEPT_EULA).",
+    )
     args = p.parse_args(argv)
+    if args.modele_desktop and not args.mesures:
+        p.error("--modele-desktop accompagne --mesures")
     if args.modifier:
         return _modifier(p, args)
     if args.sortie is None:
@@ -107,6 +124,8 @@ def main(argv: list[str] | None = None) -> int:
         p.error("--forcer accompagne --modifier")
     if args.mode == "agent" and args.corriger:
         p.error("--corriger concerne le mode pipeline : le mode agent a sa propre boucle")
+    if args.mesures and args.mode != "agent":
+        p.error("--mesures demande --mode agent")
 
     if args.fixture is not None:
         description = _fixture(args.fixture)
@@ -135,6 +154,8 @@ def main(argv: list[str] | None = None) -> int:
             ),
             demander=_demander(args),
             revue_llm=not args.sans_revue_llm,
+            mesures=args.mesures,
+            valideur_dax=_valideur_dax(args, dico),
         )
     except GenerationError as exc:
         print(f"ERREUR : {exc}", file=sys.stderr)
@@ -149,6 +170,7 @@ def _modifier(p: argparse.ArgumentParser, args: argparse.Namespace) -> int:
     incompatibles = [nom for nom, actif in (
         ("--fixture", args.fixture is not None), ("--sortie", args.sortie), ("--nom", args.nom),
         ("--corriger", args.corriger), ("--mode", args.mode != "pipeline"),
+        ("--mesures", args.mesures),
     ) if actif]
     if incompatibles:
         p.error(f"--modifier : {', '.join(incompatibles)} sans objet (le rapport garde son "
@@ -175,11 +197,26 @@ def _modifier(p: argparse.ArgumentParser, args: argparse.Namespace) -> int:
     return 0
 
 
+def _valideur_dax(args: argparse.Namespace, dico):
+    """Valideur DAX du modele ouvert dans Power BI Desktop (--modele-desktop)."""
+    if not args.modele_desktop:
+        return None
+    from agents.mesures import table_modele
+    from generator.mcp_powerbi import ValideurDaxDesktop
+    from nlu.config import load_settings
+
+    return ValideurDaxDesktop(table=table_modele(dico or load_dictionary()),
+                              commande=load_settings().mcp_powerbi,
+                              instance=args.modele_desktop)
+
+
 def _afficher(res: RapportGenere, libelle: str) -> None:
     largeur = max(15, len(libelle) + 1)  # "Rapport genere : " comme avant
     print(f"{libelle:<{largeur}}: {res.dossier}")
     print(f"{'Trace':<{largeur}}: {res.trace}")
     print(f"{'Fichiers':<{largeur}}: {len(res.fichiers)}")
+    if res.mesures is not None:
+        print(f"{'Mesures':<{largeur}}: {res.mesures}")
     if res.binding is not None and not res.binding.ok:
         print("Attention : certains champs n'ont pas ete rapproches du modele (voir la trace).")
     print()

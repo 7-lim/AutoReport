@@ -1,0 +1,9 @@
+{
+  "id": 1,
+  "nom": "part_contrats_mensuels",
+  "description_metier": "Quelle part de nos clients est en contrat mensuel, selon le mode de paiement ?",
+  "colonnes_attendues": [
+    "contrat"
+  ],
+  "aucune_attendue": false
+}

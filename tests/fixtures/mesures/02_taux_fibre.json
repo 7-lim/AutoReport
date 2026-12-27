@@ -1,0 +1,9 @@
+{
+  "id": 2,
+  "nom": "taux_fibre",
+  "description_metier": "Suivre le taux d'adoption de la fibre optique selon la tranche d'ancienneté des clients.",
+  "colonnes_attendues": [
+    "service_internet"
+  ],
+  "aucune_attendue": false
+}
