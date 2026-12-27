@@ -50,6 +50,8 @@ class RapportGenere:
     fichiers: list[Path] = field(default_factory=list)
     binding: Binding | None = None
     spec: RapportSpec | None = None
+    #: <Nom>.mesures_proposees.md (mode agent avec --mesures, s'il y a des propositions)
+    mesures: Path | None = None
 
 
 def _val(x) -> str:
@@ -197,6 +199,8 @@ def generer_depuis_besoin(
     valideur_pbir: Valideur | None = None,
     demander: Any = None,
     revue_llm: bool = True,
+    mesures: bool = False,
+    valideur_dax: Any = None,
 ) -> RapportGenere:
     """Chaine complete : besoin metier FR -> extraction -> validation -> rapport PBIR.
 
@@ -205,6 +209,9 @@ def generer_depuis_besoin(
     boucles Concepteur -> Critique et `valideur_pbir` sert a la Critique ;
     `demander` pose les questions de l'Analyste (sinon : hypotheses explicites) ;
     `revue_llm` : revue LLM du Critique apres ses controles deterministes.
+    `mesures` (mode agent) : l'agent des mesures propose le DAX des notions absentes
+    du dictionnaire, dans <Nom>.mesures_proposees.md ; `valideur_dax` les valide sur
+    le modele (generator.mcp_powerbi.ValideurDaxDesktop).
     `corriger` (mode pipeline) : boucle d'auto-correction (le LLM corrige sa spec
     tant qu'elle a des erreurs ou des dimensions absentes du modele), au plus
     `max_tours` tours.
@@ -215,7 +222,10 @@ def generer_depuis_besoin(
             description, dico=dico, sortie=sortie, nom_rapport=nom_rapport,
             modele_nom=modele_nom, champs_modele=champs_modele, max_boucles=max_tours,
             valideur_pbir=valideur_pbir, demander=demander, revue_llm=revue_llm,
+            mesures=mesures, valideur_dax=valideur_dax,
         )
+    if mesures:
+        raise GenerationError("--mesures demande le mode agent (--mode agent)")
     if mode != "pipeline":
         raise GenerationError(f"mode inconnu : {mode!r} (pipeline ou agent)")
     correction: ResultatCorrection | None = None
@@ -260,28 +270,44 @@ def _generer_par_agent(
     valideur_pbir: Valideur | None,
     demander: Any = None,
     revue_llm: bool = True,
+    mesures: bool = False,
+    valideur_dax: Any = None,
 ) -> RapportGenere:
     from agents import orchestrer, rendre_entete_agent, rendre_trace_agent
+    from agents.mesures import rendre_fichier_propositions
 
     try:
         resultat = orchestrer(
             description, dico=dico, champs_reels=champs_modele, max_boucles=max_boucles,
             valideur_pbir=valideur_pbir, demander=demander, revue=revue_llm,
+            mesures=mesures, valideur_dax=valideur_dax,
         )
     except ExtractionError as exc:  # AgentError comprise
         raise GenerationError(str(exc)) from exc
     if not resultat.critique.validation.ok:
         raise GenerationError(f"Spec invalide. {resultat.message_echec()}")
-    return generer_rapport(
+    nom = nom_rapport or resultat.spec.titre_rapport
+    fichier_mesures = Path(sortie) / f"{slugifier(nom, defaut='rapport')}.mesures_proposees.md"
+    res = generer_rapport(
         resultat.spec,
         dico=dico,
         sortie=sortie,
-        nom_rapport=nom_rapport or resultat.spec.titre_rapport,
+        nom_rapport=nom,
         modele_nom=modele_nom,
         champs_modele=champs_modele,
-        sections_trace=rendre_trace_agent(resultat),
+        sections_trace=rendre_trace_agent(resultat, fichier_mesures=fichier_mesures.name),
         sections_entete=rendre_entete_agent(resultat),
     )
+    # pas de fichier perime d'une execution precedente
+    fichier_mesures.unlink(missing_ok=True)
+    if resultat.mesures is not None and resultat.mesures.mesures:
+        fichier_mesures.write_text(
+            rendre_fichier_propositions(resultat.mesures, besoin=description, dico=dico,
+                                        titre=nom, date_jour=date.today().isoformat()),
+            encoding="utf-8",
+        )
+        res.mesures = fichier_mesures
+    return res
 
 
 def _rendre_trace(
