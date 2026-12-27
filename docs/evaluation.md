@@ -242,6 +242,18 @@ pas changé (rejeu 0.78 / 0.90 / 0.60).
 - Deux modèles dans une même évaluation : les chiffres de 08 à 10 ne sont pas
   strictement comparables à ceux de 01 à 07.
 
+### Suivi (2026-12-27) : budget par défaut à 10 appels
+
+`AUTOREPORT_MAX_APPELS` passe de 8 à 10. Seuls 04 et 07 dépassaient 8 appels ;
+leurs appels manquants ont été enregistrés sur Groq (3 appels réels), les autres
+enregistrements sont inchangés.
+
+- 04 : le correctif de la revue est appliqué (titre « Revenu moyen par type de
+  connexion internet » au lieu de « ARPU… »), 9 appels.
+- 07 : le `bar_chart` sur `nombre_services` devient un `line_chart`, 10 appels. Le
+  score ne bouge pas : 07 garde `nb_clients` en plus et un second `bar_chart`.
+- Total : 10/10 valides, 0.97 / 1.00 / 0.95, 61 appels (58 avant).
+
 ## Phase 6 : mode modification
 
 `python scripts/evaluer_agent.py --mode modification` rejoue 6 demandes de

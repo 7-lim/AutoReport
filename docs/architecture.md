@@ -56,7 +56,7 @@ AI). Elle parcourt la chaine de modèles `AUTOREPORT_MODELE` puis
 `gpt-oss-20b`, puis des modèles Gemini) : un modèle hors quota, saturé ou plus lent que
 `AUTOREPORT_DELAI_S` passe la main au suivant, et un modèle hors quota n'est plus
 sollicité pendant l'exécution. Chaque requête compte dans un budget
-(`AUTOREPORT_MAX_APPELS`, 8 par défaut). Le constructeur de dictionnaire
+(`AUTOREPORT_MAX_APPELS`, 10 par défaut). Le constructeur de dictionnaire
 (`dictionary_builder/llm.py`) passe par la même couche. `nlu/schema.py` décrit cette sortie (`RapportSpec`) : titre,
 KPIs, dimensions, filtres et visualisations. `nlu/validation.py` refuse les clés qui
 n'existent pas dans le dictionnaire.

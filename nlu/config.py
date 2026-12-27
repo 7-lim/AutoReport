@@ -65,7 +65,7 @@ DEFAULT_TENTATIVES = 2
 DEFAULT_DELAI_S = 90.0
 
 # Budget d'appels LLM d'une execution (invariant 6 de CLAUDE.md).
-DEFAULT_MAX_APPELS = 8
+DEFAULT_MAX_APPELS = 10
 
 
 def normaliser_modele(nom: str) -> str:
@@ -155,7 +155,7 @@ def load_settings() -> Settings:
     - AUTOREPORT_REFLEXION (alias : GEMINI_THINKING) : 0 = au plus bas, 'auto' = modele.
     - AUTOREPORT_TENTATIVES (alias : GEMINI_TENTATIVES) : passages sur la chaine (defaut 2).
     - AUTOREPORT_DELAI_S : delai maximal d'une requete (defaut 90 s).
-    - AUTOREPORT_MAX_APPELS : budget d'appels LLM d'une execution (defaut 8).
+    - AUTOREPORT_MAX_APPELS : budget d'appels LLM d'une execution (defaut 10).
 
     GEMINI_MODEL n'est plus lu : AUTOREPORT_MODELE le remplace.
     """

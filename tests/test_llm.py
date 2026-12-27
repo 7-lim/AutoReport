@@ -73,7 +73,7 @@ def test_load_settings_defauts_et_alias(monkeypatch):
     assert s.modeles[0] == "groq:openai/gpt-oss-120b"
     assert any(m.startswith("google:") for m in s.modeles)
     assert s.cles == {"groq": "cle-groq"}
-    assert (s.max_appels, s.delai_s) == (8, 90.0)
+    assert (s.max_appels, s.delai_s) == (10, 90.0)
 
     # alias obsolete : noms nus = modeles Gemini
     monkeypatch.setenv("GEMINI_MODELES_SECOURS", "gemini-x, gemini-y")
