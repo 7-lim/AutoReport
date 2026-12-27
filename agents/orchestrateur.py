@@ -17,9 +17,9 @@ from collections import Counter
 from dataclasses import dataclass, field
 
 from agents import analyste, concepteur
-from agents.critique import ResultatCritique, ValideurPbir, critiquer, revue_llm
+from agents.critique import ResultatCritique, ValideurPbir, critiquer, problemes_connus, revue_llm
 from agents.etat import BoucleCritique, EtatAgent
-from agents.outils import resume_brouillon
+from agents.outils import MAX_VISUELS, resume_brouillon
 from nlu import llm
 from nlu.config import Settings, load_settings
 from nlu.correction import decrire_changements
@@ -29,6 +29,8 @@ from nlu.schema import RapportSpec
 
 AGENT = "orchestrateur"
 MAX_BOUCLES_DEFAUT = 3
+#: mode modification : visuels ajoutables au-dela de ceux du rapport de depart
+MARGE_VISUELS = 2
 #: appels restants requis pour la revue LLM : la revue, puis une boucle de correction
 APPELS_REVUE = 2
 
@@ -93,16 +95,19 @@ class ResultatAgent:
         return "\n".join(lignes)
 
 
-def retour_critique(correctifs: list[str], etat: EtatAgent) -> str:
+def retour_critique(correctifs: list[str], etat: EtatAgent, *, modification: bool = False) -> str:
     """Message du Critique au Concepteur : correctifs concrets + brouillon actuel."""
     lignes = "\n".join(f"- {c}" for c in correctifs)
+    outils_cites = (
+        concepteur.OUTILS_MODIFICATION if modification
+        else "retirer_visuel, ajouter_visuel, ajouter_cartes_kpi, ajouter_filtre, retirer_filtre"
+    )
     return (
         "RETOUR DU CRITIQUE : le rapport doit etre corrige.\n"
         f"{lignes}\n\n"
         "BROUILLON ACTUEL :\n"
         f"{resume_brouillon(etat)}\n\n"
-        "Corrige avec les outils (retirer_visuel, ajouter_visuel, ajouter_cartes_kpi, "
-        "ajouter_filtre, retirer_filtre), puis appelle terminer(titre, reformulation)."
+        f"Corrige avec les outils ({outils_cites}), puis appelle terminer(titre, reformulation)."
     )
 
 
@@ -118,6 +123,7 @@ def orchestrer(
     analyser: bool = True,
     demander: analyste.Demander | None = None,
     revue: bool = True,
+    spec_depart: RapportSpec | None = None,
 ) -> ResultatAgent:
     """Execute l'agent sur un besoin. Leve AgentError si aucune spec n'est produite.
 
@@ -125,6 +131,10 @@ def orchestrer(
     questions a l'utilisateur ; sans lui, chaque ambiguite devient une hypothese.
     `revue` : une revue LLM du Critique quand les controles deterministes passent
     (une fois, s'il reste de quoi appliquer ses correctifs).
+    `spec_depart` : mode modification. `besoin` est alors la modification demandee ;
+    le brouillon part de ce rapport, le Concepteur a l'outil `modifier_visuel` et le
+    Critique ne renvoie que les problemes absents du rapport de depart. L'appelant
+    coupe en general l'Analyste et la revue LLM (`analyser`, `revue`).
     """
     if not besoin or not besoin.strip():
         raise AgentError("Description metier vide.")
@@ -134,8 +144,24 @@ def orchestrer(
     session = session if session is not None else llm.SessionLLM(max_appels=settings.max_appels)
     max_boucles = max(1, max_boucles)
 
+    modification = spec_depart is not None
     etat = EtatAgent(besoin=besoin.strip())
+    connus: set[str] | None = None
+    if spec_depart is not None:
+        etat = etat.model_copy(update={
+            "titre_rapport": spec_depart.titre_rapport,
+            "reformulation": spec_depart.reformulation,
+            "visualisations": list(spec_depart.visualisations),
+            "filtres": list(spec_depart.filtres),
+            "limite_visuels": max(MAX_VISUELS, len(spec_depart.visualisations) + MARGE_VISUELS),
+        })
+        connus = problemes_connus(spec_depart, dico, champs_reels=champs_reels)
+        etat.noter(AGENT, "rapport de depart",
+                   f"{len(spec_depart.visualisations)} visuel(s), {len(spec_depart.filtres)} "
+                   f"filtre(s) ; {len(connus)} probleme(s) deja present(s), non renvoye(s)")
     etapes = "analyste, puis concepteur et critique" if analyser else "concepteur puis critique"
+    if modification:
+        etapes = f"modification : {etapes}"
     etat.noter(AGENT, "plan", f"{etapes}, {max_boucles} boucle(s) au plus, "
                               f"budget {session.max_appels or 'illimite'} appel(s)")
     autres_appels: list[tuple[str, str]] = []
@@ -143,8 +169,11 @@ def orchestrer(
         modele = _analyser(etat, dico, settings, session, demander)
         if modele:
             autres_appels.append(("analyste", modele))
-    agent = concepteur.creer_concepteur()
-    prompt = concepteur.prompt_initial(besoin, analyste.texte_pour_concepteur(etat))
+    agent = concepteur.creer_concepteur(modification)
+    if spec_depart is not None:
+        prompt = concepteur.prompt_modification(besoin, spec_depart)
+    else:
+        prompt = concepteur.prompt_initial(besoin, analyste.texte_pour_concepteur(etat))
     messages: list | None = None
     critique: ResultatCritique | None = None
     arret = ARRET_MAX_BOUCLES
@@ -187,9 +216,11 @@ def orchestrer(
             boucle.changements = decrire_changements(spec_precedente, spec)
 
         critique = critiquer(spec, dico, champs_reels=champs_reels, valideur_pbir=valideur_pbir,
-                             analyse=etat.analyse)
-        etat.noter("critique", " + ".join(critique.controles),
-                   "ok" if critique.ok else f"{len(critique.correctifs)} correctif(s)")
+                             analyse=etat.analyse, connus=connus)
+        bilan = "ok" if critique.ok else f"{len(critique.correctifs)} correctif(s)"
+        if critique.anciens:
+            bilan += f" ; {len(critique.anciens)} probleme(s) deja present(s) ignore(s)"
+        etat.noter("critique", " + ".join(critique.controles), bilan)
         if critique.ok and not revue_faite:
             revue_faite = True
             reste = _appels_restants(session)
@@ -214,7 +245,7 @@ def orchestrer(
             break
         spec_precedente = spec
         if numero < max_boucles:
-            prompt = retour_critique(critique.correctifs, etat)
+            prompt = retour_critique(critique.correctifs, etat, modification=modification)
             etat.noter(AGENT, "renvoi au concepteur", f"{len(critique.correctifs)} correctif(s)")
 
     if arret != ARRET_SUCCES:

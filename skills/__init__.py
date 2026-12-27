@@ -4,7 +4,8 @@ Contenu d'un dossier de skill :
 - `SKILL.md` (obligatoire) : en-tete `name` + `description` (une ligne), puis la
   documentation lue par un agent (`charger_skill`) ;
 - `template.json` + `tool.py` (skills de visuel) : squelette PBIR du visuel et
-  module qui expose `VISUAL_TYPE`, `construire(visualisation, contexte) -> dict` et
+  module qui expose `VISUAL_TYPE`, `ROLES` (roles PBIR -> champs de la spec, pour
+  relire un rapport), `construire(visualisation, contexte) -> dict` et
   `valider(visualisation, dico) -> list[ProblemeValidation]` ;
 - `tool.py` seul (autres skills outilles, ex. `filtres_pbir`) : fonctions propres
   au skill, appelees via `obtenir_skill(nom).outil`.
@@ -110,6 +111,13 @@ class Skill:
         """Vrai si le visuel peut montrer des mesures d'unites differentes (un axe
         par mesure, ou une colonne par mesure) ; faux pour un seul axe de valeurs."""
         return bool(getattr(self._outil_visuel(), "UNITES_MIXTES", False))
+
+    @property
+    def roles(self) -> dict[str, str]:
+        """Roles PBIR du visuel (`ROLES` du tool.py) -> champ de la spec : "axe",
+        "legende", "mesures", ou "champs" (colonnes vers axe puis legende, mesures
+        vers mesures). Sert a relire un rapport (generator.lecture)."""
+        return dict(getattr(self._outil_visuel(), "ROLES", {}))
 
     @property
     def regle(self) -> str:

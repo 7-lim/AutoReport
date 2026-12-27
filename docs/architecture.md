@@ -101,6 +101,23 @@ Quand aucun LLM n'est disponible, le mode fixtures rejoue les dix cas de
 `tests/fixtures/`. Ce mode est déterministe et permet de préparer une démonstration
 hors-ligne.
 
+Mode modification (`python -m generator --modifier <Nom>.Report "<demande>"`,
+`generator/modification.py`) :
+
+- `generator/lecture.py` relit le dossier en `RapportSpec` : chaque `visual.json` est
+  rattaché au skill de son `visualType`, et les rôles de sa query redeviennent axe,
+  légende et mesures d'après la constante `ROLES` du `tool.py` du skill ; les noms
+  réels redeviennent des clés du dictionnaire ; les filtres de `report.json` sont lus
+  à l'inverse du skill `filtres_pbir`. Ce qui n'est pas compris est listé (`ignores`) ;
+- `orchestrer(..., spec_depart=...)` part de cette spec : le Concepteur reçoit le
+  rapport actuel et la demande, et dispose en plus de `modifier_visuel` (change un
+  visuel sur place). Le Critique calcule d'abord les problèmes déjà présents
+  (`problemes_connus`) et ne renvoie que les nouveaux, sauf les erreurs bloquantes ;
+  la limite de 3 graphiques ne s'applique pas. Analyste et revue LLM sont coupés ;
+- l'ancienne version est copiée dans `<Nom>.Report.bak/`, le rapport est régénéré dans
+  le même dossier, et la trace commence par la section « Modifications »
+  (`decrire_modifications`).
+
 ### Étape 3 : réconcilier les noms
 
 Le LLM travaille avec des clés canoniques comme `taux_resiliation` ou `contrat`.
@@ -174,7 +191,8 @@ artefacts applicatifs à versionner. Le fichier `.env` ne doit jamais être comm
 ### Génération PBIR
 
 - `skills/<type>/` : un skill par type de visuel. `SKILL.md` (documentation lue par
-  un agent), `template.json` (squelette PBIR) et `tool.py` (`construire`, `valider`).
+  un agent), `template.json` (squelette PBIR) et `tool.py` (`construire`, `valider`,
+  `ROLES` pour la relecture).
   `skills/__init__.py` est le registre (`lister_skills`, `charger_skill`).
 - `generator/fields.py` construit les projections de colonnes et mesures.
 - `generator/visuals.py` transforme une visualisation de la spec en JSON PBIR.
@@ -182,6 +200,9 @@ artefacts applicatifs à versionner. Le fichier `.env` ne doit jamais être comm
 - `skills/filtres_pbir/` écrit les filtres de la spec dans `report.json`.
 - `generator/report_files.py` écrit `definition.pbir`, les pages et les visuels.
 - `generator/build.py` expose l'orchestration publique et écrit la trace.
+- `generator/lecture.py` relit un dossier `<Nom>.Report/` en `RapportSpec`.
+- `generator/modification.py` : mode modification (`modifier_rapport`, sauvegarde,
+  section « Modifications » de la trace).
 - `generator/pbir.py` enveloppe la validation des schémas PBIR Microsoft.
 - `generator/assets/` contient le thème Power BI réutilisé par les rapports.
 
@@ -219,6 +240,9 @@ python -m generator --fixture 1 --sortie out/ --nom "Churn contrat"
 # Génération par les agents (Concepteur + Critique)
 python -m generator --fixture 1 --sortie out/ --mode agent
 
+# Modification d'un rapport généré (ancienne version dans <Nom>.Report.bak/)
+python -m generator --modifier out/churn_contrat.Report "transforme le bar chart en line chart"
+
 # Construction d'un dictionnaire depuis des CSV
 python -m dictionary_builder --csv clients=data/telecom_clients.csv `
   --csv usage=data/telecom_usage.csv --sortie out/ --nom telecom
@@ -236,6 +260,9 @@ Pour ouvrir le résultat, placer `<Nom>.Report/` à côté de
 - La spec ne choisit pas les pages : au-delà de 4 visuels, `mise_en_page` en ajoute.
 - Les comparaisons (`superieur`, `inferieur`, `entre`) ne sont écrites que sur des
   dimensions numériques ; les autres restent à ajouter à la main (trace).
+- Le mode modification régénère tout le dossier : les positions retouchées à la main
+  dans Power BI Desktop sont recalculées, et un visuel d'un type non géré est perdu
+  (la commande s'arrête, sauf `--forcer`).
 - Le modèle sémantique et ses connexions sont préparés manuellement dans Power BI.
 - La publication Power BI Service est hors périmètre de la licence actuelle.
 - Les schémas PBIR évoluent encore ; la validation et l'ouverture dans Power BI

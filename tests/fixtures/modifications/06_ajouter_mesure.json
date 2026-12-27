@@ -1,0 +1,59 @@
+{
+  "id": 6,
+  "nom": "ajouter_mesure",
+  "demande": "Ajoute aussi le revenu mensuel moyen des seniors et des non-seniors.",
+  "comparer_titres": false,
+  "spec_depart": {
+    "titre_rapport": "Resiliation : clients seniors vs non-seniors",
+    "reformulation": "Comparer le taux de resiliation des clients seniors et des clients non-seniors.",
+    "kpis": [
+      "taux_resiliation"
+    ],
+    "dimensions": [
+      "senior"
+    ],
+    "filtres": [],
+    "visualisations": [
+      {
+        "type": "bar_chart",
+        "titre": "Taux de resiliation : clients seniors vs non-seniors",
+        "mesures": [
+          "taux_resiliation"
+        ],
+        "axe": "senior",
+        "legende": null
+      }
+    ]
+  },
+  "spec_attendu": {
+    "titre_rapport": "Resiliation : clients seniors vs non-seniors",
+    "reformulation": "Comparer le taux de resiliation des clients seniors et des clients non-seniors.",
+    "kpis": [
+      "taux_resiliation",
+      "arpu"
+    ],
+    "dimensions": [
+      "senior"
+    ],
+    "filtres": [],
+    "visualisations": [
+      {
+        "type": "bar_chart",
+        "titre": "Taux de resiliation : clients seniors vs non-seniors",
+        "mesures": [
+          "taux_resiliation"
+        ],
+        "axe": "senior",
+        "legende": null
+      },
+      {
+        "type": "bar_chart",
+        "titre": "Revenu mensuel moyen : clients seniors vs non-seniors",
+        "mesures": [
+          "arpu"
+        ],
+        "axe": "senior"
+      }
+    ]
+  }
+}

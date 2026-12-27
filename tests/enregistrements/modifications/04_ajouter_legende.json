@@ -1,0 +1,189 @@
+{
+  "format": 2,
+  "fixture": 4,
+  "nom": "ajouter_legende",
+  "reponses": {
+    "e7235eba4a092b1f": [
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-120b",
+        "sortie": "outils",
+        "duree_s": 0.72,
+        "enregistre_le": "2026-12-27",
+        "fin_du_prompt": "t sa place. Ne touche pas au reste du rapport. Puis appelle terminer avec le titre actuel (ou le nouveau, si la demande le change) et la reformulation actuelle.",
+        "message": {
+          "parts": [
+            {
+              "tool_name": "modifier_visuel",
+              "args": "{\"legende\":\"contrat\",\"numero\":1}",
+              "tool_call_id": "fc_74262c16-ca89-41fa-836e-42edde3038ab",
+              "tool_kind": null,
+              "ui_visibility": null,
+              "id": null,
+              "provider_name": null,
+              "provider_details": null,
+              "part_kind": "tool-call"
+            }
+          ],
+          "usage": {
+            "input_tokens": 2847,
+            "cache_write_tokens": 0,
+            "cache_write_1h_tokens": 0,
+            "cache_read_tokens": 2560,
+            "output_tokens": 114,
+            "output_reasoning_tokens": 76,
+            "input_audio_tokens": 0,
+            "cache_audio_read_tokens": 0,
+            "output_audio_tokens": 0,
+            "audio_seconds": 0.0,
+            "details": {
+              "reasoning_tokens": 76
+            },
+            "cost": null
+          },
+          "model_name": "openai/gpt-oss-120b",
+          "model_id": null,
+          "timestamp": "2026-12-26T23:33:54.281819Z",
+          "request_timestamp": "2026-12-26T23:33:53.566767Z",
+          "duration": "PT0.715184S",
+          "kind": "response",
+          "provider_name": "groq",
+          "provider_url": "https://api.groq.com",
+          "pricing_provider": null,
+          "canonical_system": null,
+          "provider_details": {
+            "finish_reason": "tool_calls",
+            "timestamp": "2026-12-26T23:33:54Z",
+            "service_tier": "on_demand"
+          },
+          "provider_response_id": "chatcmpl-f27bfa28-5760-4cf0-8f8c-cb0991df4af3",
+          "finish_reason": "tool_call",
+          "run_id": null,
+          "conversation_id": null,
+          "metadata": null,
+          "workspace_ref": null,
+          "history_digest": null,
+          "failed_attempts": null,
+          "state": "complete"
+        }
+      },
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-120b",
+        "sortie": "outils",
+        "duree_s": 0.43,
+        "enregistre_le": "2026-12-27",
+        "fin_du_prompt": "t sa place. Ne touche pas au reste du rapport. Puis appelle terminer avec le titre actuel (ou le nouveau, si la demande le change) et la reformulation actuelle.",
+        "message": {
+          "parts": [
+            {
+              "content": "Le rapport a été mis à jour :\n\n- **Visuel 1** : bar_chart du **taux de résiliation** avec l’axe **mode de paiement** et la légende **type de contrat**.  \n- **Visuel 2** : inchangé (bar_chart du nombre de clients par mode de paiement).  \n\nLe titre et la reformulation restent :\n\n- **Titre** : *depart*  \n- **Reformulation** : *Analyser le taux de résiliation et le nombre de clients selon le mode de paiement.*\n\n```json\n{\n  \"titre\": \"depart\",\n  \"reformulation\": \"Analyser le taux de résiliation et le nombre de clients selon le mode de paiement.\"\n}\n```",
+              "id": null,
+              "provider_name": null,
+              "provider_details": null,
+              "citations": null,
+              "part_kind": "text"
+            }
+          ],
+          "usage": {
+            "input_tokens": 0,
+            "cache_write_tokens": 0,
+            "cache_write_1h_tokens": 0,
+            "cache_read_tokens": 0,
+            "output_tokens": 0,
+            "output_reasoning_tokens": 0,
+            "input_audio_tokens": 0,
+            "cache_audio_read_tokens": 0,
+            "output_audio_tokens": 0,
+            "audio_seconds": 0.0,
+            "details": {},
+            "cost": null
+          },
+          "model_name": "openai/gpt-oss-120b",
+          "model_id": null,
+          "timestamp": "2026-12-26T23:33:54.878735Z",
+          "request_timestamp": "2026-12-26T23:33:54.444241Z",
+          "duration": "PT0.434562S",
+          "kind": "response",
+          "provider_name": "groq",
+          "provider_url": "https://api.groq.com",
+          "pricing_provider": null,
+          "canonical_system": null,
+          "provider_details": null,
+          "provider_response_id": null,
+          "finish_reason": "error",
+          "run_id": null,
+          "conversation_id": null,
+          "metadata": null,
+          "workspace_ref": null,
+          "history_digest": null,
+          "failed_attempts": null,
+          "state": "complete"
+        }
+      },
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-120b",
+        "sortie": "outils",
+        "duree_s": 0.33,
+        "enregistre_le": "2026-12-27",
+        "fin_du_prompt": "t sa place. Ne touche pas au reste du rapport. Puis appelle terminer avec le titre actuel (ou le nouveau, si la demande le change) et la reformulation actuelle.",
+        "message": {
+          "parts": [
+            {
+              "tool_name": "terminer",
+              "args": "{\"reformulation\":\"Analyser le taux de résiliation et le nombre de clients selon le mode de paiement.\",\"titre\":\"depart\"}",
+              "tool_call_id": "fc_261b5653-09b3-4a7a-8111-8be4c3032ec8",
+              "tool_kind": null,
+              "ui_visibility": null,
+              "id": null,
+              "provider_name": null,
+              "provider_details": null,
+              "part_kind": "tool-call"
+            }
+          ],
+          "usage": {
+            "input_tokens": 5663,
+            "cache_write_tokens": 0,
+            "cache_write_1h_tokens": 0,
+            "cache_read_tokens": 3072,
+            "output_tokens": 52,
+            "output_reasoning_tokens": 7,
+            "input_audio_tokens": 0,
+            "cache_audio_read_tokens": 0,
+            "output_audio_tokens": 0,
+            "audio_seconds": 0.0,
+            "details": {
+              "reasoning_tokens": 7
+            },
+            "cost": null
+          },
+          "model_name": "openai/gpt-oss-120b",
+          "model_id": null,
+          "timestamp": "2026-12-26T23:33:55.222195Z",
+          "request_timestamp": "2026-12-26T23:33:54.892296Z",
+          "duration": "PT0.330003S",
+          "kind": "response",
+          "provider_name": "groq",
+          "provider_url": "https://api.groq.com",
+          "pricing_provider": null,
+          "canonical_system": null,
+          "provider_details": {
+            "finish_reason": "tool_calls",
+            "timestamp": "2026-12-26T23:33:55Z",
+            "service_tier": "on_demand"
+          },
+          "provider_response_id": "chatcmpl-3fe1dc5f-c4da-4c5a-8b0c-5d75f12fbbad",
+          "finish_reason": "tool_call",
+          "run_id": null,
+          "conversation_id": null,
+          "metadata": null,
+          "workspace_ref": null,
+          "history_digest": null,
+          "failed_attempts": null,
+          "state": "complete"
+        }
+      }
+    ]
+  }
+}

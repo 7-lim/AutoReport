@@ -1,0 +1,79 @@
+{
+  "id": 2,
+  "nom": "filtre_seniors",
+  "demande": "Limite tout le rapport aux clients seniors.",
+  "comparer_titres": false,
+  "spec_depart": {
+    "titre_rapport": "Resiliation et revenu par type de contrat",
+    "reformulation": "Comparer le taux de resiliation et le revenu mensuel moyen selon le type de contrat.",
+    "kpis": [
+      "taux_resiliation",
+      "arpu"
+    ],
+    "dimensions": [
+      "contrat"
+    ],
+    "filtres": [],
+    "visualisations": [
+      {
+        "type": "bar_chart",
+        "titre": "Taux de resiliation par type de contrat",
+        "mesures": [
+          "taux_resiliation"
+        ],
+        "axe": "contrat",
+        "legende": null
+      },
+      {
+        "type": "bar_chart",
+        "titre": "Revenu mensuel moyen par type de contrat",
+        "mesures": [
+          "arpu"
+        ],
+        "axe": "contrat",
+        "legende": null
+      }
+    ]
+  },
+  "spec_attendu": {
+    "titre_rapport": "Resiliation et revenu par type de contrat",
+    "reformulation": "Comparer le taux de resiliation et le revenu mensuel moyen selon le type de contrat.",
+    "kpis": [
+      "taux_resiliation",
+      "arpu"
+    ],
+    "dimensions": [
+      "contrat",
+      "senior"
+    ],
+    "filtres": [
+      {
+        "champ": "senior",
+        "operateur": "egal",
+        "valeurs": [
+          "Oui"
+        ]
+      }
+    ],
+    "visualisations": [
+      {
+        "type": "bar_chart",
+        "titre": "Taux de resiliation par type de contrat",
+        "mesures": [
+          "taux_resiliation"
+        ],
+        "axe": "contrat",
+        "legende": null
+      },
+      {
+        "type": "bar_chart",
+        "titre": "Revenu mensuel moyen par type de contrat",
+        "mesures": [
+          "arpu"
+        ],
+        "axe": "contrat",
+        "legende": null
+      }
+    ]
+  }
+}

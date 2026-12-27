@@ -9,6 +9,8 @@ from skills import ContexteVisuel
 from skills._commun import assembler, exiger_axe, query_categorie_y
 
 VISUAL_TYPE = "lineChart"
+#: roles PBIR -> champ de la spec (relecture : generator.lecture)
+ROLES = {"Category": "axe", "Series": "legende", "Y": "mesures"}
 AXE_OBLIGATOIRE = True
 
 

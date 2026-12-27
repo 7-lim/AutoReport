@@ -9,6 +9,8 @@ from skills import ContexteVisuel
 from skills._commun import assembler, exiger_axe, projection_dimension, projections_mesures
 
 VISUAL_TYPE = "pivotTable"
+#: roles PBIR -> champ de la spec (relecture : generator.lecture)
+ROLES = {"Rows": "axe", "Columns": "legende", "Values": "mesures"}
 AXE_OBLIGATOIRE = True
 #: mesures d'unites differentes admises (une colonne par mesure)
 UNITES_MIXTES = True

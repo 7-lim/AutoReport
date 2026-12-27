@@ -1,0 +1,96 @@
+{
+  "id": 3,
+  "nom": "retirer_carte",
+  "demande": "Retire la carte de l'anciennete moyenne.",
+  "comparer_titres": false,
+  "spec_depart": {
+    "titre_rapport": "Vue d'ensemble de la base clients",
+    "reformulation": "Afficher les indicateurs cles de la base clients : effectif, taux de resiliation, revenu mensuel moyen et anciennete moyenne.",
+    "kpis": [
+      "nb_clients",
+      "taux_resiliation",
+      "arpu",
+      "anciennete_moyenne"
+    ],
+    "dimensions": [],
+    "filtres": [],
+    "visualisations": [
+      {
+        "type": "carte_kpi",
+        "titre": "Nombre total de clients",
+        "mesures": [
+          "nb_clients"
+        ],
+        "axe": null,
+        "legende": null
+      },
+      {
+        "type": "carte_kpi",
+        "titre": "Taux de resiliation global",
+        "mesures": [
+          "taux_resiliation"
+        ],
+        "axe": null,
+        "legende": null
+      },
+      {
+        "type": "carte_kpi",
+        "titre": "Revenu mensuel moyen",
+        "mesures": [
+          "arpu"
+        ],
+        "axe": null,
+        "legende": null
+      },
+      {
+        "type": "carte_kpi",
+        "titre": "Anciennete moyenne (mois)",
+        "mesures": [
+          "anciennete_moyenne"
+        ],
+        "axe": null,
+        "legende": null
+      }
+    ]
+  },
+  "spec_attendu": {
+    "titre_rapport": "Vue d'ensemble de la base clients",
+    "reformulation": "Afficher les indicateurs cles de la base clients : effectif, taux de resiliation, revenu mensuel moyen et anciennete moyenne.",
+    "kpis": [
+      "nb_clients",
+      "taux_resiliation",
+      "arpu"
+    ],
+    "dimensions": [],
+    "filtres": [],
+    "visualisations": [
+      {
+        "type": "carte_kpi",
+        "titre": "Nombre total de clients",
+        "mesures": [
+          "nb_clients"
+        ],
+        "axe": null,
+        "legende": null
+      },
+      {
+        "type": "carte_kpi",
+        "titre": "Taux de resiliation global",
+        "mesures": [
+          "taux_resiliation"
+        ],
+        "axe": null,
+        "legende": null
+      },
+      {
+        "type": "carte_kpi",
+        "titre": "Revenu mensuel moyen",
+        "mesures": [
+          "arpu"
+        ],
+        "axe": null,
+        "legende": null
+      }
+    ]
+  }
+}

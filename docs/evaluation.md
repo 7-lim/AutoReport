@@ -242,6 +242,38 @@ pas changé (rejeu 0.78 / 0.90 / 0.60).
 - Deux modèles dans une même évaluation : les chiffres de 08 à 10 ne sont pas
   strictement comparables à ceux de 01 à 07.
 
+## Phase 6 : mode modification
+
+`python scripts/evaluer_agent.py --mode modification` rejoue 6 demandes de
+modification (`tests/fixtures/modifications/`). Chaque cas part d'une spec de
+référence : le rapport est généré, relu (`generator/lecture.py`), puis les agents
+appliquent la demande (Concepteur + Critique, sans Analyste ni revue LLM). Deux
+colonnes s'ajoutent au tableau : *Modification appliquée* (ce que la demande ajoute
+est là, ce qu'elle retire n'y est plus) et *Reste inchangé* (les autres visuels et
+filtres sont intacts, rien d'autre n'est apparu ; titres comparés seulement pour le
+renommage). Enregistré le 2026-12-27 sur Groq `openai/gpt-oss-120b`
+(`tests/enregistrements/modifications/`).
+
+| # | Demande | Appels | Appliquée | Reste inchangé |
+| --- | --- | --- | --- | --- |
+| 01 | deux bar charts en line charts | 4 | oui | oui |
+| 02 | filtre sur les clients seniors | 2 | oui | oui |
+| 03 | retirer une carte KPI | 2 | oui | oui |
+| 04 | légende par contrat sur un graphique | 3 | oui | oui |
+| 05 | renommer un visuel | 2 | oui | oui |
+| 06 | ajouter une mesure (nouveau graphique) | 2 | oui | oui |
+| | **Total** | **15** | **6/6** | **6/6** |
+
+- Spec valide, binding et schéma PBIR : 6/6. Le chemin historique et le mode agent ne
+  changent pas (rejeux identiques : pipeline 0.78 / 0.90 / 0.60, agent 0.97 / 1.00 / 0.95) ;
+  l'outil `modifier_visuel` n'existe que pour le Concepteur de modification, pour ne
+  pas changer les empreintes des enregistrements du mode agent.
+- Groq n'appelle qu'un outil par requête : une demande qui touche deux éléments coûte
+  2 appels de plus que `terminer` (01 : 4 appels).
+- La relecture est vérifiée par un aller-retour sur les 13 specs du golden test
+  (générer puis relire redonne les mêmes visuels, dans le même ordre, et les mêmes
+  filtres).
+
 ## Historique : mesures Gemini (août 2026)
 
 Avant le harnais, l'ancien script `score_extraction.py` (10 appels réels, remplacé

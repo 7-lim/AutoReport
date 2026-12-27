@@ -7,6 +7,7 @@ Exemples :
     python -m generator --fixture 1 --sortie out/ --corriger --champs-modele data/telco_churn_fr.csv
     python -m generator "Taux de resiliation par type de contrat" --sortie out/ --mode agent
     python -m generator --fixture 3 --sortie out/ --mode agent --sans-questions
+    python -m generator --modifier out/churn_contrat.Report "transforme le bar chart en line chart"
 """
 
 from __future__ import annotations
@@ -19,7 +20,8 @@ from nlu.binding import champs_depuis_source
 from nlu.config import FIXTURES_DIR
 from nlu.dictionary import load_dictionary
 
-from generator.build import GenerationError, generer_depuis_besoin
+from generator.build import GenerationError, RapportGenere, generer_depuis_besoin
+from generator.modification import modifier_rapport
 from generator.pbir import valideur_pbir_microsoft
 
 for _flux in (sys.stdout, sys.stderr):
@@ -48,9 +50,20 @@ def _demander(args: argparse.Namespace):
 
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="python -m generator", description=__doc__)
-    p.add_argument("description", nargs="?", help="Besoin metier en francais.")
+    p.add_argument("description", nargs="?",
+                   help="Besoin metier en francais (avec --modifier : la modification demandee).")
     p.add_argument("--fixture", type=int, metavar="N", help="Utiliser la fixture d'id N.")
-    p.add_argument("--sortie", required=True, metavar="DOSSIER", help="Dossier de sortie.")
+    p.add_argument("--sortie", metavar="DOSSIER", help="Dossier de sortie (sauf --modifier).")
+    p.add_argument(
+        "--modifier", metavar="RAPPORT",
+        help="Mode modification : applique la demande au dossier <Nom>.Report/ existant "
+        "(agents ; ancienne version copiee dans <Nom>.Report.bak/).",
+    )
+    p.add_argument(
+        "--forcer", action="store_true",
+        help="Avec --modifier : continuer meme si des elements du rapport ne peuvent pas "
+        "etre relus (ils seront perdus ; listes dans la trace).",
+    )
     p.add_argument("--nom", help="Nom du rapport (defaut : titre extrait).")
     p.add_argument("--modele", default="Telco", help="Nom du modele semantique cible (defaut : Telco).")
     p.add_argument(
@@ -86,6 +99,12 @@ def main(argv: list[str] | None = None) -> int:
         "controles deterministes restent.",
     )
     args = p.parse_args(argv)
+    if args.modifier:
+        return _modifier(p, args)
+    if args.sortie is None:
+        p.error("--sortie est obligatoire (sauf avec --modifier)")
+    if args.forcer:
+        p.error("--forcer accompagne --modifier")
     if args.mode == "agent" and args.corriger:
         p.error("--corriger concerne le mode pipeline : le mode agent a sa propre boucle")
 
@@ -121,14 +140,50 @@ def main(argv: list[str] | None = None) -> int:
         print(f"ERREUR : {exc}", file=sys.stderr)
         return 2
 
-    print(f"Rapport genere : {res.dossier}")
-    print(f"Trace          : {res.trace}")
-    print(f"Fichiers       : {len(res.fichiers)}")
+    _afficher(res, "Rapport genere")
+    return 0
+
+
+def _modifier(p: argparse.ArgumentParser, args: argparse.Namespace) -> int:
+    """--modifier : relit le rapport, applique la demande par les agents, regenere."""
+    incompatibles = [nom for nom, actif in (
+        ("--fixture", args.fixture is not None), ("--sortie", args.sortie), ("--nom", args.nom),
+        ("--corriger", args.corriger), ("--mode", args.mode != "pipeline"),
+    ) if actif]
+    if incompatibles:
+        p.error(f"--modifier : {', '.join(incompatibles)} sans objet (le rapport garde son "
+                "dossier et son modele ; la modification passe toujours par les agents)")
+    if not args.description:
+        p.error("--modifier : donner la modification demandee, ex. "
+                "\"transforme le bar chart en line chart\"")
+    champs = champs_depuis_source(args.champs_modele) if args.champs_modele else None
+    dico = load_dictionary(args.dictionnaire) if args.dictionnaire else None
+    try:
+        res = modifier_rapport(
+            args.modifier,
+            args.description,
+            dico=dico,
+            champs_modele=champs,
+            forcer=args.forcer,
+            max_boucles=args.max_tours,
+            valideur_pbir=None if args.sans_schemas_pbir else valideur_pbir_microsoft(),
+        )
+    except GenerationError as exc:
+        print(f"ERREUR : {exc}", file=sys.stderr)
+        return 2
+    _afficher(res, "Rapport modifie")
+    return 0
+
+
+def _afficher(res: RapportGenere, libelle: str) -> None:
+    largeur = max(15, len(libelle) + 1)  # "Rapport genere : " comme avant
+    print(f"{libelle:<{largeur}}: {res.dossier}")
+    print(f"{'Trace':<{largeur}}: {res.trace}")
+    print(f"{'Fichiers':<{largeur}}: {len(res.fichiers)}")
     if res.binding is not None and not res.binding.ok:
         print("Attention : certains champs n'ont pas ete rapproches du modele (voir la trace).")
     print()
     print(res.trace.read_text(encoding="utf-8"))
-    return 0
 
 
 if __name__ == "__main__":

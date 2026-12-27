@@ -89,6 +89,26 @@ def prompt_initial(besoin: str, analyse: str = "") -> str:
     return f"{texte}\n\n{analyse}" if analyse else texte
 
 
+#: outils de modification cites dans les messages du mode modification
+OUTILS_MODIFICATION = ("modifier_visuel, retirer_visuel, ajouter_visuel, ajouter_cartes_kpi, "
+                       "ajouter_filtre, retirer_filtre")
+
+
+def prompt_modification(demande: str, spec: RapportSpec) -> str:
+    """Premier message du mode modification : le rapport actuel (deja dans le
+    brouillon), puis la modification demandee."""
+    return (
+        "MODIFICATION D'UN RAPPORT EXISTANT. Le brouillon contient deja ce rapport :\n"
+        f"{outils.resume_spec(spec)}\n"
+        f"reformulation : {spec.reformulation!r}\n\n"
+        f'MODIFICATION DEMANDEE :\n"""{demande.strip()}"""\n\n'
+        "Applique SEULEMENT cette modification, avec les outils "
+        f"({OUTILS_MODIFICATION}) ; modifier_visuel change un visuel en gardant sa place. "
+        "Ne touche pas au reste du rapport. Puis appelle terminer avec le titre actuel "
+        "(ou le nouveau, si la demande le change) et la reformulation actuelle."
+    )
+
+
 @dataclass
 class ContexteConcepteur:
     """Dependances des outils : l'etat a modifier et le dictionnaire."""
@@ -102,9 +122,13 @@ def _court(texte: str, n: int = 140) -> str:
     return texte if len(texte) <= n else texte[: n - 1] + "…"
 
 
-@lru_cache(maxsize=1)
-def creer_concepteur() -> Any:
-    """Agent Pydantic AI du Concepteur (sans modele : la couche LLM le fournit)."""
+@lru_cache(maxsize=2)
+def creer_concepteur(modification: bool = False) -> Any:
+    """Agent Pydantic AI du Concepteur (sans modele : la couche LLM le fournit).
+
+    `modification` : ajoute l'outil `modifier_visuel` (mode modification). Le
+    Concepteur de creation garde exactement ses outils : leurs definitions font
+    partie de l'empreinte des enregistrements."""
     agent = Agent(
         deps_type=ContexteConcepteur,
         retries=REESSAIS,
@@ -208,6 +232,36 @@ def creer_concepteur() -> Any:
         resultat = outils.retirer_visuel(ctx.deps.etat, numero)
         ctx.deps.etat.noter(AGENT, "retirer_visuel", _court(resultat))
         return resultat
+
+    if modification:
+        @agent.tool(sequential=True)
+        def modifier_visuel(
+            ctx: RunContext[ContexteConcepteur],
+            numero: int,
+            type: TypeVisuel | None = None,
+            titre: str | None = None,
+            mesures: list[str] | None = None,
+            axe: str | None = None,
+            legende: str | None = None,
+        ) -> str:
+            """Change le visuel numero `numero` en gardant sa place dans le rapport.
+
+            Ne donne que ce qui change : un argument absent garde sa valeur actuelle.
+
+            Args:
+                numero: numero du visuel dans le rapport (1 = le premier).
+                type: nouveau type de visuel (regle 3 "Choix des visuels").
+                titre: nouveau titre affiche, en francais.
+                mesures: nouvelles cles de mesures de l'INDEX (remplacent les actuelles).
+                axe: nouveau champ de dimension en axe ; "" pour le retirer.
+                legende: nouveau champ de dimension en legende ; "" pour la retirer.
+            """
+            resultat = outils.modifier_visuel(
+                ctx.deps.etat, ctx.deps.dico, numero,
+                _valeur(type) if type is not None else None, titre, mesures, axe, legende,
+            )
+            ctx.deps.etat.noter(AGENT, "modifier_visuel", _court(resultat))
+            return resultat
 
     @agent.tool(sequential=True)
     def ajouter_filtre(

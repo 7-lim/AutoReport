@@ -1,0 +1,70 @@
+{
+  "id": 5,
+  "nom": "renommer_visuel",
+  "demande": "Renomme le graphique des charges mensuelles moyennes en \"Revenu mensuel moyen par type de connexion\".",
+  "comparer_titres": true,
+  "spec_depart": {
+    "titre_rapport": "Revenu par type de connexion internet",
+    "reformulation": "Comparer le revenu total et les charges mensuelles moyennes selon le type de connexion internet.",
+    "kpis": [
+      "revenu_total",
+      "arpu"
+    ],
+    "dimensions": [
+      "service_internet"
+    ],
+    "filtres": [],
+    "visualisations": [
+      {
+        "type": "bar_chart",
+        "titre": "Revenu total par type de connexion internet",
+        "mesures": [
+          "revenu_total"
+        ],
+        "axe": "service_internet",
+        "legende": null
+      },
+      {
+        "type": "bar_chart",
+        "titre": "Charges mensuelles moyennes par type de connexion internet",
+        "mesures": [
+          "arpu"
+        ],
+        "axe": "service_internet",
+        "legende": null
+      }
+    ]
+  },
+  "spec_attendu": {
+    "titre_rapport": "Revenu par type de connexion internet",
+    "reformulation": "Comparer le revenu total et les charges mensuelles moyennes selon le type de connexion internet.",
+    "kpis": [
+      "revenu_total",
+      "arpu"
+    ],
+    "dimensions": [
+      "service_internet"
+    ],
+    "filtres": [],
+    "visualisations": [
+      {
+        "type": "bar_chart",
+        "titre": "Revenu total par type de connexion internet",
+        "mesures": [
+          "revenu_total"
+        ],
+        "axe": "service_internet",
+        "legende": null
+      },
+      {
+        "type": "bar_chart",
+        "titre": "Revenu mensuel moyen par type de connexion",
+        "mesures": [
+          "arpu"
+        ],
+        "axe": "service_internet",
+        "legende": null
+      }
+    ]
+  }
+}
