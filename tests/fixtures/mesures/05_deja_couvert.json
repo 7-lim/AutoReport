@@ -1,0 +1,7 @@
+{
+  "id": 5,
+  "nom": "deja_couvert",
+  "description_metier": "Taux de résiliation et revenu mensuel moyen par type de contrat.",
+  "colonnes_attendues": [],
+  "aucune_attendue": true
+}

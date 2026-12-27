@@ -447,3 +447,84 @@ def test_modification_sans_enregistrement(tmp_path, llm_scripte):
     (ligne,) = _evaluer_modification(tmp_path, [1])
     assert ligne.statut == ev.STATUT_SANS_ENREGISTREMENT
     assert ligne.modification_ok is None
+
+
+# --------------------------------------------------------------------------- #
+# Mode mesures (Phase 7)
+# --------------------------------------------------------------------------- #
+def _evaluer_mesures(tmp_path: Path, ids: list[int], *, enregistrer: bool = False):
+    return ev.evaluer(
+        ev.charger_fixtures("mesures", ids),
+        mode="mesures",
+        enregistrer=enregistrer,
+        dico=load_dictionary(),
+        champs=None,
+        dossier_enregistrements=tmp_path / "enregistrements",
+        dossier_rapports=tmp_path / "rapports",
+        valideur_pbir=_pbir_ok,
+        settings=_reglages() if enregistrer else None,
+        afficher=lambda _texte: None,
+    )
+
+
+def _reponse_mesures(*mesures: dict) -> list:
+    from pydantic_ai.messages import TextPart
+
+    return [TextPart(json.dumps({"mesures": list(mesures)}, ensure_ascii=False))]
+
+
+PART_MENSUELS = {
+    "cle": "part_contrats_mensuels", "nom": "Part des contrats mensuels",
+    "expression_dax": "DIVIDE(CALCULATE([Nombre de clients], 'Clients'[contrat] = \"Mensuel\"), "
+                      "[Nombre de clients])",
+    "format": "0.0%", "description": "d", "notion": "n",
+}
+
+
+def test_cas_de_mesures_coherents():
+    cas = ev.charger_fixtures("mesures")
+    assert [c["id"] for _, c in cas] == [1, 2, 3, 4, 5]
+    dico = load_dictionary()
+    for _, c in cas:
+        assert c["aucune_attendue"] == (not c["colonnes_attendues"])
+        for col in c["colonnes_attendues"]:
+            assert dico.get_dimension(col) is not None
+
+
+def test_mesures_enregistre_puis_rejoue(tmp_path, llm_scripte):
+    appels = llm_scripte(_reponse_mesures(PART_MENSUELS))
+    (ligne,) = _evaluer_mesures(tmp_path, [1], enregistrer=True)
+    assert appels == ["groq:m1"] and ligne.statut == ev.STATUT_OK
+    assert (ligne.mesures_proposees, ligne.mesures_retenues, ligne.mesures_attendu_ok,
+            ligne.mesures_controles_ok, ligne.mesures_colonnes_ok) == (1, 1, True, True, True)
+    assert ligne.spec_valide is None and not ligne.rapport_genere
+    assert (tmp_path / "enregistrements" / "mesures" / "01_part_contrats_mensuels.json").exists()
+
+    llm_scripte()  # rejeu : aucun appel
+    (rejouee,) = _evaluer_mesures(tmp_path, [1])
+    assert (rejouee.appels_llm, rejouee.appels_reels, rejouee.mesures_attendu_ok) == (1, 0, True)
+    texte = ev.rendre_markdown(
+        [rejouee], mode="mesures", enregistrer=False, jour="2026-12-27", commande="x",
+        source_champs=None, nb_champs=0, dossier_rapports=tmp_path,
+        dossier_enregistrements=tmp_path)
+    assert "| Propositions | Attendu | Contrôles du dictionnaire | Colonnes attendues |" in texte
+    assert "| 01 | part_contrats_mensuels | 1 proposée(s), 1 retenue(s) | oui | oui | oui |" in texte
+    assert "| **1/1** | 1/1 | 1/1 |" in texte
+
+
+def test_mesures_cas_deja_couvert(tmp_path, llm_scripte):
+    llm_scripte(_reponse_mesures({**PART_MENSUELS, "cle": "taux_resiliation_par_contrat",
+                                  "nom": "Taux de resiliation par contrat"}),
+                _reponse_mesures())
+    (ligne,) = _evaluer_mesures(tmp_path, [5], enregistrer=True)
+    assert (ligne.mesures_proposees, ligne.mesures_attendu_ok, ligne.tours_correction) == (
+        0, True, 1)
+    assert ligne.mesures_controles_ok is None
+    assert any("l'axe contrat n'est pas une mesure" in n for n in ligne.notes)
+
+
+def test_mesures_colonnes_manquantes(tmp_path, llm_scripte):
+    llm_scripte(_reponse_mesures(PART_MENSUELS))  # cas 2 : fibre attendue
+    (ligne,) = _evaluer_mesures(tmp_path, [2], enregistrer=True)
+    assert (ligne.mesures_attendu_ok, ligne.mesures_colonnes_ok) == (True, False)
+    assert "colonnes attendues=['service_internet'] utilisees=['contrat']" in ligne.ecarts

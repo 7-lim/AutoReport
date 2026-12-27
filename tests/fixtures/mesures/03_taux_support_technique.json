@@ -1,0 +1,9 @@
+{
+  "id": 3,
+  "nom": "taux_support_technique",
+  "description_metier": "Quel pourcentage de clients a souscrit au support technique, par type de contrat ?",
+  "colonnes_attendues": [
+    "support_technique"
+  ],
+  "aucune_attendue": false
+}
