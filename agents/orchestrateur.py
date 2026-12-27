@@ -6,6 +6,8 @@
         -> correctifs ? le Concepteur reprend la meme conversation avec eux
     Arret : la Critique ne trouve plus rien, 3 boucles, budget d'appels epuise,
     ou spec inchangee apres correctifs.
+    -> (option `mesures`) agent des mesures : DAX propose pour les notions du besoin
+       absentes du dictionnaire, budget separe, jamais utilise par le rapport.
 
 Toutes les requetes passent par la couche LLM commune (repli entre fournisseurs,
 quota, budget AUTOREPORT_MAX_APPELS partage par toute l'execution).
@@ -16,7 +18,7 @@ from __future__ import annotations
 from collections import Counter
 from dataclasses import dataclass, field
 
-from agents import analyste, concepteur
+from agents import analyste, concepteur, mesures as agent_mesures
 from agents.critique import ResultatCritique, ValideurPbir, critiquer, problemes_connus, revue_llm
 from agents.etat import BoucleCritique, EtatAgent
 from agents.outils import MAX_VISUELS, resume_brouillon
@@ -66,6 +68,8 @@ class ResultatAgent:
     jetons: llm.Jetons = field(default_factory=llm.Jetons)
     #: appels hors boucles Concepteur -> Critique : (etape, modele)
     autres_appels: list[tuple[str, str]] = field(default_factory=list)
+    #: agent des mesures (option `mesures`), budget a part
+    mesures: agent_mesures.ResultatMesures | None = None
 
     @property
     def ok(self) -> bool:
@@ -124,6 +128,8 @@ def orchestrer(
     demander: analyste.Demander | None = None,
     revue: bool = True,
     spec_depart: RapportSpec | None = None,
+    mesures: bool = False,
+    valideur_dax: agent_mesures.ValideurDax | None = None,
 ) -> ResultatAgent:
     """Execute l'agent sur un besoin. Leve AgentError si aucune spec n'est produite.
 
@@ -135,6 +141,9 @@ def orchestrer(
     le brouillon part de ce rapport, le Concepteur a l'outil `modifier_visuel` et le
     Critique ne renvoie que les problemes absents du rapport de depart. L'appelant
     coupe en general l'Analyste et la revue LLM (`analyser`, `revue`).
+    `mesures` : a la fin, l'agent des mesures propose le DAX des notions absentes du
+    dictionnaire (budget AUTOREPORT_MAX_APPELS_MESURES a part) ; `valideur_dax` les
+    valide sur le modele (serveur MCP Power BI Modeling).
     """
     if not besoin or not besoin.strip():
         raise AgentError("Description metier vide.")
@@ -162,6 +171,8 @@ def orchestrer(
     etapes = "analyste, puis concepteur et critique" if analyser else "concepteur puis critique"
     if modification:
         etapes = f"modification : {etapes}"
+    if mesures:
+        etapes += ", puis agent des mesures"
     etat.noter(AGENT, "plan", f"{etapes}, {max_boucles} boucle(s) au plus, "
                               f"budget {session.max_appels or 'illimite'} appel(s)")
     autres_appels: list[tuple[str, str]] = []
@@ -203,8 +214,7 @@ def orchestrer(
                 raise AgentError(f"Agent impossible : {exc}") from exc
             arret = ARRET_BUDGET if isinstance(exc, llm.BudgetLLMEpuise) else ARRET_ECHEC_LLM
             erreur_llm = str(exc)
-            etat.noter(AGENT, "arret", _LIBELLES_ARRET[arret])
-            break
+            break  # l'arret est note apres la boucle
 
         etat = run.deps.etat
         messages = run.messages
@@ -251,6 +261,17 @@ def orchestrer(
     if arret != ARRET_SUCCES:
         etat.noter(AGENT, "arret", _LIBELLES_ARRET[arret])
     assert etat.spec is not None and critique is not None
+    res_mesures = None
+    if mesures:
+        # budget a part ; les modeles hors quota ne sont pas resollicites
+        session_mesures = llm.SessionLLM(max_appels=settings.max_appels_mesures,
+                                         hors_quota=set(session.hors_quota))
+        res_mesures = agent_mesures.proposer_mesures(
+            etat.besoin, dico, spec=etat.spec, settings=settings, session=session_mesures,
+            valideur=valideur_dax,
+        )
+        for etape, bilan in res_mesures.evenements:
+            etat.noter(agent_mesures.AGENT, etape, bilan)
     return ResultatAgent(
         spec=etat.spec,
         etat=etat,
@@ -262,6 +283,7 @@ def orchestrer(
         jetons=session.jetons,
         erreur_llm=erreur_llm,
         autres_appels=autres_appels,
+        mesures=res_mesures,
     )
 
 
@@ -362,8 +384,9 @@ def rendre_entete_agent(resultat: ResultatAgent) -> list[str]:
     return L
 
 
-def rendre_trace_agent(resultat: ResultatAgent) -> list[str]:
-    """Sections "Etapes de l'agent", "Boucles de correction" et "Budget"."""
+def rendre_trace_agent(resultat: ResultatAgent, *, fichier_mesures: str | None = None) -> list[str]:
+    """Sections "Etapes de l'agent", "Boucles de correction", "Mesures proposees"
+    (option `mesures`) et "Budget"."""
     etat = resultat.etat
     L: list[str] = []
     L.append("## Étapes de l'agent")
@@ -390,6 +413,10 @@ def rendre_trace_agent(resultat: ResultatAgent) -> list[str]:
         L.append(f"- Erreur LLM : {resultat.erreur_llm.splitlines()[0]}")
     L.append("")
 
+    m = resultat.mesures
+    if m is not None:
+        L.extend(agent_mesures.rendre_section_trace(m, fichier_mesures))
+
     L.append("## Budget")
     limite = f" / {resultat.max_appels}" if resultat.max_appels else ""
     L.append(f"- Appels LLM : {resultat.appels}{limite}")
@@ -397,7 +424,11 @@ def rendre_trace_agent(resultat: ResultatAgent) -> list[str]:
         L.append(f"- Jetons : {resultat.jetons.lisible()}")
     modeles = Counter(b.modele for b in etat.boucles if b.modele)
     parties = [f"{llm.modele_lisible(m)} x{n} boucle(s)" for m, n in modeles.items()]
-    parties += [f"{etape} : {llm.modele_lisible(m)}" for etape, m in resultat.autres_appels]
+    parties += [f"{etape} : {llm.modele_lisible(nom)}" for etape, nom in resultat.autres_appels]
+    if m is not None:
+        limite_m = f" / {m.max_appels}" if m.max_appels else ""
+        L.append(f"- Agent des mesures : {m.appels}{limite_m} appel(s), budget a part")
+        parties += [f"mesures : {llm.modele_lisible(nom)}" for nom in m.modeles]
     if parties:
         L.append("- Modeles : " + ", ".join(parties))
     L.append("")

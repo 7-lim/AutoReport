@@ -410,6 +410,8 @@ def test_budget_epuise_garde_la_derniere_spec(llm_scripte, dico):
     res = _orch(BESOIN, dico=dico, champs_reels=sans_contrat, settings=_settings(max_appels=2))
     assert res.arret == "budget" and res.appels == 2
     assert len(res.spec.visualisations) == 2
+    arrets = [e.resultat for e in res.etat.evenements if e.outil == "arret"]
+    assert arrets == ["budget d'appels LLM epuise"]  # note une seule fois
 
 
 def test_premier_run_en_echec(llm_scripte, dico):
