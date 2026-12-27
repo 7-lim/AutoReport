@@ -1,6 +1,7 @@
 # Coeur du pipeline
-# Couche LLM multi-fournisseurs (nlu/llm.py) : Groq (principal), Gemini (secours)
-pydantic-ai-slim[groq,google]>=2.84,<3
+# Couche LLM multi-fournisseurs (nlu/llm.py) : Groq (principal), Gemini (secours) ;
+# extra mcp : client MCP de la validation DAX (generator/mcp_powerbi.py, --modele-desktop)
+pydantic-ai-slim[groq,google,mcp]>=2.84,<3
 google-genai>=2.34,<4
 pydantic>=2.6
 python-dotenv>=1.0
