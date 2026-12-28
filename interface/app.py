@@ -135,8 +135,12 @@ def fin_de_tache(cle: str, rendu) -> None:
 
 
 def choisir_source(cle: str) -> sv.SourceDictionnaire:
-    sources = list(sv.CATALOGUE) + sv.dictionnaires_construits()
-    return st.selectbox("Dictionnaire de données", sources, format_func=lambda s: s.libelle, key=cle)
+    sources = sv.modeles_trouves() + list(sv.CATALOGUE) + sv.dictionnaires_construits()
+    return st.selectbox("Source : modèle Power BI ou dictionnaire", sources,
+                        format_func=lambda s: s.libelle, key=cle,
+                        help="Un modèle Power BI (.SemanticModel) est lu directement : tables, "
+                             "colonnes, mesures, relations, descriptions et synonymes. Un "
+                             "dictionnaire JSON reste possible.")
 
 
 def occupe() -> bool:
