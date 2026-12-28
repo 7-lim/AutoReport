@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from contextvars import ContextVar
+
 from pydantic import BaseModel, Field
 
 from nlu.schema import Filtre, RapportSpec, Visualisation
@@ -14,6 +17,11 @@ class EvenementTrace(BaseModel):
     agent: str
     outil: str
     resultat: str
+
+
+#: observateur facultatif des etapes (interface web) : appele a chaque evenement
+#: note, dans le contexte qui l'a installe (un thread de generation)
+SUIVI: ContextVar[Callable[[EvenementTrace], None] | None] = ContextVar("suivi_agent", default=None)
 
 
 class Ambiguite(BaseModel):
@@ -97,7 +105,14 @@ class EtatAgent(BaseModel):
     evenements: list[EvenementTrace] = Field(default_factory=list)
 
     def noter(self, agent: str, outil: str, resultat: str) -> None:
-        self.evenements.append(EvenementTrace(agent=agent, outil=outil, resultat=resultat))
+        evenement = EvenementTrace(agent=agent, outil=outil, resultat=resultat)
+        self.evenements.append(evenement)
+        suivi = SUIVI.get()
+        if suivi is not None:
+            try:
+                suivi(evenement)
+            except Exception:  # noqa: BLE001 - un observateur ne doit pas casser l'agent
+                pass
 
     def assembler_spec(self) -> RapportSpec:
         """RapportSpec du brouillon ; kpis et dimensions deduits des visuels et filtres."""
