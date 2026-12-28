@@ -115,6 +115,7 @@ DIVIDE(CALCULATE(COUNTROWS('Clients'), 'Clients'[contrat] = "Mensuel"), [Nombre 
 | Génération avec dictionnaire JSON personnalisé (`--dictionnaire`) | fait |
 | Projections PBIR multi-tables avec entités réelles | fait |
 | Intégration continue : suite de tests sans réseau à chaque push (GitHub Actions) | fait |
+| Interface web (Streamlit, `python -m interface`) : générer, modifier, évaluer, construire un dictionnaire | fait |
 
 ## Installation
 
@@ -133,6 +134,25 @@ saturé ou trop lent (90 s), le suivant prend le relais ; la trace indique quel
 fournisseur et quel modèle ont répondu.
 
 ## Utilisation
+
+### Interface web (sans commande)
+
+```bash
+python -m interface        # ouvre http://localhost:8501 dans le navigateur
+```
+
+| Page | Ce qu'elle fait |
+| --- | --- |
+| Nouveau rapport | Choisir un dictionnaire (Telco, TelecomChurn, ou un dictionnaire construit), écrire le besoin ou cliquer un exemple, générer. Les questions de l'Analyste s'affichent en boutons, les étapes de l'agent au fil de l'eau ; ensuite la trace, la spec, les mesures proposées et le `.Report` en zip. |
+| Modifier un rapport | Choisir un rapport de `out/`, écrire la modification ; l'ancienne version est gardée en `.Report.bak`. |
+| Évaluation | Rejouer les évaluations (aucun appel) et voir les scores par besoin face aux références. |
+| Dictionnaire | Déposer des CSV (et/ou un dossier `.SemanticModel`) pour construire un dictionnaire, réutilisable aussitôt. |
+
+La page appelle les mêmes fonctions que la ligne de commande (mêmes agents, même
+budget, mêmes contrôles) ; elle n'écoute que sur `localhost` et n'affiche jamais les
+clés, seulement leur présence. Les rapports produits vont dans `out/interface/`.
+
+### Ligne de commande
 
 ```bash
 # Appel LLM sur une fixture (clé GROQ_API_KEY ou GEMINI_API_KEY requise) :
