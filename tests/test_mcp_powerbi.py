@@ -116,6 +116,14 @@ def test_operations_hors_liste_blanche(outil, operation):
         mcp_powerbi._verifier_operation(outil, {"operation": operation})
 
 
+def test_environnement_serveur_transmet_seulement_la_licence(monkeypatch):
+    monkeypatch.delenv("PBI_MODELING_MCP_ACCEPT_EULA", raising=False)
+    monkeypatch.setenv("GROQ_API_KEY", "cle-de-test")
+    assert mcp_powerbi.environnement_serveur() == {}
+    monkeypatch.setenv("PBI_MODELING_MCP_ACCEPT_EULA", " true ")
+    assert mcp_powerbi.environnement_serveur() == {"PBI_MODELING_MCP_ACCEPT_EULA": "true"}
+
+
 def test_requete_validation():
     q = requete_validation(BONNE.model_copy(update={"nom": "Part [x]"}), "Clients d'un an")
     assert q.startswith("DEFINE\n    MEASURE 'Clients d''un an'[Part [x]]] =\n")

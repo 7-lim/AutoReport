@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import shlex
 import shutil
 from collections.abc import Callable, Iterator
@@ -47,6 +48,18 @@ Appeler = Callable[[str, dict], tuple[bool, str]]
 
 class OperationInterdite(RuntimeError):
     """Operation MCP hors liste blanche."""
+
+
+#: Seule variable transmise au serveur en plus de l'environnement minimal du client MCP
+#: (PATH, APPDATA...) : l'acceptation de la licence, faite par l'utilisateur dans .env.
+#: Les cles API ne sont jamais transmises.
+VARIABLE_LICENCE = "PBI_MODELING_MCP_ACCEPT_EULA"
+
+
+def environnement_serveur() -> dict[str, str]:
+    """Variables ajoutees a l'environnement du serveur : la licence, si renseignee."""
+    valeur = (os.environ.get(VARIABLE_LICENCE) or "").strip()
+    return {VARIABLE_LICENCE: valeur} if valeur else {}
 
 
 def commande_serveur(brute: str) -> list[str]:
@@ -86,7 +99,9 @@ def _ouvrir_session(commande: list[str], delai_s: float = DELAI_S) -> Iterator[A
         ) from exc
 
     boucle = asyncio.new_event_loop()
-    client = Client(StdioTransport(command=commande[0], args=commande[1:]), timeout=delai_s)
+    transport = StdioTransport(command=commande[0], args=commande[1:],
+                               env=environnement_serveur() or None)
+    client = Client(transport, timeout=delai_s)
     try:
         boucle.run_until_complete(client.__aenter__())
     except Exception as exc:  # serveur absent, paquet introuvable, plantage
