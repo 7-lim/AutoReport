@@ -10,6 +10,7 @@ Chaque phase doit montrer qu'elle fait mieux, pas seulement autrement.
 python scripts/evaluer_agent.py --mode pipeline                 # rejeu : aucun appel réseau
 python scripts/evaluer_agent.py --mode pipeline --enregistrer   # appels réels, sauvegardés
 python scripts/evaluer_agent.py --mode pipeline --enregistrer --fixtures 1,4
+python scripts/evaluer_agent.py --mode agent --jeu telecomchurn  # modèle à plusieurs tables
 ```
 
 Sorties :
@@ -415,6 +416,44 @@ colonnes seulement, quelques listes de valeurs courtes).
   « rangée dans `usage` » du cas 06 a été retirée.
 - La consigne de la règle 1 change le prompt des cas à une table : 01 à 05 ont été
   réenregistrés, toujours 5/5.
+
+## Suivi (2026-12-28) : mode agent sur un modèle à plusieurs tables (TelecomChurn)
+
+`python scripts/evaluer_agent.py --mode agent --jeu telecomchurn` (rejeu, enregistré le
+2026-12-28, Groq `openai/gpt-oss-120b`). Le jeu `telecomchurn` réunit 8 besoins
+(`tests/fixtures/telecomchurn/`), le dictionnaire `tests/fixtures/dictionnaire_multi_tables.json`
+et les 23 champs du modèle TelecomChurn (15 colonnes et 8 mesures, relevées dans son TMDL)
+pour le binding. Les enregistrements sont dans `tests/enregistrements/telecomchurn/`.
+
+| # | Besoin | Ce qu'il vérifie | Spec / binding / PBIR | Pertinence | Appels |
+|---|---|---|---|---|---|
+| 01 | taux de résiliation par opérateur | axe de la table `operateurs`, mesure de `clients` | oui / oui / oui | 1.00 / 1.00 / 1.00 | 4 |
+| 02 | data moyenne selon le genre | mesure qui agrège `usage`, axe de `clients` | oui / oui / oui | 1.00 / 1.00 / 1.00 | 4 |
+| 03 | appels et SMS moyens par opérateur | deux mesures qui agrègent `usage`, filtrées depuis `operateurs` à travers les deux relations | oui / oui / oui | 1.00 / 1.00 / 1.00 | 5 |
+| 04 | vue d'ensemble | trois cartes KPI | oui / oui / oui | 1.00 / 1.00 / 1.00 | 4 |
+| 05 | opérateur public ou privé | `operator_status`, colonne de la seule table `operateurs` | oui / oui / oui | 1.00 / 1.00 / 1.00 | 4 |
+| 06 | évolution selon les personnes à charge | axe ordonné : `line_chart` | oui / oui / oui | 1.00 / 1.00 / 1.00 | 4 |
+| 07 | salaire des résiliés et non résiliés | axe booléen `churn` | oui / oui / oui | 1.00 / 1.00 / 1.00 | 4 |
+| 08 | répartition des clients par état | comptage ajouté (« répartition des clients ») | oui / oui / oui | 1.00 / 1.00 / 1.00 | 4 |
+| | **Total** | | **8/8** / 8/8 / 8/8 | **1.00 / 1.00 / 1.00** | 33 |
+
+- Aucun tour de correction : le Critique valide chaque spec au premier passage, puis
+  fait sa revue LLM. Les visuels pointent la bonne table (`operateurs` pour
+  `telecom_partner` et `operator_status`, `clients` pour les mesures).
+- 06, premier enregistrement : l'Analyste lisait « évolution » comme un axe temporel et
+  ajoutait `date_of_registration`, que le Concepteur mettait en légende (une ligne par
+  date d'inscription, illisible ; pertinence des dimensions 0,50). Deux garde-fous en
+  code : le Critique refuse en légende une date, un identifiant ou un nombre continu
+  (règle déjà écrite dans le skill `revue_rapport`, désormais vérifiée) ; l'Analyste
+  retire un axe de type date quand le besoin ne cite aucune période et qu'un autre axe
+  porte l'analyse (« évolution du taux selon X » décrit X). Avec le seul contrôle de
+  légende, le Concepteur oscillait entre l'indication « deux axes : axe A et légende B »
+  et la couverture de l'analyse (budget atteint) : c'est bien l'analyse qu'il fallait
+  corriger. 06 a été réenregistré à partir de la même réponse de l'Analyste (3 appels).
+- Le modèle Telco n'a pas de dimension de type date : les rejeux des autres modes sont
+  inchangés.
+- Coût de l'enregistrement : 42 appels Groq (33, puis 6 pour l'essai du seul contrôle de
+  légende, puis 3), aucun repli sur Gemini.
 
 ## Historique : mesures Gemini (août 2026)
 

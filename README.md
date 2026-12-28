@@ -1,11 +1,96 @@
 # AutoReport (POC)
 
+[![tests](https://github.com/7-lim/AutoReport/actions/workflows/tests.yml/badge.svg)](https://github.com/7-lim/AutoReport/actions/workflows/tests.yml)
+
 Transformer un **besoin métier écrit en français** en une **première ébauche de
 rapport Power BI** (couche PBIR), relue ensuite par l'équipe Power BI.
 
-Voir [CLAUDE.md](CLAUDE.md) pour le cadrage complet et [docs/cadrage.md](docs/cadrage.md).
-Pour comprendre le flux, les dossiers et le rôle des fichiers, voir
-[docs/architecture.md](docs/architecture.md) et [RECAP_PROJET_AutoReport.txt](RECAP_PROJET_AutoReport.txt).
+Cadrage : [docs/cadrage.md](docs/cadrage.md). Flux, dossiers et rôle des fichiers :
+[docs/architecture.md](docs/architecture.md). Chiffres d'évaluation :
+[docs/evaluation.md](docs/evaluation.md). Déroulé de démonstration :
+[docs/demo_script.md](docs/demo_script.md).
+
+## Comment ça marche
+
+Des agents spécialisés se partagent le travail. Le LLM ne fait que choisir des outils
+et remplir des champs ; le JSON PBIR est toujours écrit par le code Python, et seuls
+les concepts du dictionnaire de données sont acceptés.
+
+```mermaid
+flowchart LR
+    B["Besoin métier<br/>(français)"] --> A["Analyste<br/>mesures, axes, hypothèses"]
+    A --> C["Concepteur<br/>construit la spec par outils"]
+    C --> K["Critique<br/>contrôles déterministes<br/>puis une revue LLM"]
+    K -->|"correctifs (3 boucles au plus)"| C
+    K -->|ok| G["Générateur Python<br/>+ skills"]
+    G --> R["Nom.Report/ (PBIR)<br/>+ Nom.trace.md"]
+    K -.->|"puis, option --mesures"| M["Agent des mesures<br/>DAX à relire"]
+    M -.-> D[("Power BI Desktop<br/>MCP, lecture seule")]
+```
+
+Déroulé d'une exécution (l'orchestrateur tient l'état partagé, le budget d'appels
+`AUTOREPORT_MAX_APPELS` et les conditions d'arrêt) :
+
+```mermaid
+sequenceDiagram
+    actor U as Utilisateur
+    participant O as Orchestrateur
+    participant A as Analyste
+    participant C as Concepteur
+    participant K as Critique
+    participant L as LLM (Groq, secours Gemini)
+    participant G as Générateur
+
+    U->>O: besoin en français
+    O->>A: analyser le besoin
+    A->>L: 1 appel, sortie structurée
+    L-->>A: mesures, axes, ambiguïtés
+    A-->>O: analyse + hypothèses (ou questions à l'utilisateur)
+    loop 3 boucles au plus
+        O->>C: construire, ou corriger, la spec
+        C->>L: appels d'outils
+        L-->>C: ajouter_visuel, ajouter_filtre, terminer...
+        C-->>O: spec du rapport
+        O->>K: critiquer la spec
+        K->>G: génération d'essai + schémas PBIR
+        G-->>K: ok, ou erreurs
+        opt contrôles ok, revue pas encore faite
+            K->>L: revue LLM (une seule fois)
+            L-->>K: remarques retenues
+        end
+        K-->>O: ok, ou correctifs concrets
+    end
+    O->>G: générer le rapport final
+    G-->>U: Nom.Report/ + Nom.trace.md
+```
+
+Extrait réel de la section « Étapes de l'agent » d'une trace (besoin : « Quelle part de
+nos clients est en contrat mensuel, selon le mode de paiement ? », avec `--mesures` et
+validation sur Power BI Desktop) :
+
+```text
+2. analyste · analyser_besoin → mesures : nb_clients ; axes : mode_paiement, contrat ; 0 ambiguite(s)
+3. concepteur · valeurs_dimension('contrat') → Mensuel, Un an, Deux ans
+4. concepteur · ajouter_filtre → ok : filtre 1 = contrat egal Mensuel
+5. concepteur · ajouter_visuel → ok : visuel 1 = bar_chart(nb_clients par mode_paiement)
+6. concepteur · terminer → 1 visuel(s), 1 filtre(s)
+7. critique · valider_spec + couverture + regles_conception → 1 correctif(s)
+8. orchestrateur · renvoi au concepteur → 1 correctif(s)
+9. concepteur · retirer_visuel → ok : visuel 1 retire (bar_chart(nb_clients par mode_paiement)) ; les suivants sont renumerotes
+10. concepteur · ajouter_visuel → ok : visuel 1 = bar_chart(nb_clients par contrat / mode_paiement)
+11. concepteur · terminer → 1 visuel(s), 1 filtre(s)
+12. critique · valider_spec + couverture + regles_conception + generation + schemas_pbir → ok
+14. mesures · proposer_mesures → 1 proposition(s) : part_clients_contrat_mensuel ; controles ok
+15. mesures · valider_dax → 1 mesure(s) validee(s) sur le modele, 0 en erreur
+```
+
+Et la mesure proposée, à relire avant de la créer dans le modèle
+(`Nom.mesures_proposees.md`) :
+
+```dax
+Part des clients en contrat mensuel =
+DIVIDE(CALCULATE(COUNTROWS('Clients'), 'Clients'[contrat] = "Mensuel"), [Nombre de clients])
+```
 
 ## État d'avancement
 
@@ -28,6 +113,7 @@ Pour comprendre le flux, les dossiers et le rôle des fichiers, voir
 | Modèle sémantique TelecomChurn multi-table (clients, usage, operateurs + relations) | fait |
 | Génération avec dictionnaire JSON personnalisé (`--dictionnaire`) | fait |
 | Projections PBIR multi-tables avec entités réelles | fait |
+| Intégration continue : suite de tests sans réseau à chaque push (GitHub Actions) | fait |
 
 ## Installation
 
@@ -79,7 +165,7 @@ python -m generator --fixture 1 --sortie out/ --mode pipeline   # une seule extr
 ```
 
 Le mode agent (décrit plus bas) est le défaut : 4 à 10 appels LLM par rapport, pour une
-meilleure pertinence sur les 10 besoins de test (0,97 / 1,00 / 0,95 contre 0,78 / 0,90 /
+meilleure pertinence sur les 10 besoins de test (0,93 / 1,00 / 1,00 contre 0,78 / 0,90 /
 0,60 en pipeline, `docs/evaluation.md`). `--mode pipeline` garde l'ancien chemin en une
 extraction, utile quand le quota du jour est presque épuisé.
 
@@ -233,8 +319,9 @@ pytest -m live tests/test_llm_live.py   # 1 appel réel par fournisseur + 1 extr
 pytest -m live         # + score de pertinence sur 10 vrais appels (clés requises)
 python scripts/evaluer_agent.py --mode pipeline   # évaluation sur les 10 besoins, rejouée sans réseau
 python scripts/evaluer_agent.py --mode agent      # idem pour le mode agent
+python scripts/evaluer_agent.py --mode agent --jeu telecomchurn   # 8 besoins sur le modèle à plusieurs tables
 python scripts/evaluer_agent.py --mode modification   # 6 demandes de modification, rejouées
-python scripts/evaluer_agent.py --mode mesures        # agent des mesures, 5 cas rejoués
+python scripts/evaluer_agent.py --mode mesures        # agent des mesures, 8 cas rejoués (3 sur plusieurs tables)
 AUTOREPORT_TEST_MCP_DESKTOP=auto pytest -m mcp_powerbi   # DAX validé sur un vrai Power BI Desktop
 pytest -m live tests/test_agents_live.py          # un run agent réel (besoin 1, ~5 appels Groq)
 PBIR_SCHEMA_VALIDATION=1 pytest -m pbir_schema   # conformité PBIR (réseau + jsonschema)
@@ -278,8 +365,7 @@ clients.telecom_partner -> operateurs.telecom_partner
 
 Le constructeur ignore les tables système cachées générées automatiquement par
 Power BI pour les dates et accepte le TMDL avec les CSV afin de combiner mesures,
-relations, valeurs et contrôles de qualité. Le guide complet est dans
-`DEMO_TELECOMCHURN_GUIDE.txt`.
+relations, valeurs et contrôles de qualité.
 
 Les visualisations supportées sont `carte_kpi`, `bar_chart`, `line_chart`, `table`,
 `matrix`, `slicer`, `donut`, `scatter` et `combo` (un skill chacun dans `skills/`).
