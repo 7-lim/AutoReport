@@ -299,10 +299,13 @@ Pour ouvrir le résultat, placer `<Nom>.Report/` à côté de
 - Le mode modification régénère tout le dossier : les positions retouchées à la main
   dans Power BI Desktop sont recalculées, et un visuel d'un type non géré est perdu
   (la commande s'arrête, sauf `--forcer`).
-- L'agent des mesures ne connaît qu'une table (`modele_semantique.table` du
-  dictionnaire). La validation sur le modèle a été essayée sur Power BI Desktop avec
-  le serveur MCP 1.0.2 ; une autre version du serveur peut changer le format de ses
-  réponses (lu de façon tolérante, `pytest -m mcp_powerbi` pour vérifier).
+- L'agent des mesures lit un modèle à plusieurs tables (dictionnaire v3 : colonnes par
+  table, relations, table de rangement de chaque mesure). Les cas multi-tables de
+  `--mode mesures` (06 à 08) ne sont pas encore enregistrés.
+- La validation sur le modèle a été essayée sur Power BI Desktop avec le serveur MCP
+  1.0.2, sur le modèle à une table (Teleco) ; une autre version du serveur peut changer
+  le format de ses réponses (lu de façon tolérante, `pytest -m mcp_powerbi` pour
+  vérifier).
 - Le modèle sémantique et ses connexions sont préparés manuellement dans Power BI.
 - La publication Power BI Service est hors périmètre de la licence actuelle.
 - Les schémas PBIR évoluent encore ; la validation et l'ouverture dans Power BI

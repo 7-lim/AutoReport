@@ -19,7 +19,7 @@ Pour comprendre le flux, les dossiers et le rôle des fichiers, voir
 | Boucle d'auto-correction de la spec (`nlu/correction.py`, `--corriger`) | fait |
 | Mode agent : Concepteur + Critique (`agents/`, mode par défaut) | fait |
 | Mode modification d'un rapport existant (`--modifier`, `generator/lecture.py`) | fait |
-| Agent des mesures : DAX proposé pour les KPI absents du dictionnaire (`--mesures`, `agents/mesures.py`) | fait |
+| Agent des mesures : DAX proposé pour les KPI absents du dictionnaire (`--mesures`, `agents/mesures.py`), modèles à une ou plusieurs tables | fait |
 | Validation de ce DAX sur le modèle ouvert dans Power BI Desktop (serveur MCP, `--modele-desktop`) | fait, testé sur Power BI Desktop (2026-12-28) |
 | Réconciliation concept ↔ nom de colonne réel (`nlu/binding.py`) | fait |
 | Templates PBIR + génération du dossier `<Nom>.Report/` (`generator/`) | fait |
@@ -141,6 +141,12 @@ contrôles gratuits (colonnes et mesures du dictionnaire, valeurs stockées, `DI
 pour un taux, pas d'axe d'analyse déguisé en mesure, pas de doublon d'une mesure
 existante) ; une erreur déclenche une correction. Budget à part :
 `AUTOREPORT_MAX_APPELS_MESURES` (3 par défaut, en général 1 appel).
+
+Avec un modèle à plusieurs tables (dictionnaire v3, `--dictionnaire`), l'agent voit les
+colonnes de chaque table et les relations, qualifie chaque colonne par sa propre table
+(`'usage'[data_used]`) et indique la table où créer la mesure ; les contrôles refusent
+une colonne citée avec la mauvaise table et indiquent la bonne. Un modèle à une table
+garde exactement le même prompt.
 
 ```bash
 python -m generator "Part des contrats mensuels selon le mode de paiement" --sortie out/ --mesures
