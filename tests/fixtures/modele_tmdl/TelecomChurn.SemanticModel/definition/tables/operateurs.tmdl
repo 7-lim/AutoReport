@@ -1,0 +1,11 @@
+table operateurs
+
+	column telecom_partner
+		dataType: string
+		summarizeBy: none
+		sourceColumn: telecom_partner
+
+	column operator_status
+		dataType: string
+		summarizeBy: none
+		sourceColumn: operator_status
