@@ -81,6 +81,8 @@ class ResultatAnalyse:
     analyse: AnalyseBesoin
     #: cles proposees par le LLM et absentes du dictionnaire (ecartees)
     ecartees: list[str] = field(default_factory=list)
+    #: mesures du dictionnaire retirees, avec la raison
+    retirees: list[str] = field(default_factory=list)
 
 
 # --------------------------------------------------------------------------- #
@@ -165,6 +167,19 @@ def _cle(dico: DataDictionary, terme: str, *, mesure: bool) -> str | None:
     return cle if ok else None
 
 
+_RE_COLONNE = re.compile(r"'[^']+'\[([^\]]+)\]")
+
+
+def _moyenne_de_l_axe(dico: DataDictionary, cle: str, axes: list[str]) -> str | None:
+    """L'axe dont la mesure n'agrege que la colonne (moyenne de X par X : chaque
+    point vaut sa propre valeur), sinon None."""
+    mesure = dico.get_mesure(cle)
+    if mesure is None:
+        return None
+    colonnes = set(_RE_COLONNE.findall(mesure.definition_dax))
+    return next((a for a in axes if colonnes == {a}), None)
+
+
 def _cle_quelconque(dico: DataDictionary, terme: str) -> str | None:
     return _cle(dico, terme, mesure=True) or _cle(dico, terme, mesure=False)
 
@@ -186,8 +201,15 @@ def verifier_analyse(analyse: AnalyseBesoin, dico: DataDictionary) -> ResultatAn
                 retenues.append(cle)
         return retenues
 
-    mesures = cles(analyse.mesures, mesure=True)
+    proposees = cles(analyse.mesures, mesure=True)
     axes = cles(analyse.axes, mesure=False)
+    mesures, retirees = [], []
+    for cle in proposees:
+        axe = _moyenne_de_l_axe(dico, cle, axes)
+        if axe is None:
+            mesures.append(cle)
+        else:
+            retirees.append(f"{cle} (n'agrege que l'axe {axe})")
     montrees = set(mesures) | set(axes)
     ambiguites = []
     for a in analyse.ambiguites[:MAX_QUESTIONS]:
@@ -220,7 +242,7 @@ def verifier_analyse(analyse: AnalyseBesoin, dico: DataDictionary) -> ResultatAn
         ambiguites=ambiguites,
         hypotheses=hypotheses[:MAX_HYPOTHESES],
     )
-    return ResultatAnalyse(propre, ecartees)
+    return ResultatAnalyse(propre, ecartees, retirees)
 
 
 def analyser(
@@ -316,14 +338,19 @@ def resoudre_ambiguites(
         _ajuster(analyse, a, choix, dico)
 
 
-def texte_pour_concepteur(etat: EtatAgent) -> str:
-    """Bloc ajoute au premier message du Concepteur ("" sans analyse)."""
+def texte_pour_concepteur(etat: EtatAgent, dico: DataDictionary | None = None) -> str:
+    """Bloc ajoute au premier message du Concepteur ("" sans analyse). Avec `dico`,
+    les axes ordonnes sont signales (line_chart)."""
     analyse = etat.analyse
     if analyse is None:
         return ""
     lignes = ["ANALYSE DU BESOIN (Analyste ; cles verifiees dans le dictionnaire) :"]
     lignes.append(f"- mesures attendues : {', '.join(analyse.mesures) or '(aucune)'}")
     lignes.append(f"- axes d'analyse : {', '.join(analyse.axes) or '(aucun : vue d ensemble)'}")
+    ordonnes = [a for a in analyse.axes if dico is not None
+                and (dim := dico.get_dimension(a)) is not None and outils.est_ordonnee(dim)]
+    if ordonnes:
+        lignes.append(f"- axes ordonnes : {', '.join(ordonnes)} -> line_chart (skill choix_visuel)")
     if analyse.restrictions:
         lignes.append(f"- restrictions : {'; '.join(analyse.restrictions)}")
     for q, r in etat.questions_reponses:

@@ -62,6 +62,8 @@ def test_index_compact_liste_toutes_les_cles(dico):
     for cle in dico.mesure_keys() | dico.dimension_keys():
         assert f"- {cle} : " in index
     assert "- tranche_anciennete : Tranche d'anciennete [ordonnee]" in index
+    assert "- nombre_services : Nombre de services souscrits [ordonnee]" in index
+    assert "- contrat : Type de contrat\n" in index
     assert len(index) < 2000  # bien plus court que le dictionnaire complet
 
 
@@ -163,7 +165,7 @@ def test_spec_assemblee_en_python(dico):
 def test_instructions_sans_dictionnaire_complet(dico):
     texte = instructions(dico)
     assert "INDEX DU DICTIONNAIRE" in texte and "rechercher_dictionnaire" in texte
-    assert len(texte) < 6000
+    assert len(texte) < 6200  # index compact (~6 000 car.), jamais le dictionnaire entier
     assert dico.get_mesure("arpu").description not in texte  # details : par recherche
 
 

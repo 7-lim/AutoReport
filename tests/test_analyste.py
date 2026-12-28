@@ -132,6 +132,26 @@ def test_verifier_analyse_filtre_les_hypotheses(dico):
     assert "cle_inventee" in res.ecartees
 
 
+def test_verifier_analyse_retire_la_moyenne_de_l_axe(dico):
+    # besoin 07 : nb_moyen_services = AVERAGE(nombre_services), par nombre_services
+    brute = _analyse(mesures=["nb_moyen_services", "taux_resiliation", "nb_clients"],
+                     axes=["nombre_services"])
+    res = analyste.verifier_analyse(brute, dico)
+    assert res.analyse.mesures == ["taux_resiliation", "nb_clients"]
+    assert res.retirees == ["nb_moyen_services (n'agrege que l'axe nombre_services)"]
+    # sans cet axe, la mesure reste
+    sans_axe = analyste.verifier_analyse(_analyse(mesures=["nb_moyen_services"],
+                                                  axes=["contrat"]), dico)
+    assert sans_axe.analyse.mesures == ["nb_moyen_services"] and sans_axe.retirees == []
+
+
+def test_texte_pour_concepteur_signale_les_axes_ordonnes(dico):
+    etat = _etat(mesures=["taux_resiliation"], axes=["nombre_services", "contrat"])
+    texte = analyste.texte_pour_concepteur(etat, dico)
+    assert "- axes ordonnes : nombre_services -> line_chart (skill choix_visuel)" in texte
+    assert "axes ordonnes" not in analyste.texte_pour_concepteur(etat)
+
+
 # --------------------------------------------------------------------------- #
 # Questions et hypotheses
 # --------------------------------------------------------------------------- #
