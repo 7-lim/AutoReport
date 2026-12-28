@@ -363,6 +363,8 @@ def _analyser(
                    f"absentes du dictionnaire : {', '.join(res.ecartees)}")
     if res.retirees:
         etat.noter(analyste.AGENT, "mesures retirees", "; ".join(res.retirees))
+    if res.ajoutees:
+        etat.noter(analyste.AGENT, "mesures ajoutees", "; ".join(res.ajoutees))
     analyste.resoudre_ambiguites(etat, dico, demander)
     return _nom_modele(trace_appel)
 

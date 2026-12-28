@@ -83,6 +83,8 @@ class ResultatAnalyse:
     ecartees: list[str] = field(default_factory=list)
     #: mesures du dictionnaire retirees, avec la raison
     retirees: list[str] = field(default_factory=list)
+    #: mesures ajoutees par le code, avec la raison
+    ajoutees: list[str] = field(default_factory=list)
 
 
 # --------------------------------------------------------------------------- #
@@ -168,6 +170,14 @@ def _cle(dico: DataDictionary, terme: str, *, mesure: bool) -> str | None:
 
 
 _RE_COLONNE = re.compile(r"'[^']+'\[([^\]]+)\]")
+#: "repartition des clients" : le nombre de clients, meme si le LLM l'oublie
+_RE_REPARTITION = re.compile(r"\b(repartition|distribution) (des |de nos |de )?clients?\b")
+_RE_COMPTAGE = re.compile(r"^\s*COUNTROWS\s*\(\s*'[^']+'\s*\)\s*$", re.IGNORECASE)
+
+
+def mesure_comptage(dico: DataDictionary) -> str | None:
+    """La mesure qui compte les lignes de la table (COUNTROWS('Table')), sinon None."""
+    return next((m.cle for m in dico.mesures if _RE_COMPTAGE.match(m.definition_dax)), None)
 
 
 def _moyenne_de_l_axe(dico: DataDictionary, cle: str, axes: list[str]) -> str | None:
@@ -184,11 +194,13 @@ def _cle_quelconque(dico: DataDictionary, terme: str) -> str | None:
     return _cle(dico, terme, mesure=True) or _cle(dico, terme, mesure=False)
 
 
-def verifier_analyse(analyse: AnalyseBesoin, dico: DataDictionary) -> ResultatAnalyse:
+def verifier_analyse(analyse: AnalyseBesoin, dico: DataDictionary,
+                     besoin: str = "") -> ResultatAnalyse:
     """Garde-fou : cles ramenees a leur forme canonique, cles inconnues ecartees,
     2 ambiguites au plus, hypothese toujours parmi les options ; une ambiguite dont le
     rapport montre deja toutes les options est retiree ; 3 hypotheses au plus, chacune
-    vers une cle montree, et seulement si le dictionnaire ne tranche pas deja."""
+    vers une cle montree, et seulement si le dictionnaire ne tranche pas deja ;
+    "repartition des clients" dans `besoin` ajoute la mesure de comptage."""
     ecartees: list[str] = []
 
     def cles(termes: list[str], *, mesure: bool) -> list[str]:
@@ -210,6 +222,11 @@ def verifier_analyse(analyse: AnalyseBesoin, dico: DataDictionary) -> ResultatAn
             mesures.append(cle)
         else:
             retirees.append(f"{cle} (n'agrege que l'axe {axe})")
+    ajoutees = []
+    comptage = mesure_comptage(dico)
+    if comptage and comptage not in mesures and _RE_REPARTITION.search(normaliser(besoin)):
+        mesures.append(comptage)
+        ajoutees.append(f"{comptage} (« repartition des clients »)")
     montrees = set(mesures) | set(axes)
     ambiguites = []
     for a in analyse.ambiguites[:MAX_QUESTIONS]:
@@ -242,7 +259,7 @@ def verifier_analyse(analyse: AnalyseBesoin, dico: DataDictionary) -> ResultatAn
         ambiguites=ambiguites,
         hypotheses=hypotheses[:MAX_HYPOTHESES],
     )
-    return ResultatAnalyse(propre, ecartees, retirees)
+    return ResultatAnalyse(propre, ecartees, retirees, ajoutees)
 
 
 def analyser(
@@ -256,7 +273,7 @@ def analyser(
     """Analyse le besoin (un appel LLM). Leve llm.AppelLLMError en cas d'echec."""
     brute = _appeler_llm(prompt_analyste(besoin, dico), settings=settings, session=session,
                          trace=trace)
-    return verifier_analyse(brute, dico)
+    return verifier_analyse(brute, dico, besoin)
 
 
 # --------------------------------------------------------------------------- #

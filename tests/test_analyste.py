@@ -145,6 +145,22 @@ def test_verifier_analyse_retire_la_moyenne_de_l_axe(dico):
     assert sans_axe.analyse.mesures == ["nb_moyen_services"] and sans_axe.retirees == []
 
 
+def test_repartition_des_clients_ajoute_le_comptage(dico):
+    assert analyste.mesure_comptage(dico) == "nb_clients"
+    besoin_9 = ("Repartition des clients avec personnes a charge ou partenaire, et leur "
+                "revenu mensuel moyen.")
+    res = analyste.verifier_analyse(_analyse(mesures=["arpu"], axes=["partenaire"]), dico,
+                                    besoin_9)
+    assert res.analyse.mesures == ["arpu", "nb_clients"]
+    assert res.ajoutees == ["nb_clients (« repartition des clients »)"]
+    # deja la, ou besoin sans "repartition des clients" : rien d'ajoute
+    deja = analyste.verifier_analyse(_analyse(mesures=["nb_clients", "arpu"]), dico, besoin_9)
+    assert deja.analyse.mesures == ["nb_clients", "arpu"] and deja.ajoutees == []
+    autre = analyste.verifier_analyse(_analyse(mesures=["arpu"]), dico,
+                                      "Repartition du revenu par contrat")
+    assert autre.analyse.mesures == ["arpu"]
+
+
 def test_texte_pour_concepteur_signale_les_axes_ordonnes(dico):
     etat = _etat(mesures=["taux_resiliation"], axes=["nombre_services", "contrat"])
     texte = analyste.texte_pour_concepteur(etat, dico)
