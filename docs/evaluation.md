@@ -356,6 +356,27 @@ l'utilisateur (`PBI_MODELING_MCP_ACCEPT_EULA=true` dans `.env`).
   Le cas 08 reste un échec de l'évaluation : sa mesure est du DAX valide, mais le
   dictionnaire couvre déjà appels et SMS.
 
+## Suivi (2026-12-28) : le modèle Power BI lu directement, sans dictionnaire
+
+`python scripts/evaluer_agent.py --mode agent --jeu telecomchurn-modele` : les 8 besoins
+TelecomChurn, mêmes specs attendues, mais les agents lisent le modèle
+(`tests/fixtures/modele_tmdl/TelecomChurn.SemanticModel`, structure seule, sans CSV)
+au lieu de `dictionnaire_multi_tables.json`. Enregistré le 2026-12-28 sur Groq :
+35 appels, dont 31 de `openai/gpt-oss-20b` (quota du jour de `openai/gpt-oss-120b`
+épuisé après 4 réponses ; le jeu au dictionnaire JSON a été enregistré avec
+`gpt-oss-120b`).
+
+| Source | Specs valides | Binding | PBIR | Pertinence KPIs / dimensions / visuels | Appels |
+| --- | --- | --- | --- | --- | --- |
+| Dictionnaire JSON écrit à la main | 8/8 | 8/8 | 8/8 | 1,00 / 1,00 / 1,00 | 33 |
+| Modèle lu directement (aucune description ni synonyme) | 8/8 | 8/8 | 8/8 | 0,92 / 1,00 / 1,00 | 35 |
+
+Seul écart : 06 (« Evolution du taux de resiliation selon le nombre de personnes a
+charge ») ajoute le nombre de clients et le nombre de résiliés au taux attendu (KPIs
+0,33) ; dimensions et visuels restent justes. Le modèle ne contient ni descriptions ni
+synonymes ni valeurs de colonnes : les noms français de ses mesures suffisent ici.
+Ajouter descriptions et synonymes dans Power BI est la piste pour les besoins vagues.
+
 ## Suivi (2026-12-28) : hypothèses de l'Analyste resserrées
 
 `python scripts/evaluer_agent.py --mode agent` (rejeu, réenregistré le 2026-12-28 :
