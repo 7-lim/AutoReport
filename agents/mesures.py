@@ -248,6 +248,8 @@ CONSIGNES
    mesure : le visuel decoupe deja la mesure existante. "Taux de resiliation par
    contrat" = [Taux de resiliation] decoupe par contrat : rien a proposer. Le nom et
    la cle d'une mesure ne citent jamais d'axe.
+   "X et Y" cite deux notions : si chacune a sa mesure, rien a proposer. Ne fusionne
+   jamais deux mesures existantes en une nouvelle.
 2. Une mesure, pas une colonne calculee : un resultat agrege (compte, somme, moyenne,
    taux, part). Une tranche ou une categorie n'est pas une mesure.
 3. Colonnes toujours qualifiees par la table : 'Table'[colonne]. Une mesure existante
@@ -344,6 +346,13 @@ def _sans_chaines(expr: str) -> str:
     return _RE_CHAINE.sub('""', expr)
 
 
+_RE_RELATED = re.compile(r"\bRELATED\s*\(", re.IGNORECASE)
+#: fonctions qui creent un contexte de ligne (RELATED y est permis)
+_RE_ITERATEUR = re.compile(
+    r"\b(?:SUMX|AVERAGEX|MINX|MAXX|COUNTX|COUNTAX|PRODUCTX|CONCATENATEX|RANKX|FILTER|"
+    r"ADDCOLUMNS|SELECTCOLUMNS|GENERATE|GENERATEALL)\s*\(", re.IGNORECASE)
+
+
 def _syntaxe(expr: str) -> list[str]:
     erreurs = []
     if expr.count('"') % 2:
@@ -362,6 +371,10 @@ def _syntaxe(expr: str) -> list[str]:
         erreurs.append("DEFINE / EVALUATE interdits : donner l'expression de la mesure seule")
     if _RE_NOM_EGAL.match(code) and not re.match(r"^\s*VAR\b", code, re.I):
         erreurs.append("donner l'expression seule, sans 'Nom ='")
+    if _RE_RELATED.search(code) and not _RE_ITERATEUR.search(code):
+        erreurs.append("RELATED demande un contexte de ligne (SUMX, FILTER...) : dans "
+                       "CALCULATE, filtre directement la colonne de la table reliee, "
+                       "ex. 'Table'[colonne] = \"valeur\"")
     return erreurs
 
 

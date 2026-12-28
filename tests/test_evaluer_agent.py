@@ -546,9 +546,17 @@ DATA_PAR_APPEL = {
 
 @pytest.mark.parametrize(("table", "colonnes_ok"), [("usage", True), ("clients", False)])
 def test_mesures_cas_multi_tables(tmp_path, llm_scripte, table, colonnes_ok):
-    # cas 6 : son propre dictionnaire (plusieurs tables) et la table de rangement attendue
+    # cas 6 : son propre dictionnaire (plusieurs tables) ; table de rangement attendue
+    # ajoutee ici (le cas enregistre ne l'exige pas)
     llm_scripte(_reponse_mesures({**DATA_PAR_APPEL, "table": table}))
-    (ligne,) = _evaluer_mesures(tmp_path, [6], enregistrer=True)
+    ((chemin, cas),) = ev.charger_fixtures("mesures", [6])
+    (ligne,) = ev.evaluer(
+        [(chemin, {**cas, "table_attendue": "usage"})], mode="mesures", enregistrer=True,
+        dico=load_dictionary(), champs=None,
+        dossier_enregistrements=tmp_path / "enregistrements",
+        dossier_rapports=tmp_path / "rapports", valideur_pbir=_pbir_ok,
+        settings=_reglages(), afficher=lambda _texte: None,
+    )
     assert (ligne.mesures_retenues, ligne.mesures_attendu_ok, ligne.mesures_controles_ok) == (
         1, True, True)
     assert ligne.mesures_colonnes_ok is colonnes_ok

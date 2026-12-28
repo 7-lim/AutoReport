@@ -135,6 +135,19 @@ def test_erreurs_multi_tables(multi, champs, attendu):
     assert any(attendu in e for e in erreurs), erreurs
 
 
+def test_related_sans_iterateur_refuse(multi):
+    # cas 07 enregistre : RELATED dans un filtre de CALCULATE, refuse par Power BI
+    filtre = _p(table="clients", expression_dax=(
+        "DIVIDE(CALCULATE(COUNTROWS('clients'), RELATED('operateurs'[operator_status]) = "
+        "\"Public\"), [Nombre de clients])"))
+    assert any("RELATED demande un contexte de ligne" in e
+               for e in verifier_proposition(filtre, multi))
+    # dans un iterateur, RELATED est permis
+    iterateur = _p(table="clients", expression_dax=(
+        "SUMX(FILTER('clients', RELATED('operateurs'[operator_status]) = \"Public\"), 1)"))
+    assert not any("RELATED" in e for e in verifier_proposition(iterateur, multi))
+
+
 def test_valeurs_controlees_dans_la_bonne_table(multi):
     # telecom_partner existe dans clients et operateurs : les deux ont des valeurs
     ok = _p(expression_dax="CALCULATE(SUM('usage'[data_used]), 'operateurs'[telecom_partner] = \"BSNL\")")
