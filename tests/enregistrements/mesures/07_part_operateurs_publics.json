@@ -1,0 +1,53 @@
+{
+  "format": 2,
+  "fixture": 7,
+  "nom": "part_operateurs_publics",
+  "reponses": {
+    "f3f3e985d7ac1c1f": [
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-120b",
+        "sortie": "native",
+        "duree_s": 12.1,
+        "enregistre_le": "2026-12-28",
+        "fin_du_prompt": " [Age moyen] (cle age_moyen, table 'clients') = AVERAGE('clients'[age])\n\nBESOIN METIER :\n\"\"\"Part des clients rattaches a un operateur public, selon le genre.\"\"\"",
+        "reponse": {
+          "mesures": [
+            {
+              "cle": "part_clients_operateur_public",
+              "nom": "Part des clients rattachés à un opérateur public",
+              "description": "Proportion des clients dont l'opérateur est de statut public, découpable par genre.",
+              "notion": "Part des clients rattachés à un opérateur public",
+              "table": "clients",
+              "format": "0.0%",
+              "expression_dax": "DIVIDE(\n    CALCULATE(\n        COUNTROWS('clients'),\n        RELATED('operateurs'[operator_status]) = \"Public\"\n    ),\n    [Nombre de clients]\n)"
+            }
+          ]
+        }
+      }
+    ],
+    "b01c36e0cd73b43a": [
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-120b",
+        "sortie": "native",
+        "duree_s": 0.72,
+        "enregistre_le": "2026-12-28",
+        "fin_du_prompt": "iee, ex. 'Table'[colonne] = \"valeur\"\n\nRenvoie toutes les mesures : les valides telles quelles, les autres corrigees, ou retirees si la notion est deja couverte.",
+        "reponse": {
+          "mesures": [
+            {
+              "cle": "part_clients_operateur_public",
+              "nom": "Part des clients rattachés à un opérateur public",
+              "expression_dax": "DIVIDE(\n    CALCULATE(\n        COUNTROWS('clients'),\n        'operateurs'[operator_status] = \"Public\"\n    ),\n    [Nombre de clients]\n)",
+              "format": "0.0%",
+              "description": "Proportion des clients dont l'opérateur a le statut \"Public\", découpable par genre.",
+              "notion": "Part des clients rattachés à un opérateur public",
+              "table": "clients"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

@@ -482,13 +482,20 @@ PART_MENSUELS = {
 
 
 def test_cas_de_mesures_coherents():
+    from agents.mesures import structure_modele
+
     cas = ev.charger_fixtures("mesures")
-    assert [c["id"] for _, c in cas] == [1, 2, 3, 4, 5]
-    dico = load_dictionary()
+    assert [c["id"] for _, c in cas] == [1, 2, 3, 4, 5, 6, 7, 8]
+    defaut = load_dictionary()
     for _, c in cas:
         assert c["aucune_attendue"] == (not c["colonnes_attendues"])
+        structure = structure_modele(ev.dictionnaire_du_cas(c, defaut))
         for col in c["colonnes_attendues"]:
-            assert dico.get_dimension(col) is not None
+            assert structure.table_de(col) is not None, (c["nom"], col)
+        if c.get("table_attendue"):
+            assert c["table_attendue"] in structure.tables
+    # 6 a 8 : modele a plusieurs tables
+    assert [c["id"] for _, c in cas if c.get("dictionnaire")] == [6, 7, 8]
 
 
 def test_mesures_enregistre_puis_rejoue(tmp_path, llm_scripte):
@@ -528,3 +535,30 @@ def test_mesures_colonnes_manquantes(tmp_path, llm_scripte):
     (ligne,) = _evaluer_mesures(tmp_path, [2], enregistrer=True)
     assert (ligne.mesures_attendu_ok, ligne.mesures_colonnes_ok) == (True, False)
     assert "colonnes attendues=['service_internet'] utilisees=['contrat']" in ligne.ecarts
+
+
+DATA_PAR_APPEL = {
+    "cle": "data_par_appel", "nom": "Data par appel",
+    "expression_dax": "DIVIDE(SUM('usage'[data_used]), SUM('usage'[calls_made]))",
+    "format": "#,0.0", "description": "d", "notion": "n",
+}
+
+
+@pytest.mark.parametrize(("table", "colonnes_ok"), [("usage", True), ("clients", False)])
+def test_mesures_cas_multi_tables(tmp_path, llm_scripte, table, colonnes_ok):
+    # cas 6 : son propre dictionnaire (plusieurs tables) ; table de rangement attendue
+    # ajoutee ici (le cas enregistre ne l'exige pas)
+    llm_scripte(_reponse_mesures({**DATA_PAR_APPEL, "table": table}))
+    ((chemin, cas),) = ev.charger_fixtures("mesures", [6])
+    (ligne,) = ev.evaluer(
+        [(chemin, {**cas, "table_attendue": "usage"})], mode="mesures", enregistrer=True,
+        dico=load_dictionary(), champs=None,
+        dossier_enregistrements=tmp_path / "enregistrements",
+        dossier_rapports=tmp_path / "rapports", valideur_pbir=_pbir_ok,
+        settings=_reglages(), afficher=lambda _texte: None,
+    )
+    assert (ligne.mesures_retenues, ligne.mesures_attendu_ok, ligne.mesures_controles_ok) == (
+        1, True, True)
+    assert ligne.mesures_colonnes_ok is colonnes_ok
+    if not colonnes_ok:
+        assert "table attendue=usage rangee dans=['clients']" in ligne.ecarts

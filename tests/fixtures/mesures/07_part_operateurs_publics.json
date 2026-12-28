@@ -1,0 +1,10 @@
+{
+  "id": 7,
+  "nom": "part_operateurs_publics",
+  "description_metier": "Part des clients rattaches a un operateur public, selon le genre.",
+  "dictionnaire": "tests/fixtures/dictionnaire_multi_tables.json",
+  "colonnes_attendues": [
+    "operator_status"
+  ],
+  "aucune_attendue": false
+}

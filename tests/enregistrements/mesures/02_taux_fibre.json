@@ -3,23 +3,24 @@
   "fixture": 2,
   "nom": "taux_fibre",
   "reponses": {
-    "39dab9b5d3531bcd": [
+    "c76c7cdc4e0c46d1": [
       {
         "fournisseur": "groq",
         "modele": "openai/gpt-oss-120b",
         "sortie": "native",
-        "duree_s": 0.62,
-        "enregistre_le": "2026-12-27",
+        "duree_s": 0.74,
+        "enregistre_le": "2026-12-28",
         "fin_du_prompt": "egarde_en_ligne] = \"Oui\"), COUNTROWS('Clients'))\n\nBESOIN METIER :\n\"\"\"Suivre le taux d'adoption de la fibre optique selon la tranche d'ancienneté des clients.\"\"\"",
         "reponse": {
           "mesures": [
             {
               "cle": "taux_adoption_fibre_optique",
               "nom": "Taux d'adoption de la fibre optique",
-              "description": "Proportion de clients dont le service internet est la fibre optique.",
-              "notion": "taux d'adoption de la fibre optique selon la tranche d'ancienneté",
-              "expression_dax": "DIVIDE(CALCULATE(COUNTROWS('Clients'), 'Clients'[service_internet] = \"Fibre optique\"), COUNTROWS('Clients'))",
-              "format": "0.0%"
+              "description": "Proportion de clients dont le service internet est Fibre optique.",
+              "notion": "taux d'adoption de la fibre optique",
+              "table": "Clients",
+              "format": "0.0%",
+              "expression_dax": "DIVIDE(\n    CALCULATE(COUNTROWS('Clients'), 'Clients'[service_internet] = \"Fibre optique\"),\n    COUNTROWS('Clients')\n)"
             }
           ]
         }

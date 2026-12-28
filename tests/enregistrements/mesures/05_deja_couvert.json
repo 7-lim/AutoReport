@@ -3,44 +3,14 @@
   "fixture": 5,
   "nom": "deja_couvert",
   "reponses": {
-    "04b4bfe6b63cf40a": [
+    "ad5f8f7ac9b8b2f2": [
       {
         "fournisseur": "groq",
         "modele": "openai/gpt-oss-120b",
         "sortie": "native",
-        "duree_s": 0.76,
-        "enregistre_le": "2026-12-27",
+        "duree_s": 1.73,
+        "enregistre_le": "2026-12-28",
         "fin_du_prompt": "lients'), 'Clients'[sauvegarde_en_ligne] = \"Oui\"), COUNTROWS('Clients'))\n\nBESOIN METIER :\n\"\"\"Taux de résiliation et revenu mensuel moyen par type de contrat.\"\"\"",
-        "reponse": {
-          "mesures": [
-            {
-              "cle": "taux_resiliation_par_contrat",
-              "nom": "Taux de résiliation par type de contrat",
-              "description": "Proportion de clients résiliés parmi les clients d'un même type de contrat.",
-              "notion": "Taux de résiliation par type de contrat",
-              "expression_dax": "DIVIDE(\n    CALCULATE(COUNTROWS('Clients'), 'Clients'[resiliation] = \"Oui\"),\n    CALCULATE(COUNTROWS('Clients'))\n)",
-              "format": "0.0%"
-            },
-            {
-              "cle": "revenu_mensuel_moyen_par_contrat",
-              "nom": "Revenu mensuel moyen par type de contrat",
-              "description": "Montant moyen des charges mensuelles pour les clients d'un même type de contrat.",
-              "notion": "Revenu mensuel moyen par type de contrat",
-              "expression_dax": "AVERAGE('Clients'[charges_mensuelles])",
-              "format": "#,0.00 EUR"
-            }
-          ]
-        }
-      }
-    ],
-    "7ff07b7570f43ef7": [
-      {
-        "fournisseur": "groq",
-        "modele": "openai/gpt-oss-120b",
-        "sortie": "native",
-        "duree_s": 0.44,
-        "enregistre_le": "2026-12-27",
-        "fin_du_prompt": "suel moyen]) : retire la proposition\n\nRenvoie toutes les mesures : les valides telles quelles, les autres corrigees, ou retirees si la notion est deja couverte.",
         "reponse": {
           "mesures": []
         }

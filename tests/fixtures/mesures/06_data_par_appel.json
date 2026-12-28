@@ -1,0 +1,11 @@
+{
+  "id": 6,
+  "nom": "data_par_appel",
+  "description_metier": "Consommation de data par appel passe, selon l'operateur du client.",
+  "dictionnaire": "tests/fixtures/dictionnaire_multi_tables.json",
+  "colonnes_attendues": [
+    "data_used",
+    "calls_made"
+  ],
+  "aucune_attendue": false
+}

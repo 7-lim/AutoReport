@@ -1,0 +1,8 @@
+{
+  "id": 8,
+  "nom": "deja_couvert_multi",
+  "description_metier": "Moyenne des appels et des SMS par client, selon l'operateur.",
+  "dictionnaire": "tests/fixtures/dictionnaire_multi_tables.json",
+  "colonnes_attendues": [],
+  "aucune_attendue": true
+}
