@@ -3,61 +3,70 @@
   "fixture": 6,
   "nom": "ajouter_mesure",
   "reponses": {
-    "ed589a6ca93f6948": [
+    "bd7355e30397ffd5": [
       {
-        "fournisseur": "groq",
-        "modele": "openai/gpt-oss-120b",
+        "fournisseur": "google",
+        "modele": "gemini-3.5-flash",
         "sortie": "outils",
-        "duree_s": 0.71,
-        "enregistre_le": "2026-12-27",
+        "duree_s": 7.55,
+        "enregistre_le": "2026-12-28",
         "fin_du_prompt": "t sa place. Ne touche pas au reste du rapport. Puis appelle terminer avec le titre actuel (ou le nouveau, si la demande le change) et la reformulation actuelle.",
         "message": {
           "parts": [
             {
               "tool_name": "ajouter_visuel",
-              "args": "{\"axe\":\"senior\",\"mesures\":[\"arpu\"],\"titre\":\"Revenu mensuel moyen : clients seniors vs non-seniors\",\"type\":\"bar_chart\"}",
-              "tool_call_id": "fc_3437cdb3-9907-4dc9-adf3-1c659418e2b7",
+              "args": {
+                "titre": "Revenu mensuel moyen des clients seniors vs non-seniors",
+                "axe": "senior",
+                "type": "bar_chart",
+                "mesures": [
+                  "arpu"
+                ]
+              },
+              "tool_call_id": "call_649709218099109160",
               "tool_kind": null,
               "ui_visibility": null,
               "id": null,
-              "provider_name": null,
-              "provider_details": null,
+              "provider_name": "google",
+              "provider_details": {
+                "thought_signature": "Eq0BCqoBAVjVB3vouUg9LQuEKORgrzqP4g12I1yYfo/+H2lXdd03ok1X0Jy0EP8sBoyqsG4+ikZ84GLPeuYyCVRXTs6XhddROWj/JfHSlGuksNgtkTFBb5iPpDzA+FdCCmgvWg6uuNGvBTJ/u9sqI3tWYM5Pn+VEzWvjHibNQ/92Udd3Kmm4mQdyKXi7/0jjfHIzBJ13e7vPsBB0SAEqoH52OKHODs5DAyDfCi9vWRs="
+              },
               "part_kind": "tool-call"
             }
           ],
           "usage": {
-            "input_tokens": 2821,
+            "input_tokens": 3205,
             "cache_write_tokens": 0,
             "cache_write_1h_tokens": 0,
-            "cache_read_tokens": 2560,
-            "output_tokens": 164,
-            "output_reasoning_tokens": 97,
+            "cache_read_tokens": 0,
+            "output_tokens": 52,
+            "output_reasoning_tokens": 0,
             "input_audio_tokens": 0,
             "cache_audio_read_tokens": 0,
             "output_audio_tokens": 0,
             "audio_seconds": 0.0,
             "details": {
-              "reasoning_tokens": 97
+              "text_prompt_tokens": 3205
             },
-            "cost": null
+            "cost": null,
+            "input_text_tokens": 3205
           },
-          "model_name": "openai/gpt-oss-120b",
+          "model_name": "gemini-3.6-flash",
           "model_id": null,
-          "timestamp": "2026-12-26T23:35:04.870228Z",
-          "request_timestamp": "2026-12-26T23:35:04.162431Z",
-          "duration": "PT0.708086S",
+          "timestamp": "2026-12-28T02:31:35.622865Z",
+          "request_timestamp": "2026-12-28T02:31:28.076713Z",
+          "duration": "PT7.546296S",
           "kind": "response",
-          "provider_name": "groq",
-          "provider_url": "https://api.groq.com",
+          "provider_name": "google",
+          "provider_url": "https://generativelanguage.googleapis.com/",
           "pricing_provider": null,
-          "canonical_system": null,
+          "canonical_system": "google",
           "provider_details": {
-            "finish_reason": "tool_calls",
-            "timestamp": "2026-12-26T23:35:04Z",
-            "service_tier": "on_demand"
+            "finish_reason": "STOP",
+            "service_tier": "standard"
           },
-          "provider_response_id": "chatcmpl-3d6a9bee-2985-4fd9-92e3-da8adaadae42",
-          "finish_reason": "tool_call",
+          "provider_response_id": "AMoxa-KvHdSfkdUP8If0wAk",
+          "finish_reason": "stop",
           "run_id": null,
           "conversation_id": null,
           "metadata": null,
@@ -68,59 +77,64 @@
         }
       },
       {
-        "fournisseur": "groq",
-        "modele": "openai/gpt-oss-120b",
+        "fournisseur": "google",
+        "modele": "gemini-3.5-flash",
         "sortie": "outils",
-        "duree_s": 0.32,
-        "enregistre_le": "2026-12-27",
+        "duree_s": 17.42,
+        "enregistre_le": "2026-12-28",
         "fin_du_prompt": "t sa place. Ne touche pas au reste du rapport. Puis appelle terminer avec le titre actuel (ou le nouveau, si la demande le change) et la reformulation actuelle.",
         "message": {
           "parts": [
             {
               "tool_name": "terminer",
-              "args": "{\"reformulation\":\"Comparer le taux de résiliation des clients seniors et des clients non-seniors.\",\"titre\":\"depart\"}",
-              "tool_call_id": "fc_6cadd662-1ee2-43bb-9f54-5891b177b912",
+              "args": {
+                "reformulation": "Comparer le taux de resiliation et le revenu mensuel moyen des clients seniors et des clients non-seniors.",
+                "titre": "depart"
+              },
+              "tool_call_id": "call_3131360089339289886",
               "tool_kind": null,
               "ui_visibility": null,
               "id": null,
-              "provider_name": null,
-              "provider_details": null,
+              "provider_name": "google",
+              "provider_details": {
+                "thought_signature": "Eq0BCqoBAVjVB3u6sdWxrikUW3SyC8yX9q2lZPCROpHdQowiz9yOI0Sbz4fG+5tiDdG6Wp/Az5eqPg1ImUZ+HILPtXJw5HJOa7jtqh6g+/JI6VOlhkvnwvbT8Ua3QHObDKF77BEZo108GDBDb4H/MWSRZ8EdN/2pHUcenKcJ6P0c9Fqpym5GrgVc/ukqoUAWj6x+BL9znhYS9JsRfsCMffDfO4WWK44zmTwklnD5waY="
+              },
               "part_kind": "tool-call"
             }
           ],
           "usage": {
-            "input_tokens": 2894,
+            "input_tokens": 3289,
             "cache_write_tokens": 0,
             "cache_write_1h_tokens": 0,
-            "cache_read_tokens": 2560,
-            "output_tokens": 57,
-            "output_reasoning_tokens": 16,
+            "cache_read_tokens": 0,
+            "output_tokens": 45,
+            "output_reasoning_tokens": 0,
             "input_audio_tokens": 0,
             "cache_audio_read_tokens": 0,
             "output_audio_tokens": 0,
             "audio_seconds": 0.0,
             "details": {
-              "reasoning_tokens": 16
+              "text_prompt_tokens": 3289
             },
-            "cost": null
+            "cost": null,
+            "input_text_tokens": 3289
           },
-          "model_name": "openai/gpt-oss-120b",
+          "model_name": "gemini-3.6-flash",
           "model_id": null,
-          "timestamp": "2026-12-26T23:35:05.364820Z",
-          "request_timestamp": "2026-12-26T23:35:05.047984Z",
-          "duration": "PT0.316934S",
+          "timestamp": "2026-12-28T02:31:53.077295Z",
+          "request_timestamp": "2026-12-28T02:31:35.653364Z",
+          "duration": "PT17.42401S",
           "kind": "response",
-          "provider_name": "groq",
-          "provider_url": "https://api.groq.com",
+          "provider_name": "google",
+          "provider_url": "https://generativelanguage.googleapis.com/",
           "pricing_provider": null,
-          "canonical_system": null,
+          "canonical_system": "google",
           "provider_details": {
-            "finish_reason": "tool_calls",
-            "timestamp": "2026-12-26T23:35:05Z",
-            "service_tier": "on_demand"
+            "finish_reason": "STOP",
+            "service_tier": "standard"
           },
-          "provider_response_id": "chatcmpl-3ca4dc46-26c2-4101-a285-154d68797e3b",
-          "finish_reason": "tool_call",
+          "provider_response_id": "B8oxa5XKOujU7M8P4paUwQk",
+          "finish_reason": "stop",
           "run_id": null,
           "conversation_id": null,
           "metadata": null,

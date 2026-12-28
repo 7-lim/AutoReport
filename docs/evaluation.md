@@ -379,6 +379,11 @@ Résultats par besoin :
   `taux_resiliation`. Lecture défendable, variation d'un enregistrement à l'autre ;
   aucune règle n'a été ajoutée pour ce seul cas.
 
+Le mode modification partage les instructions du Concepteur (index compact) : ses 6 cas
+ont été réenregistrés le même jour avec Gemini (`gemini-3.5-flash`, 2 appels de
+`gemini-3.6-flash`), le quota Groq du jour étant épuisé. `--mode modification` :
+6/6 appliquées, 6/6 reste inchangé, 13 appels (15 avant).
+
 ## Historique : mesures Gemini (août 2026)
 
 Avant le harnais, l'ancien script `score_extraction.py` (10 appels réels, remplacé
