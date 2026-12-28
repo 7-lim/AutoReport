@@ -195,7 +195,7 @@ def generer_depuis_besoin(
     dico: DataDictionary | None = None,
     corriger: bool = False,
     max_tours: int = 3,
-    mode: str = "pipeline",
+    mode: str | None = None,
     valideur_pbir: Valideur | None = None,
     demander: Any = None,
     revue_llm: bool = True,
@@ -204,8 +204,8 @@ def generer_depuis_besoin(
 ) -> RapportGenere:
     """Chaine complete : besoin metier FR -> extraction -> validation -> rapport PBIR.
 
-    `mode` : "pipeline" (une extraction, chemin historique) ou "agent"
-    (Analyste, Concepteur + Critique, `agents/`). En mode agent, `max_tours` borne les
+    `mode` : "agent" (defaut : Analyste, Concepteur + Critique, `agents/`) ou
+    "pipeline" (une extraction, chemin historique ; defaut si `corriger`). En mode agent, `max_tours` borne les
     boucles Concepteur -> Critique et `valideur_pbir` sert a la Critique ;
     `demander` pose les questions de l'Analyste (sinon : hypotheses explicites) ;
     `revue_llm` : revue LLM du Critique apres ses controles deterministes.
@@ -217,7 +217,11 @@ def generer_depuis_besoin(
     `max_tours` tours.
     """
     dico = dico or load_dictionary()
+    mode = mode or ("pipeline" if corriger else "agent")
     if mode == "agent":
+        if corriger:
+            raise GenerationError("--corriger concerne le mode pipeline : le mode agent a sa "
+                                  "propre boucle")
         return _generer_par_agent(
             description, dico=dico, sortie=sortie, nom_rapport=nom_rapport,
             modele_nom=modele_nom, champs_modele=champs_modele, max_boucles=max_tours,
@@ -225,7 +229,7 @@ def generer_depuis_besoin(
             mesures=mesures, valideur_dax=valideur_dax,
         )
     if mesures:
-        raise GenerationError("--mesures demande le mode agent (--mode agent)")
+        raise GenerationError("--mesures demande le mode agent (sans --mode pipeline)")
     if mode != "pipeline":
         raise GenerationError(f"mode inconnu : {mode!r} (pipeline ou agent)")
     correction: ResultatCorrection | None = None

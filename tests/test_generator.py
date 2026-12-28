@@ -286,7 +286,8 @@ def test_sans_corriger_le_chemin_historique_ne_change_pas(
     monkeypatch.setenv("GROQ_API_KEY", "cle-de-test")
     fixture = fixtures_metier[0]
     appels = llm_simule(lambda nom, prompt: fixture["spec_attendu"])
-    res = generer_depuis_besoin(fixture["description_metier"], sortie=tmp_path, nom_rapport="f1")
+    res = generer_depuis_besoin(fixture["description_metier"], sortie=tmp_path, nom_rapport="f1",
+                                mode="pipeline")
     assert len(appels) == 1
     assert "Boucle de correction" not in res.trace.read_text(encoding="utf-8")
 
@@ -297,12 +298,12 @@ def test_sans_corriger_une_spec_invalide_echoue(tmp_path, llm_simule, monkeypatc
     fixture = fixtures_metier[0]
     appels = _llm_qui_se_corrige(llm_simule, monkeypatch, fixture)
     with pytest.raises(GenerationError, match="churn_rate"):
-        generer_depuis_besoin(fixture["description_metier"], sortie=tmp_path)
+        generer_depuis_besoin(fixture["description_metier"], sortie=tmp_path, mode="pipeline")
     assert len(appels) == 1  # pas de second appel sans --corriger
 
 
 # --------------------------------------------------------------------------- #
-# Mode agent (--mode agent)
+# Mode agent (defaut ; --mode agent)
 # --------------------------------------------------------------------------- #
 def _concepteur_scripte(llm_scripte, monkeypatch, fixture: dict, analyse: list,
                         revue: list) -> list[str]:
@@ -360,6 +361,48 @@ def test_mode_agent_et_corriger_sont_exclusifs(tmp_path, capsys):
     with pytest.raises(SystemExit):
         main(["--fixture", "1", "--sortie", str(tmp_path), "--mode", "agent", "--corriger"])
     assert "--corriger" in capsys.readouterr().err
+
+
+def _mode_choisi(monkeypatch, tmp_path, argv: list[str]) -> str:
+    """Mode que la CLI passe a generer_depuis_besoin (generation remplacee)."""
+    from generator.__main__ import main
+
+    vu: dict = {}
+
+    def faux(description, **kwargs):
+        vu.update(kwargs)
+        raise SystemExit(0)
+
+    monkeypatch.setattr("generator.__main__.generer_depuis_besoin", faux)
+    with pytest.raises(SystemExit):
+        main(["--fixture", "1", "--sortie", str(tmp_path), "--sans-questions", *argv])
+    return vu["mode"]
+
+
+@pytest.mark.parametrize(("argv", "attendu"), [
+    ([], "agent"),
+    (["--mode", "pipeline"], "pipeline"),
+    (["--corriger"], "pipeline"),
+    (["--mode", "agent"], "agent"),
+])
+def test_cli_mode_agent_par_defaut(monkeypatch, tmp_path, argv, attendu):
+    assert _mode_choisi(monkeypatch, tmp_path, argv) == attendu
+
+
+def test_generer_depuis_besoin_mode_agent_par_defaut(monkeypatch, tmp_path):
+    import generator.build as build
+
+    vu: list[str] = []
+    monkeypatch.setattr(build, "_generer_par_agent", lambda *a, **k: vu.append("agent"))
+    build.generer_depuis_besoin("besoin", sortie=tmp_path)
+    assert vu == ["agent"]
+
+
+def test_generer_depuis_besoin_agent_et_corriger_exclusifs(tmp_path):
+    from generator import GenerationError, generer_depuis_besoin
+
+    with pytest.raises(GenerationError, match="--corriger"):
+        generer_depuis_besoin("besoin", sortie=tmp_path, mode="agent", corriger=True)
 
 
 def test_mode_inconnu_refuse(tmp_path):
