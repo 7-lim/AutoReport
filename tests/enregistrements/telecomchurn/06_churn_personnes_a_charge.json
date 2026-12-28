@@ -1,0 +1,170 @@
+{
+  "format": 2,
+  "fixture": 6,
+  "nom": "churn_personnes_a_charge",
+  "reponses": {
+    "858cb80e05dde441": [
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-120b",
+        "sortie": "native",
+        "duree_s": 1.72,
+        "enregistre_le": "2026-12-28",
+        "fin_du_prompt": "s (Nombre de clients resilies) : Nombre de clients ayant resilie.\n\nBESOIN METIER :\n\"\"\"Evolution du taux de resiliation selon le nombre de personnes a charge.\"\"\"",
+        "reponse": {
+          "mesures": [
+            "taux_de_resiliation"
+          ],
+          "axes": [
+            "date_of_registration",
+            "num_dependents"
+          ],
+          "restrictions": [],
+          "ambiguites": [],
+          "hypotheses": []
+        }
+      }
+    ],
+    "cd705fc8cdc1f427": [
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-120b",
+        "sortie": "outils",
+        "duree_s": 1.01,
+        "enregistre_le": "2026-12-28",
+        "fin_du_prompt": " axes ordonnes : num_dependents -> line_chart (skill choix_visuel)\nChaque mesure attendue doit apparaitre dans un visuel, et chaque axe dans au moins un visuel.",
+        "message": {
+          "parts": [
+            {
+              "tool_name": "ajouter_visuel",
+              "args": "{\"axe\":\"num_dependents\",\"mesures\":[\"taux_de_resiliation\"],\"titre\":\"Evolution du taux de résiliation selon le nombre de personnes à charge\",\"type\":\"line_chart\"}",
+              "tool_call_id": "fc_1288928b-8b6e-4fdd-9084-dfdfb67f5783",
+              "tool_kind": null,
+              "ui_visibility": null,
+              "id": null,
+              "provider_name": null,
+              "provider_details": null,
+              "part_kind": "tool-call"
+            }
+          ],
+          "usage": {
+            "input_tokens": 2455,
+            "cache_write_tokens": 0,
+            "cache_write_1h_tokens": 0,
+            "cache_read_tokens": 0,
+            "output_tokens": 98,
+            "output_reasoning_tokens": 27,
+            "input_audio_tokens": 0,
+            "cache_audio_read_tokens": 0,
+            "output_audio_tokens": 0,
+            "audio_seconds": 0.0,
+            "details": {
+              "reasoning_tokens": 27
+            },
+            "cost": null
+          },
+          "model_name": "openai/gpt-oss-120b",
+          "model_id": null,
+          "timestamp": "2026-12-28T16:38:05.321949Z",
+          "request_timestamp": "2026-12-28T16:38:04.313688Z",
+          "duration": "PT1.008384S",
+          "kind": "response",
+          "provider_name": "groq",
+          "provider_url": "https://api.groq.com",
+          "pricing_provider": null,
+          "canonical_system": null,
+          "provider_details": {
+            "finish_reason": "tool_calls",
+            "timestamp": "2026-12-28T16:38:05Z",
+            "service_tier": "on_demand"
+          },
+          "provider_response_id": "chatcmpl-c7b53747-70f1-42a5-ba32-db4c28295fda",
+          "finish_reason": "tool_call",
+          "run_id": null,
+          "conversation_id": null,
+          "metadata": null,
+          "workspace_ref": null,
+          "history_digest": null,
+          "failed_attempts": null,
+          "state": "complete"
+        }
+      },
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-120b",
+        "sortie": "outils",
+        "duree_s": 0.32,
+        "enregistre_le": "2026-12-28",
+        "fin_du_prompt": " axes ordonnes : num_dependents -> line_chart (skill choix_visuel)\nChaque mesure attendue doit apparaitre dans un visuel, et chaque axe dans au moins un visuel.",
+        "message": {
+          "parts": [
+            {
+              "tool_name": "terminer",
+              "args": "{\"reformulation\":\"Evolution du taux de résiliation selon le nombre de personnes à charge\",\"titre\":\"Evolution du taux de résiliation selon le nombre de personnes à charge\"}",
+              "tool_call_id": "fc_c6622657-de8a-483d-9886-6c7882a913a7",
+              "tool_kind": null,
+              "ui_visibility": null,
+              "id": null,
+              "provider_name": null,
+              "provider_details": null,
+              "part_kind": "tool-call"
+            }
+          ],
+          "usage": {
+            "input_tokens": 2537,
+            "cache_write_tokens": 0,
+            "cache_write_1h_tokens": 0,
+            "cache_read_tokens": 0,
+            "output_tokens": 60,
+            "output_reasoning_tokens": 11,
+            "input_audio_tokens": 0,
+            "cache_audio_read_tokens": 0,
+            "output_audio_tokens": 0,
+            "audio_seconds": 0.0,
+            "details": {
+              "reasoning_tokens": 11
+            },
+            "cost": null
+          },
+          "model_name": "openai/gpt-oss-120b",
+          "model_id": null,
+          "timestamp": "2026-12-28T16:38:05.815625Z",
+          "request_timestamp": "2026-12-28T16:38:05.495196Z",
+          "duration": "PT0.3205S",
+          "kind": "response",
+          "provider_name": "groq",
+          "provider_url": "https://api.groq.com",
+          "pricing_provider": null,
+          "canonical_system": null,
+          "provider_details": {
+            "finish_reason": "tool_calls",
+            "timestamp": "2026-12-28T16:38:06Z",
+            "service_tier": "on_demand"
+          },
+          "provider_response_id": "chatcmpl-84843efc-f7db-477f-b0ca-65feb782405f",
+          "finish_reason": "tool_call",
+          "run_id": null,
+          "conversation_id": null,
+          "metadata": null,
+          "workspace_ref": null,
+          "history_digest": null,
+          "failed_attempts": null,
+          "state": "complete"
+        }
+      }
+    ],
+    "270ace3b9e8826d0": [
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-120b",
+        "sortie": "native",
+        "duree_s": 0.53,
+        "enregistre_le": "2026-12-28",
+        "fin_du_prompt": " de personnes à charge'\nvisuel 1 : line_chart(taux_de_resiliation par num_dependents) - 'Evolution du taux de résiliation selon le nombre de personnes à charge'",
+        "reponse": {
+          "correctifs": []
+        }
+      }
+    ]
+  }
+}

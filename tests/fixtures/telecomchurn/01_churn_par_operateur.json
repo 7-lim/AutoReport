@@ -1,0 +1,27 @@
+{
+  "id": 1,
+  "nom": "churn_par_operateur",
+  "description_metier": "Taux de resiliation par operateur.",
+  "spec_attendu": {
+    "titre_rapport": "Resiliation par operateur",
+    "reformulation": "Comparer le taux de resiliation des clients selon leur operateur.",
+    "kpis": [
+      "taux_de_resiliation"
+    ],
+    "dimensions": [
+      "telecom_partner"
+    ],
+    "filtres": [],
+    "visualisations": [
+      {
+        "type": "bar_chart",
+        "titre": "Taux de resiliation par operateur",
+        "mesures": [
+          "taux_de_resiliation"
+        ],
+        "axe": "telecom_partner",
+        "legende": null
+      }
+    ]
+  }
+}

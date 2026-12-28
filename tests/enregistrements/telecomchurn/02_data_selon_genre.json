@@ -1,0 +1,169 @@
+{
+  "format": 2,
+  "fixture": 2,
+  "nom": "data_selon_genre",
+  "reponses": {
+    "023eda62a4c1cf68": [
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-120b",
+        "sortie": "native",
+        "duree_s": 9.06,
+        "enregistre_le": "2026-12-28",
+        "fin_du_prompt": " mobiles consomme par le client. Synonymes : consommation data, donnees mobiles.\n\nBESOIN METIER :\n\"\"\"Consommation moyenne de data selon le genre des clients.\"\"\"",
+        "reponse": {
+          "mesures": [
+            "moyenne_consommation_data"
+          ],
+          "axes": [
+            "gender"
+          ],
+          "restrictions": [],
+          "ambiguites": [],
+          "hypotheses": []
+        }
+      }
+    ],
+    "bac23bb58372fc40": [
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-120b",
+        "sortie": "outils",
+        "duree_s": 15.72,
+        "enregistre_le": "2026-12-28",
+        "fin_du_prompt": "es attendues : moyenne_consommation_data\n- axes d'analyse : gender\nChaque mesure attendue doit apparaitre dans un visuel, et chaque axe dans au moins un visuel.",
+        "message": {
+          "parts": [
+            {
+              "tool_name": "ajouter_visuel",
+              "args": "{\"axe\":\"gender\",\"mesures\":[\"moyenne_consommation_data\"],\"titre\":\"Consommation moyenne de data par genre\",\"type\":\"bar_chart\"}",
+              "tool_call_id": "fc_63b6efdb-0368-4886-8a7a-3afb748586e9",
+              "tool_kind": null,
+              "ui_visibility": null,
+              "id": null,
+              "provider_name": null,
+              "provider_details": null,
+              "part_kind": "tool-call"
+            }
+          ],
+          "usage": {
+            "input_tokens": 2435,
+            "cache_write_tokens": 0,
+            "cache_write_1h_tokens": 0,
+            "cache_read_tokens": 2304,
+            "output_tokens": 91,
+            "output_reasoning_tokens": 25,
+            "input_audio_tokens": 0,
+            "cache_audio_read_tokens": 0,
+            "output_audio_tokens": 0,
+            "audio_seconds": 0.0,
+            "details": {
+              "reasoning_tokens": 25
+            },
+            "cost": null
+          },
+          "model_name": "openai/gpt-oss-120b",
+          "model_id": null,
+          "timestamp": "2026-12-28T16:21:00.965027Z",
+          "request_timestamp": "2026-12-28T16:20:45.242686Z",
+          "duration": "PT15.722436S",
+          "kind": "response",
+          "provider_name": "groq",
+          "provider_url": "https://api.groq.com",
+          "pricing_provider": null,
+          "canonical_system": null,
+          "provider_details": {
+            "finish_reason": "tool_calls",
+            "timestamp": "2026-12-28T16:21:01Z",
+            "service_tier": "on_demand"
+          },
+          "provider_response_id": "chatcmpl-f2cf1159-7802-45a5-8194-29772115f5d5",
+          "finish_reason": "tool_call",
+          "run_id": null,
+          "conversation_id": null,
+          "metadata": null,
+          "workspace_ref": null,
+          "history_digest": null,
+          "failed_attempts": null,
+          "state": "complete"
+        }
+      },
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-120b",
+        "sortie": "outils",
+        "duree_s": 2.85,
+        "enregistre_le": "2026-12-28",
+        "fin_du_prompt": "es attendues : moyenne_consommation_data\n- axes d'analyse : gender\nChaque mesure attendue doit apparaitre dans un visuel, et chaque axe dans au moins un visuel.",
+        "message": {
+          "parts": [
+            {
+              "tool_name": "terminer",
+              "args": "{\"reformulation\":\"Consommation moyenne de data selon le genre des clients\",\"titre\":\"Consommation moyenne de data par genre\"}",
+              "tool_call_id": "fc_1b1b243d-1651-43cd-b698-0714de132ada",
+              "tool_kind": null,
+              "ui_visibility": null,
+              "id": null,
+              "provider_name": null,
+              "provider_details": null,
+              "part_kind": "tool-call"
+            }
+          ],
+          "usage": {
+            "input_tokens": 2512,
+            "cache_write_tokens": 0,
+            "cache_write_1h_tokens": 0,
+            "cache_read_tokens": 2304,
+            "output_tokens": 50,
+            "output_reasoning_tokens": 8,
+            "input_audio_tokens": 0,
+            "cache_audio_read_tokens": 0,
+            "output_audio_tokens": 0,
+            "audio_seconds": 0.0,
+            "details": {
+              "reasoning_tokens": 8
+            },
+            "cost": null
+          },
+          "model_name": "openai/gpt-oss-120b",
+          "model_id": null,
+          "timestamp": "2026-12-28T16:21:03.834207Z",
+          "request_timestamp": "2026-12-28T16:21:00.979320Z",
+          "duration": "PT2.854982S",
+          "kind": "response",
+          "provider_name": "groq",
+          "provider_url": "https://api.groq.com",
+          "pricing_provider": null,
+          "canonical_system": null,
+          "provider_details": {
+            "finish_reason": "tool_calls",
+            "timestamp": "2026-12-28T16:21:04Z",
+            "service_tier": "on_demand"
+          },
+          "provider_response_id": "chatcmpl-57acfad5-0496-46dd-bcfa-233a0dba5c96",
+          "finish_reason": "tool_call",
+          "run_id": null,
+          "conversation_id": null,
+          "metadata": null,
+          "workspace_ref": null,
+          "history_digest": null,
+          "failed_attempts": null,
+          "state": "complete"
+        }
+      }
+    ],
+    "a939d98e4cc3b197": [
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-120b",
+        "sortie": "native",
+        "duree_s": 0.55,
+        "enregistre_le": "2026-12-28",
+        "fin_du_prompt": " RELIRE :\ntitre : 'Consommation moyenne de data par genre'\nvisuel 1 : bar_chart(moyenne_consommation_data par gender) - 'Consommation moyenne de data par genre'",
+        "reponse": {
+          "correctifs": []
+        }
+      }
+    ]
+  }
+}

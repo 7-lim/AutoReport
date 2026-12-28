@@ -1,0 +1,27 @@
+{
+  "id": 8,
+  "nom": "repartition_par_etat",
+  "description_metier": "Repartition des clients par etat.",
+  "spec_attendu": {
+    "titre_rapport": "Repartition des clients par etat",
+    "reformulation": "Montrer le nombre de clients dans chaque etat.",
+    "kpis": [
+      "nombre_de_clients"
+    ],
+    "dimensions": [
+      "state"
+    ],
+    "filtres": [],
+    "visualisations": [
+      {
+        "type": "bar_chart",
+        "titre": "Nombre de clients par etat",
+        "mesures": [
+          "nombre_de_clients"
+        ],
+        "axe": "state",
+        "legende": null
+      }
+    ]
+  }
+}

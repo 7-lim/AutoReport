@@ -56,6 +56,9 @@ _AVERTISSEMENTS_CORRIGIBLES = (
 _FAMILLES = {"pourcentage": "taux (%)", "monetaire": "montant (EUR)"}
 _FAMILLE_AUTRE = "nombre"
 
+#: dimensions illisibles en legende : une serie par valeur (skill revue_rapport)
+_TYPES_LEGENDE_ILLISIBLE = ("date", "identifiant", "numerique_continu")
+
 
 @dataclass
 class ResultatCritique:
@@ -134,7 +137,8 @@ def regles_conception(spec: RapportSpec, *, limite_graphiques: bool = True) -> l
 
 def regles_revue(spec: RapportSpec, dico: DataDictionary) -> list[str]:
     """Regles de relecture (skill revue_rapport) : titres en double, cle technique
-    dans un titre, mesures d'unites differentes sur un seul axe de valeurs."""
+    dans un titre, mesures d'unites differentes sur un seul axe de valeurs, legende
+    qui donne une serie par valeur (date, identifiant, nombre continu)."""
     correctifs = []
     visuels = spec.visualisations
     titres: dict[str, int] = {}
@@ -162,6 +166,13 @@ def regles_revue(spec: RapportSpec, dico: DataDictionary) -> list[str]:
                     f"visuel {_num(i)} : unites differentes sur un seul axe de valeurs "
                     f"({', '.join(sorted(familles))}) -> un visuel par mesure"
                 )
+        legende = dico.get_dimension(v.legende) if v.legende else None
+        if legende is not None and legende.type in _TYPES_LEGENDE_ILLISIBLE:
+            correctifs.append(
+                f"visuel {_num(i)} : legende {v.legende} ({legende.type}) : une serie par "
+                f"valeur, illisible -> retire la legende, ou mets {v.legende} en axe d'un "
+                "autre visuel"
+            )
     return correctifs
 
 

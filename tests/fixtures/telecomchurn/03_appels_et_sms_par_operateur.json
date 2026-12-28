@@ -1,0 +1,37 @@
+{
+  "id": 3,
+  "nom": "appels_et_sms_par_operateur",
+  "description_metier": "Nombre moyen d'appels et de SMS par operateur.",
+  "spec_attendu": {
+    "titre_rapport": "Appels et SMS par operateur",
+    "reformulation": "Comparer le nombre moyen d'appels et de SMS par client selon l'operateur.",
+    "kpis": [
+      "moyenne_appels",
+      "moyenne_sms"
+    ],
+    "dimensions": [
+      "telecom_partner"
+    ],
+    "filtres": [],
+    "visualisations": [
+      {
+        "type": "bar_chart",
+        "titre": "Nombre moyen d'appels par operateur",
+        "mesures": [
+          "moyenne_appels"
+        ],
+        "axe": "telecom_partner",
+        "legende": null
+      },
+      {
+        "type": "bar_chart",
+        "titre": "Nombre moyen de SMS par operateur",
+        "mesures": [
+          "moyenne_sms"
+        ],
+        "axe": "telecom_partner",
+        "legende": null
+      }
+    ]
+  }
+}

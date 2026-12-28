@@ -1,0 +1,169 @@
+{
+  "format": 2,
+  "fixture": 4,
+  "nom": "vue_d_ensemble",
+  "reponses": {
+    "cb22530c156c0d1f": [
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-120b",
+        "sortie": "native",
+        "duree_s": 1.62,
+        "enregistre_le": "2026-12-28",
+        "fin_du_prompt": "_moyen_estime (Salaire moyen estime) : Salaire annuel moyen estime.\n\nBESOIN METIER :\n\"\"\"Vue d'ensemble : nombre de clients, taux de resiliation et age moyen.\"\"\"",
+        "reponse": {
+          "mesures": [
+            "nombre_de_clients",
+            "taux_de_resiliation",
+            "age_moyen"
+          ],
+          "axes": [],
+          "restrictions": [],
+          "ambiguites": [],
+          "hypotheses": []
+        }
+      }
+    ],
+    "2ada3e6c31faf1bd": [
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-120b",
+        "sortie": "outils",
+        "duree_s": 10.82,
+        "enregistre_le": "2026-12-28",
+        "fin_du_prompt": "resiliation, age_moyen\n- axes d'analyse : (aucun : vue d ensemble)\nChaque mesure attendue doit apparaitre dans un visuel, et chaque axe dans au moins un visuel.",
+        "message": {
+          "parts": [
+            {
+              "tool_name": "ajouter_cartes_kpi",
+              "args": "{\"mesures\":[\"nombre_de_clients\",\"taux_de_resiliation\",\"age_moyen\"]}",
+              "tool_call_id": "fc_5a44d3ed-546e-45b0-a914-7322eef06d04",
+              "tool_kind": null,
+              "ui_visibility": null,
+              "id": null,
+              "provider_name": null,
+              "provider_details": null,
+              "part_kind": "tool-call"
+            }
+          ],
+          "usage": {
+            "input_tokens": 2453,
+            "cache_write_tokens": 0,
+            "cache_write_1h_tokens": 0,
+            "cache_read_tokens": 0,
+            "output_tokens": 77,
+            "output_reasoning_tokens": 23,
+            "input_audio_tokens": 0,
+            "cache_audio_read_tokens": 0,
+            "output_audio_tokens": 0,
+            "audio_seconds": 0.0,
+            "details": {
+              "reasoning_tokens": 23
+            },
+            "cost": null
+          },
+          "model_name": "openai/gpt-oss-120b",
+          "model_id": null,
+          "timestamp": "2026-12-28T16:21:47.856161Z",
+          "request_timestamp": "2026-12-28T16:21:37.037904Z",
+          "duration": "PT10.818344S",
+          "kind": "response",
+          "provider_name": "groq",
+          "provider_url": "https://api.groq.com",
+          "pricing_provider": null,
+          "canonical_system": null,
+          "provider_details": {
+            "finish_reason": "tool_calls",
+            "timestamp": "2026-12-28T16:21:48Z",
+            "service_tier": "on_demand"
+          },
+          "provider_response_id": "chatcmpl-a26a981b-26c2-4bd1-b862-1b10b7146596",
+          "finish_reason": "tool_call",
+          "run_id": null,
+          "conversation_id": null,
+          "metadata": null,
+          "workspace_ref": null,
+          "history_digest": null,
+          "failed_attempts": null,
+          "state": "complete"
+        }
+      },
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-120b",
+        "sortie": "outils",
+        "duree_s": 19.58,
+        "enregistre_le": "2026-12-28",
+        "fin_du_prompt": "resiliation, age_moyen\n- axes d'analyse : (aucun : vue d ensemble)\nChaque mesure attendue doit apparaitre dans un visuel, et chaque axe dans au moins un visuel.",
+        "message": {
+          "parts": [
+            {
+              "tool_name": "terminer",
+              "args": "{\"reformulation\":\"Vue d'ensemble du nombre de clients, du taux de résiliation et de l'âge moyen\",\"titre\":\"Vue d'ensemble des indicateurs clés\"}",
+              "tool_call_id": "fc_15496621-a4e7-4fe9-bd90-190b218f3869",
+              "tool_kind": null,
+              "ui_visibility": null,
+              "id": null,
+              "provider_name": null,
+              "provider_details": null,
+              "part_kind": "tool-call"
+            }
+          ],
+          "usage": {
+            "input_tokens": 2547,
+            "cache_write_tokens": 0,
+            "cache_write_1h_tokens": 0,
+            "cache_read_tokens": 2304,
+            "output_tokens": 59,
+            "output_reasoning_tokens": 8,
+            "input_audio_tokens": 0,
+            "cache_audio_read_tokens": 0,
+            "output_audio_tokens": 0,
+            "audio_seconds": 0.0,
+            "details": {
+              "reasoning_tokens": 8
+            },
+            "cost": null
+          },
+          "model_name": "openai/gpt-oss-120b",
+          "model_id": null,
+          "timestamp": "2026-12-28T16:22:07.476012Z",
+          "request_timestamp": "2026-12-28T16:21:47.895766Z",
+          "duration": "PT19.580408S",
+          "kind": "response",
+          "provider_name": "groq",
+          "provider_url": "https://api.groq.com",
+          "pricing_provider": null,
+          "canonical_system": null,
+          "provider_details": {
+            "finish_reason": "tool_calls",
+            "timestamp": "2026-12-28T16:22:07Z",
+            "service_tier": "on_demand"
+          },
+          "provider_response_id": "chatcmpl-628f0ca5-c70f-4180-8e26-3bcffc198d39",
+          "finish_reason": "tool_call",
+          "run_id": null,
+          "conversation_id": null,
+          "metadata": null,
+          "workspace_ref": null,
+          "history_digest": null,
+          "failed_attempts": null,
+          "state": "complete"
+        }
+      }
+    ],
+    "cf2176e1599e8f31": [
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-120b",
+        "sortie": "native",
+        "duree_s": 0.82,
+        "enregistre_le": "2026-12-28",
+        "fin_du_prompt": "rte_kpi(nombre_de_clients) - 'Nombre de clients'\nvisuel 2 : carte_kpi(taux_de_resiliation) - 'Taux de resiliation'\nvisuel 3 : carte_kpi(age_moyen) - 'Age moyen'",
+        "reponse": {
+          "correctifs": []
+        }
+      }
+    ]
+  }
+}
