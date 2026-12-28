@@ -1,0 +1,10 @@
+table LocalDateTable_d815c659-1aa7-4cba-82ab-3d25fbfb224d
+	isHidden
+
+	column Date
+		dataType: dateTime
+		isHidden
+		summarizeBy: none
+		sourceColumn: [Date]
+
+	annotation __PBI_LocalDateTable = true

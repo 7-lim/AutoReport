@@ -45,6 +45,8 @@ class SourceDictionnaire:
     champs: Path | None
     modele: str
     exemples: tuple[str, ...] = ()
+    #: modele Power BI (<Nom>.SemanticModel) lu directement, a la place d'un JSON
+    modele_semantique: Path | None = None
 
 
 CATALOGUE: tuple[SourceDictionnaire, ...] = (
@@ -73,9 +75,28 @@ def dictionnaires_construits(dossier: Path = RACINE / "out") -> list[SourceDicti
             for p in sorted(dossier.rglob("*.draft.json"))]
 
 
+def modeles_trouves(racine: Path = RACINE) -> list[SourceDictionnaire]:
+    """Dossiers <Nom>.SemanticModel du projet (demos, modele de test), lus directement."""
+    trouves: list[Path] = []
+    for motif in ("*/*.SemanticModel", "tests/fixtures/modele_tmdl/*.SemanticModel"):
+        trouves += [p for p in sorted(racine.glob(motif)) if (p / "definition").is_dir()]
+    sources = []
+    for p in trouves:
+        nom = p.name.removesuffix(".SemanticModel")
+        exemples = next((s.exemples for s in CATALOGUE if s.modele.lower() == nom.lower()), ())
+        sources.append(SourceDictionnaire(f"Modèle Power BI : {nom} ({p.parent.relative_to(racine).as_posix()})",
+                                          None, None, nom, exemples, modele_semantique=p))
+    return sources
+
+
 def charger_source(source: SourceDictionnaire) -> tuple[DataDictionary, list[str] | None]:
     from nlu.binding import champs_depuis_source
 
+    if source.modele_semantique is not None:
+        from nlu.modele_semantique import charger_modele
+
+        modele = charger_modele(source.modele_semantique)
+        return modele.dico, modele.champs
     dico = load_dictionary(source.chemin) if source.chemin else load_dictionary()
     champs = (champs_depuis_source(str(source.champs)) or None) if source.champs else None
     return dico, champs

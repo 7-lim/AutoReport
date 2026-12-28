@@ -9,7 +9,8 @@ Etapes :
   1. la suite pytest par defaut (LLM simule, aucun reseau) ;
   2. les schemas PBIR Microsoft sur les fixtures (pytest -m pbir_schema) ;
   3. le rejeu de toutes les evaluations (enregistrements, aucun appel) : pipeline,
-     correction, agent, agent sur TelecomChurn, modification, mesures ;
+     correction, agent, agent sur TelecomChurn (dictionnaire JSON puis modele lu
+     directement), modification, mesures ;
   4. (dans 3) chaque rejeu compare a son score de reference : une baisse est un echec ;
   5. --live N : N besoins Telco en mode agent avec de vrais appels (spec, binding,
      schemas PBIR ; la pertinence est indicative), environ 5 appels par besoin ;
@@ -83,6 +84,7 @@ REFERENCES: tuple[Reference, ...] = (
     Reference("correction", valides=10, pertinence=(0.78, 0.90, 0.60)),
     Reference("agent", valides=10, pertinence=(0.93, 1.00, 1.00)),
     Reference("agent", jeu="telecomchurn", valides=8, pertinence=(1.00, 1.00, 1.00)),
+    Reference("agent", jeu="telecomchurn-modele", valides=8, pertinence=(0.92, 1.00, 1.00)),
     Reference("modification", modifications=6),
     Reference("mesures", mesures=7),
 )
@@ -190,13 +192,13 @@ def executer_rejeu(ref: Reference, dossier_rapports: Path) -> list[ea.LigneEvalu
     """Rejoue un mode du harnais comme `evaluer_agent.py --mode ... [--jeu ...]`."""
     jeu = ea.JEUX[ref.jeu]
     fixtures = ea.charger_fixtures(ref.mode, None, ref.jeu)
-    dico = ea.load_dictionary(jeu.dictionnaire) if jeu.dictionnaire else ea.load_dictionary()
+    dico = ea.dico_du_jeu(jeu)
     dossier = ea.DOSSIER_ENREGISTREMENTS
     if jeu.sous_dossier and ref.mode not in (ea.MODE_MODIFICATION, ea.MODE_MESURES):
         dossier = dossier / jeu.sous_dossier
     return ea.evaluer(
         fixtures, mode=ref.mode, enregistrer=False, dico=dico,
-        champs=ea.champs_depuis_source(str(jeu.champs)) or None,
+        champs=ea.champs_du_jeu(jeu),
         dossier_enregistrements=dossier, dossier_rapports=dossier_rapports,
         valideur_pbir=ea.valideur_pbir_microsoft(), afficher=lambda _: None,
     )

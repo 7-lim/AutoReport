@@ -82,8 +82,16 @@ class Jeu:
 
     besoins: Path
     dictionnaire: Path | None = None  # None : dictionnaire par defaut (Telco)
-    champs: Path = CHAMPS_MODELE_DEFAUT
+    champs: Path | None = CHAMPS_MODELE_DEFAUT
     sous_dossier: str = ""
+    #: modele semantique (<Nom>.SemanticModel) lu a la place du dictionnaire JSON :
+    #: il donne aussi les champs du binding
+    modele: Path | None = None
+
+    @property
+    def source(self) -> Path | None:
+        """Ce qui decrit le modele : le modele lui-meme, sinon le dictionnaire JSON."""
+        return self.modele or self.dictionnaire
 
 
 JEU_DEFAUT = "telco"
@@ -96,7 +104,32 @@ JEUX: dict[str, Jeu] = {
         champs=FIXTURES_DIR / "telecomchurn" / "champs_modele.txt",
         sous_dossier="telecomchurn",
     ),
+    # memes besoins, mais le modele Power BI lu directement (structure seule, sans CSV)
+    "telecomchurn-modele": Jeu(
+        besoins=FIXTURES_DIR / "telecomchurn",
+        modele=FIXTURES_DIR / "modele_tmdl" / "TelecomChurn.SemanticModel",
+        champs=None,
+        sous_dossier="telecomchurn_modele",
+    ),
 }
+
+
+def dico_du_jeu(jeu: Jeu) -> DataDictionary:
+    """Dictionnaire du jeu : lu depuis le modele semantique ou le fichier JSON."""
+    if jeu.modele is not None:
+        from nlu.modele_semantique import charger_modele
+
+        return charger_modele(jeu.modele).dico
+    return load_dictionary(jeu.dictionnaire) if jeu.dictionnaire else load_dictionary()
+
+
+def champs_du_jeu(jeu: Jeu) -> list[str] | None:
+    """Champs reels du binding : ceux du modele semantique, sinon le fichier du jeu."""
+    if jeu.modele is not None:
+        from nlu.modele_semantique import charger_modele
+
+        return charger_modele(jeu.modele).champs
+    return (champs_depuis_source(str(jeu.champs)) or None) if jeu.champs else None
 PLAFOND_APPELS_REELS = 15
 
 STATUT_OK = "ok"
@@ -1004,9 +1037,10 @@ def rendre_markdown(
 
     titre_jeu = "" if jeu == JEU_DEFAUT else f" — jeu `{jeu}`"
     L = [f"# Évaluation AutoReport — mode `{mode}`{titre_jeu} — {jour}", ""]
-    if jeu != JEU_DEFAUT and JEUX[jeu].dictionnaire is not None:
-        L.append(f"- Jeu de besoins : `{_relatif(JEUX[jeu].besoins)}/`, dictionnaire "
-                 f"`{_relatif(JEUX[jeu].dictionnaire)}`")
+    if jeu != JEU_DEFAUT and JEUX[jeu].source is not None:
+        nature = "modèle sémantique" if JEUX[jeu].modele is not None else "dictionnaire"
+        L.append(f"- Jeu de besoins : `{_relatif(JEUX[jeu].besoins)}/`, {nature} "
+                 f"`{_relatif(JEUX[jeu].source)}`")
     L.append(f"- Réponses LLM : {source}")
     L.append(
         "- Modèles ayant répondu : "
@@ -1143,7 +1177,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument(
         "--jeu", choices=tuple(JEUX), default=JEU_DEFAUT,
         help="jeu de besoins des modes pipeline, correction et agent : telco (defaut, une "
-        "table) ou telecomchurn (plusieurs tables)",
+        "table), telecomchurn (plusieurs tables, dictionnaire JSON) ou telecomchurn-modele "
+        "(memes besoins, modele Power BI lu directement)",
     )
     p.add_argument(
         "--champs-modele", metavar="SOURCE", default=None,
@@ -1177,9 +1212,12 @@ def main(argv: list[str] | None = None) -> int:
     except ValueError as exc:
         p.error(str(exc))
 
-    source_champs = str(jeu.champs) if args.champs_modele is None else args.champs_modele
+    source_champs = str(jeu.source if jeu.modele else (jeu.champs or "")) \
+        if args.champs_modele is None else args.champs_modele
     champs: list[str] | None = None
-    if source_champs:
+    if args.champs_modele is None and jeu.modele is not None:
+        champs = champs_du_jeu(jeu)
+    elif source_champs:
         src = Path(source_champs)
         if src.suffix.lower() in {".csv", ".txt", ".list"} and not src.exists():
             p.error(f"--champs-modele : fichier introuvable : {source_champs}")
@@ -1202,7 +1240,7 @@ def main(argv: list[str] | None = None) -> int:
             fixtures,
             mode=args.mode,
             enregistrer=args.enregistrer,
-            dico=load_dictionary(jeu.dictionnaire) if jeu.dictionnaire else load_dictionary(),
+            dico=dico_du_jeu(jeu),
             champs=champs,
             dossier_enregistrements=dossier_enregistrements,
             dossier_rapports=dossier_rapports,

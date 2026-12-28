@@ -1,0 +1,25 @@
+table usage
+
+	column customer_id
+		dataType: int64
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: customer_id
+
+	column calls_made
+		dataType: int64
+		formatString: 0
+		summarizeBy: sum
+		sourceColumn: calls_made
+
+	column sms_sent
+		dataType: int64
+		formatString: 0
+		summarizeBy: sum
+		sourceColumn: sms_sent
+
+	column data_used
+		dataType: int64
+		formatString: 0
+		summarizeBy: sum
+		sourceColumn: data_used

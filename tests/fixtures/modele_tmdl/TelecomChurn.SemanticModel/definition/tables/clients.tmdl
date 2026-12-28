@@ -1,0 +1,106 @@
+table clients
+
+	measure 'Nombre de clients' = COUNTROWS('clients')
+		formatString: 0
+
+	measure 'Nombre de clients resilies' =
+			
+			CALCULATE(
+			    COUNTROWS('clients'),
+			    'clients'[churn] = 1
+			)
+		formatString: 0
+
+	measure 'Taux de resiliation' =
+			
+			DIVIDE(
+			    [Nombre de clients resilies],
+			    [Nombre de clients]
+			)
+
+	measure 'Moyenne appels' =
+			
+			AVERAGE('usage'[calls_made])
+
+	measure 'Moyenne SMS' =
+			
+			AVERAGE('usage'[sms_sent])
+
+	measure 'Moyenne consommation data' =
+			
+			AVERAGE('usage'[data_used])
+
+	measure 'Salaire moyen estime' =
+			
+			AVERAGE('clients'[estimated_salary])
+
+	measure 'Age moyen' =
+			
+			AVERAGE('clients'[age])
+
+	column customer_id
+		dataType: int64
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: customer_id
+
+	column telecom_partner
+		dataType: string
+		summarizeBy: none
+		sourceColumn: telecom_partner
+
+	column gender
+		dataType: string
+		summarizeBy: none
+		sourceColumn: gender
+
+	column age
+		dataType: int64
+		formatString: 0
+		summarizeBy: sum
+		sourceColumn: age
+
+	column state
+		dataType: string
+		summarizeBy: none
+		sourceColumn: state
+
+	column city
+		dataType: string
+		summarizeBy: none
+		sourceColumn: city
+
+	column pincode
+		dataType: int64
+		formatString: 0
+		summarizeBy: sum
+		sourceColumn: pincode
+
+	column date_of_registration
+		dataType: dateTime
+		formatString: Long Date
+		summarizeBy: none
+		sourceColumn: date_of_registration
+
+		variation Variation
+			isDefault
+			relationship: 0eaf5d55-30e6-4f55-b14a-554a10e164f5
+			defaultHierarchy: LocalDateTable_d815c659-1aa7-4cba-82ab-3d25fbfb224d.'Date Hierarchy'
+
+	column num_dependents
+		dataType: int64
+		formatString: 0
+		summarizeBy: sum
+		sourceColumn: num_dependents
+
+	column estimated_salary
+		dataType: int64
+		formatString: 0
+		summarizeBy: sum
+		sourceColumn: estimated_salary
+
+	column churn
+		dataType: int64
+		formatString: 0
+		summarizeBy: sum
+		sourceColumn: churn

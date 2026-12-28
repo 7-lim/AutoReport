@@ -1,0 +1,172 @@
+{
+  "format": 2,
+  "fixture": 7,
+  "nom": "salaire_resilies",
+  "reponses": {
+    "a1920df5ce299eb7": [
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-20b",
+        "sortie": "native",
+        "duree_s": 0.44,
+        "enregistre_le": "2026-12-28",
+        "fin_du_prompt": " )\n- mesure age_moyen (Age moyen) : Mesure du modele : AVERAGE('clients'[age])\n\nBESOIN METIER :\n\"\"\"Salaire moyen estime des clients resilies et non resilies.\"\"\"",
+        "incidents": [
+          "openai/gpt-oss-120b / native : 429 quota epuise"
+        ],
+        "reponse": {
+          "mesures": [
+            "salaire_moyen_estime"
+          ],
+          "axes": [
+            "churn"
+          ],
+          "restrictions": [],
+          "ambiguites": [],
+          "hypotheses": []
+        }
+      }
+    ],
+    "614b1fc2f5677589": [
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-20b",
+        "sortie": "outils",
+        "duree_s": 11.65,
+        "enregistre_le": "2026-12-28",
+        "fin_du_prompt": " mesures attendues : salaire_moyen_estime\n- axes d'analyse : churn\nChaque mesure attendue doit apparaitre dans un visuel, et chaque axe dans au moins un visuel.",
+        "message": {
+          "parts": [
+            {
+              "tool_name": "ajouter_visuel",
+              "args": "{\"axe\":\"churn\",\"mesures\":[\"salaire_moyen_estime\"],\"titre\":\"Salaire moyen estimé par statut de churn\",\"type\":\"bar_chart\"}",
+              "tool_call_id": "fc_4de9fad4-e666-4628-bb9a-217d1bb1c763",
+              "tool_kind": null,
+              "ui_visibility": null,
+              "id": null,
+              "provider_name": null,
+              "provider_details": null,
+              "part_kind": "tool-call"
+            }
+          ],
+          "usage": {
+            "input_tokens": 2427,
+            "cache_write_tokens": 0,
+            "cache_write_1h_tokens": 0,
+            "cache_read_tokens": 2304,
+            "output_tokens": 83,
+            "output_reasoning_tokens": 26,
+            "input_audio_tokens": 0,
+            "cache_audio_read_tokens": 0,
+            "output_audio_tokens": 0,
+            "audio_seconds": 0.0,
+            "details": {
+              "reasoning_tokens": 26
+            },
+            "cost": null
+          },
+          "model_name": "openai/gpt-oss-20b",
+          "model_id": null,
+          "timestamp": "2026-12-28T21:25:57.534823Z",
+          "request_timestamp": "2026-12-28T21:25:45.887233Z",
+          "duration": "PT11.647825S",
+          "kind": "response",
+          "provider_name": "groq",
+          "provider_url": "https://api.groq.com",
+          "pricing_provider": null,
+          "canonical_system": null,
+          "provider_details": {
+            "finish_reason": "tool_calls",
+            "timestamp": "2026-12-28T21:25:58Z",
+            "service_tier": "on_demand"
+          },
+          "provider_response_id": "chatcmpl-41dba20b-3faa-4a3c-b1b7-f44026d19be6",
+          "finish_reason": "tool_call",
+          "run_id": null,
+          "conversation_id": null,
+          "metadata": null,
+          "workspace_ref": null,
+          "history_digest": null,
+          "failed_attempts": null,
+          "state": "complete"
+        }
+      },
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-20b",
+        "sortie": "outils",
+        "duree_s": 2.4,
+        "enregistre_le": "2026-12-28",
+        "fin_du_prompt": " mesures attendues : salaire_moyen_estime\n- axes d'analyse : churn\nChaque mesure attendue doit apparaitre dans un visuel, et chaque axe dans au moins un visuel.",
+        "message": {
+          "parts": [
+            {
+              "tool_name": "terminer",
+              "args": "{\"reformulation\":\"Salaire moyen estimé des clients résiliés et non résiliés\",\"titre\":\"Salaire moyen estimé par statut de churn\"}",
+              "tool_call_id": "fc_a7ba07d0-d517-4392-9d6b-e7deb18ecb87",
+              "tool_kind": null,
+              "ui_visibility": null,
+              "id": null,
+              "provider_name": null,
+              "provider_details": null,
+              "part_kind": "tool-call"
+            }
+          ],
+          "usage": {
+            "input_tokens": 2508,
+            "cache_write_tokens": 0,
+            "cache_write_1h_tokens": 0,
+            "cache_read_tokens": 2304,
+            "output_tokens": 53,
+            "output_reasoning_tokens": 6,
+            "input_audio_tokens": 0,
+            "cache_audio_read_tokens": 0,
+            "output_audio_tokens": 0,
+            "audio_seconds": 0.0,
+            "details": {
+              "reasoning_tokens": 6
+            },
+            "cost": null
+          },
+          "model_name": "openai/gpt-oss-20b",
+          "model_id": null,
+          "timestamp": "2026-12-28T21:25:59.955440Z",
+          "request_timestamp": "2026-12-28T21:25:57.559401Z",
+          "duration": "PT2.396244S",
+          "kind": "response",
+          "provider_name": "groq",
+          "provider_url": "https://api.groq.com",
+          "pricing_provider": null,
+          "canonical_system": null,
+          "provider_details": {
+            "finish_reason": "tool_calls",
+            "timestamp": "2026-12-28T21:26:00Z",
+            "service_tier": "on_demand"
+          },
+          "provider_response_id": "chatcmpl-49018ba3-3723-426b-9e32-518e4a05d76e",
+          "finish_reason": "tool_call",
+          "run_id": null,
+          "conversation_id": null,
+          "metadata": null,
+          "workspace_ref": null,
+          "history_digest": null,
+          "failed_attempts": null,
+          "state": "complete"
+        }
+      }
+    ],
+    "8be14daf1acb9b70": [
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-20b",
+        "sortie": "native",
+        "duree_s": 0.39,
+        "enregistre_le": "2026-12-28",
+        "fin_du_prompt": " A RELIRE :\ntitre : 'Salaire moyen estimé par statut de churn'\nvisuel 1 : bar_chart(salaire_moyen_estime par churn) - 'Salaire moyen estimé par statut de churn'",
+        "reponse": {
+          "correctifs": []
+        }
+      }
+    ]
+  }
+}

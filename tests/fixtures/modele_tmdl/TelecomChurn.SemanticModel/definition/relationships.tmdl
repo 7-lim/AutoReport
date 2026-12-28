@@ -1,0 +1,14 @@
+relationship 0eaf5d55-30e6-4f55-b14a-554a10e164f5
+	joinOnDateBehavior: datePartOnly
+	fromColumn: clients.date_of_registration
+	toColumn: LocalDateTable_d815c659-1aa7-4cba-82ab-3d25fbfb224d.Date
+
+relationship AutoDetected_468c3946-888c-4088-b9b1-ef3383b14537
+	crossFilteringBehavior: bothDirections
+	fromCardinality: one
+	fromColumn: usage.customer_id
+	toColumn: clients.customer_id
+
+relationship AutoDetected_e6b4a264-7d58-4925-b033-6fa15614b03e
+	fromColumn: clients.telecom_partner
+	toColumn: operateurs.telecom_partner

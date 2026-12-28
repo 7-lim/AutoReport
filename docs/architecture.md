@@ -30,9 +30,18 @@ Besoin métier en français
 ```
 
 Le dictionnaire de données est le point de couplage avec un dataset. Les prompts,
-les validations, les skills et le générateur restent génériques. Pour changer de
-dataset, il faut donc principalement remplacer ou reconstruire le dictionnaire,
-puis fournir les vrais noms de champs du modèle lors de la génération.
+les validations, les skills et le générateur restent génériques. Il vient de l'une de
+deux sources :
+
+- **le modèle Power BI lu directement** (`--modele-semantique <Nom>.SemanticModel`,
+  `nlu/modele_semantique.py`) : tables, colonnes, mesures, relations, descriptions et
+  synonymes Q&A sont convertis en `DataDictionary`, sans appel LLM ni lecture de
+  données ; les champs du binding sont ceux du modèle. Les CSV source (`--csv`),
+  facultatifs, sont profilés localement pour les types et les valeurs ;
+- **un dictionnaire JSON** (`--dictionnaire`, `data_dictionary/telco_dictionary.json`
+  par défaut), éventuellement construit par `dictionary_builder/`.
+
+Dans les deux cas, `valider_spec` refuse tout champ absent de cette source.
 
 ## 2. Flux détaillé
 

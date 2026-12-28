@@ -112,6 +112,7 @@ DIVIDE(CALCULATE(COUNTROWS('Clients'), 'Clients'[contrat] = "Mensuel"), [Nombre 
 | Ouverture dans Power BI Desktop (fixture 1, 2 visuels, vraies valeurs) | vérifiée |
 | Modèle sémantique TelecomChurn multi-table (clients, usage, operateurs + relations) | fait |
 | Évaluation du mode agent sur TelecomChurn (8 besoins, `--jeu telecomchurn`) | 8/8, pertinence 1,00 / 1,00 / 1,00 |
+| Modèle Power BI lu directement, sans dictionnaire JSON (`--modele-semantique`, `--jeu telecomchurn-modele`) | 8/8, pertinence 0,92 / 1,00 / 1,00 |
 | Génération avec dictionnaire JSON personnalisé (`--dictionnaire`) | fait |
 | Projections PBIR multi-tables avec entités réelles | fait |
 | Intégration continue : suite de tests sans réseau à chaque push (GitHub Actions) | fait |
@@ -183,7 +184,7 @@ Du contrôle le moins cher au plus cher :
 | --- | --- | --- |
 | 1 | Suite `pytest` (LLM simulé) | 0 appel |
 | 2 | Schémas PBIR Microsoft sur les fixtures (`-m pbir_schema`) | 0 appel (schémas téléchargés une fois) |
-| 3 | Rejeu de toutes les évaluations (pipeline, correction, agent, agent TelecomChurn, modification, mesures), chacune comparée à son score de référence : une baisse est un échec | 0 appel |
+| 3 | Rejeu de toutes les évaluations (pipeline, correction, agent, agent TelecomChurn au dictionnaire et au modèle lu directement, modification, mesures), chacune comparée à son score de référence : une baisse est un échec | 0 appel |
 | 4 | `--live N` : N besoins en mode agent avec de vrais appels (spec, binding, schémas) | ~5 appels par besoin |
 | 5 | `--desktop NOM` : mesures rejouées validées sur le modèle ouvert (`Validate` seulement) | 0 appel LLM |
 
@@ -230,6 +231,27 @@ schémas PBIR) et lui renvoie des correctifs concrets, 3 boucles au plus, dans l
 python -m generator --fixture 1 --sortie out/ --sans-questions
 python -m generator "Taux de resiliation par type de contrat" --sortie out/ --sans-schemas-pbir
 ```
+
+### Lire le modèle Power BI directement (sans dictionnaire)
+
+```bash
+python -m generator "Taux de résiliation par opérateur" --sortie out/ \
+    --modele-semantique demo-autoReport2/TelecomChurn.SemanticModel
+# facultatif : les CSV source, profilés localement, pour les types et les valeurs
+python -m generator "..." --sortie out/ --modele-semantique <Nom>.SemanticModel \
+    --csv clients=data/telecom_clients.csv --csv operateurs=data/telecom_operateurs.csv
+```
+
+Le dossier `<Nom>.SemanticModel` (TMDL) devient la source de vérité, sans fichier JSON à
+tenir à jour : tables, colonnes et types, mesures (nom réel, DAX, format), relations,
+et ce que l'équipe a écrit dans le modèle : descriptions (`///`) et synonymes Q&A. Aucun
+appel LLM, aucune donnée lue : seule la structure du modèle. Les objets masqués et les
+tables de dates automatiques sont ignorés ; le nom du modèle et les champs du binding
+viennent du modèle. Les valeurs des colonnes (ex. « Mensuel » pour un filtre) ne sont
+pas dans le modèle : `--csv` les ajoute. Pour de meilleurs résultats sur des besoins
+vagues, décrire mesures et colonnes et ajouter des synonymes dans Power BI.
+Le dictionnaire JSON (`--dictionnaire`) reste possible. L'interface web propose les
+dossiers `.SemanticModel` du projet comme sources.
 
 ### Modifier un rapport généré
 

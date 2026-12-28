@@ -26,6 +26,8 @@ demo-autoReport/
 demo-autoReport2/
 *.Report/
 *.SemanticModel/
+# exception : modele de test, structure seule (ni donnees ni chemins locaux)
+!tests/fixtures/modele_tmdl/*.SemanticModel/
 .pbi/
 *.trace.md
 

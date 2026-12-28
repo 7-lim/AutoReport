@@ -1,0 +1,236 @@
+{
+  "format": 2,
+  "fixture": 3,
+  "nom": "appels_et_sms_par_operateur",
+  "reponses": {
+    "db9ebecba44cdff7": [
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-20b",
+        "sortie": "native",
+        "duree_s": 8.76,
+        "enregistre_le": "2026-12-28",
+        "fin_du_prompt": "mated_salary])\n- mesure age_moyen (Age moyen) : Mesure du modele : AVERAGE('clients'[age])\n\nBESOIN METIER :\n\"\"\"Nombre moyen d'appels et de SMS par operateur.\"\"\"",
+        "incidents": [
+          "openai/gpt-oss-120b / native : 429 quota epuise"
+        ],
+        "reponse": {
+          "mesures": [
+            "moyenne_appels",
+            "moyenne_sms"
+          ],
+          "axes": [
+            "telecom_partner"
+          ],
+          "restrictions": [],
+          "ambiguites": [],
+          "hypotheses": []
+        }
+      }
+    ],
+    "727e6eed833edace": [
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-20b",
+        "sortie": "outils",
+        "duree_s": 16.71,
+        "enregistre_le": "2026-12-28",
+        "fin_du_prompt": "s : moyenne_appels, moyenne_sms\n- axes d'analyse : telecom_partner\nChaque mesure attendue doit apparaitre dans un visuel, et chaque axe dans au moins un visuel.",
+        "message": {
+          "parts": [
+            {
+              "tool_name": "ajouter_visuel",
+              "args": "{\"axe\":\"telecom_partner\",\"mesures\":[\"moyenne_appels\"],\"titre\":\"Nombre moyen d'appels par opérateur\",\"type\":\"bar_chart\"}",
+              "tool_call_id": "fc_063c9bbe-67db-4282-9347-0684092f3110",
+              "tool_kind": null,
+              "ui_visibility": null,
+              "id": null,
+              "provider_name": null,
+              "provider_details": null,
+              "part_kind": "tool-call"
+            }
+          ],
+          "usage": {
+            "input_tokens": 2427,
+            "cache_write_tokens": 0,
+            "cache_write_1h_tokens": 0,
+            "cache_read_tokens": 2304,
+            "output_tokens": 74,
+            "output_reasoning_tokens": 20,
+            "input_audio_tokens": 0,
+            "cache_audio_read_tokens": 0,
+            "output_audio_tokens": 0,
+            "audio_seconds": 0.0,
+            "details": {
+              "reasoning_tokens": 20
+            },
+            "cost": null
+          },
+          "model_name": "openai/gpt-oss-20b",
+          "model_id": null,
+          "timestamp": "2026-12-28T21:23:40.731415Z",
+          "request_timestamp": "2026-12-28T21:23:24.025940Z",
+          "duration": "PT16.705645S",
+          "kind": "response",
+          "provider_name": "groq",
+          "provider_url": "https://api.groq.com",
+          "pricing_provider": null,
+          "canonical_system": null,
+          "provider_details": {
+            "finish_reason": "tool_calls",
+            "timestamp": "2026-12-28T21:23:41Z",
+            "service_tier": "on_demand"
+          },
+          "provider_response_id": "chatcmpl-02eb53aa-ce7e-4a44-b497-b64da309cd3d",
+          "finish_reason": "tool_call",
+          "run_id": null,
+          "conversation_id": null,
+          "metadata": null,
+          "workspace_ref": null,
+          "history_digest": null,
+          "failed_attempts": null,
+          "state": "complete"
+        }
+      },
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-20b",
+        "sortie": "outils",
+        "duree_s": 2.43,
+        "enregistre_le": "2026-12-28",
+        "fin_du_prompt": "s : moyenne_appels, moyenne_sms\n- axes d'analyse : telecom_partner\nChaque mesure attendue doit apparaitre dans un visuel, et chaque axe dans au moins un visuel.",
+        "message": {
+          "parts": [
+            {
+              "tool_name": "ajouter_visuel",
+              "args": "{\"axe\":\"telecom_partner\",\"mesures\":[\"moyenne_sms\"],\"titre\":\"Nombre moyen de SMS par opérateur\",\"type\":\"bar_chart\"}",
+              "tool_call_id": "fc_56149b25-7080-4df7-9445-de0c6f619e51",
+              "tool_kind": null,
+              "ui_visibility": null,
+              "id": null,
+              "provider_name": null,
+              "provider_details": null,
+              "part_kind": "tool-call"
+            }
+          ],
+          "usage": {
+            "input_tokens": 2503,
+            "cache_write_tokens": 0,
+            "cache_write_1h_tokens": 0,
+            "cache_read_tokens": 2304,
+            "output_tokens": 56,
+            "output_reasoning_tokens": 9,
+            "input_audio_tokens": 0,
+            "cache_audio_read_tokens": 0,
+            "output_audio_tokens": 0,
+            "audio_seconds": 0.0,
+            "details": {
+              "reasoning_tokens": 9
+            },
+            "cost": null
+          },
+          "model_name": "openai/gpt-oss-20b",
+          "model_id": null,
+          "timestamp": "2026-12-28T21:23:43.193719Z",
+          "request_timestamp": "2026-12-28T21:23:40.759491Z",
+          "duration": "PT2.434364S",
+          "kind": "response",
+          "provider_name": "groq",
+          "provider_url": "https://api.groq.com",
+          "pricing_provider": null,
+          "canonical_system": null,
+          "provider_details": {
+            "finish_reason": "tool_calls",
+            "timestamp": "2026-12-28T21:23:43Z",
+            "service_tier": "on_demand"
+          },
+          "provider_response_id": "chatcmpl-b9f3ce61-48fe-4882-b0c8-0bf5c4197aef",
+          "finish_reason": "tool_call",
+          "run_id": null,
+          "conversation_id": null,
+          "metadata": null,
+          "workspace_ref": null,
+          "history_digest": null,
+          "failed_attempts": null,
+          "state": "complete"
+        }
+      },
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-20b",
+        "sortie": "outils",
+        "duree_s": 2.43,
+        "enregistre_le": "2026-12-28",
+        "fin_du_prompt": "s : moyenne_appels, moyenne_sms\n- axes d'analyse : telecom_partner\nChaque mesure attendue doit apparaitre dans un visuel, et chaque axe dans au moins un visuel.",
+        "message": {
+          "parts": [
+            {
+              "tool_name": "terminer",
+              "args": "{\"reformulation\":\"Nombre moyen d'appels et de SMS par opérateur\",\"titre\":\"Moyenne d'appels et SMS par opérateur\"}",
+              "tool_call_id": "fc_f1a31d23-9ffc-4d61-b453-209370eb938a",
+              "tool_kind": null,
+              "ui_visibility": null,
+              "id": null,
+              "provider_name": null,
+              "provider_details": null,
+              "part_kind": "tool-call"
+            }
+          ],
+          "usage": {
+            "input_tokens": 2576,
+            "cache_write_tokens": 0,
+            "cache_write_1h_tokens": 0,
+            "cache_read_tokens": 2304,
+            "output_tokens": 50,
+            "output_reasoning_tokens": 5,
+            "input_audio_tokens": 0,
+            "cache_audio_read_tokens": 0,
+            "output_audio_tokens": 0,
+            "audio_seconds": 0.0,
+            "details": {
+              "reasoning_tokens": 5
+            },
+            "cost": null
+          },
+          "model_name": "openai/gpt-oss-20b",
+          "model_id": null,
+          "timestamp": "2026-12-28T21:23:45.638155Z",
+          "request_timestamp": "2026-12-28T21:23:43.207216Z",
+          "duration": "PT2.431145S",
+          "kind": "response",
+          "provider_name": "groq",
+          "provider_url": "https://api.groq.com",
+          "pricing_provider": null,
+          "canonical_system": null,
+          "provider_details": {
+            "finish_reason": "tool_calls",
+            "timestamp": "2026-12-28T21:23:46Z",
+            "service_tier": "on_demand"
+          },
+          "provider_response_id": "chatcmpl-93f24853-9ef5-4663-80ce-1c6259a0c064",
+          "finish_reason": "tool_call",
+          "run_id": null,
+          "conversation_id": null,
+          "metadata": null,
+          "workspace_ref": null,
+          "history_digest": null,
+          "failed_attempts": null,
+          "state": "complete"
+        }
+      }
+    ],
+    "6df1adeacc0a71b2": [
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-20b",
+        "sortie": "native",
+        "duree_s": 0.5,
+        "enregistre_le": "2026-12-28",
+        "fin_du_prompt": "_appels par telecom_partner) - \"Nombre moyen d'appels par opérateur\"\nvisuel 2 : bar_chart(moyenne_sms par telecom_partner) - 'Nombre moyen de SMS par opérateur'",
+        "reponse": {
+          "correctifs": []
+        }
+      }
+    ]
+  }
+}
