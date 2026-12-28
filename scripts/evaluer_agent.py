@@ -481,9 +481,11 @@ def executer_mesures(
     fixture: dict, dico: DataDictionary, settings: Settings, champs: list[str] | None
 ) -> ResultatMode:
     """Mode mesures (Phase 7) : l'agent des mesures seul sur le besoin, avec son
-    budget (AUTOREPORT_MAX_APPELS_MESURES), sans validation sur un modele."""
+    budget (AUTOREPORT_MAX_APPELS_MESURES), sans validation sur un modele. Un cas peut
+    donner son dictionnaire (`dictionnaire`, chemin depuis la racine du depot)."""
     from agents.mesures import proposer_mesures
 
+    dico = dictionnaire_du_cas(fixture, dico)
     session = llm.SessionLLM(max_appels=settings.max_appels_mesures)
     res = proposer_mesures(fixture["description_metier"], dico, settings=settings,
                            session=session)
@@ -713,10 +715,17 @@ def verifier_resultat(
     ligne.pbir_ok, ligne.pbir_detail = valideur_pbir(rapport.dossier)
 
 
+def dictionnaire_du_cas(fixture: dict, defaut: DataDictionary) -> DataDictionary:
+    """Dictionnaire d'un cas de mesures : `dictionnaire` s'il est donne, sinon `defaut`."""
+    chemin = fixture.get("dictionnaire")
+    return load_dictionary(RACINE / chemin) if chemin else defaut
+
+
 def verifier_mesures(ligne: LigneEvaluation, resultat: ResultatMode, fixture: dict) -> None:
     """Mode mesures : une proposition retenue quand il en faut une (controles passes,
-    colonnes attendues utilisees), aucune proposition sinon."""
-    from agents.mesures import colonnes_utilisees
+    colonnes attendues utilisees, rangee dans `table_attendue` si le cas la donne),
+    aucune proposition sinon."""
+    from agents.mesures import colonnes_utilisees, structure_modele, table_rangement
 
     res = resultat.mesures
     retenues = res.retenues
@@ -734,6 +743,13 @@ def verifier_mesures(ligne: LigneEvaluation, resultat: ResultatMode, fixture: di
     ligne.mesures_colonnes_ok = bool(retenues) and attendues <= utilisees
     if not ligne.mesures_colonnes_ok:
         ligne.ecarts.append(f"colonnes attendues={sorted(attendues)} utilisees={sorted(utilisees)}")
+    table_attendue = fixture.get("table_attendue")
+    if table_attendue and retenues:
+        structure = structure_modele(dictionnaire_du_cas(fixture, load_dictionary()))
+        tables = sorted({table_rangement(m.proposition, structure) for m in retenues})
+        if tables != [table_attendue]:
+            ligne.mesures_colonnes_ok = False
+            ligne.ecarts.append(f"table attendue={table_attendue} rangee dans={tables}")
 
 
 def charger_fixtures_metier(
