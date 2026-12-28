@@ -1,15 +1,14 @@
 """CLI de generation du rapport PBIR.
 
 Exemples :
-    python -m generator --fixture 1 --sortie out/
     python -m generator "Taux de resiliation par type de contrat" --sortie out/ --nom "Churn contrat"
+    python -m generator --fixture 3 --sortie out/ --sans-questions
     python -m generator --fixture 2 --sortie out/ --modele Telco --champs-modele data/telco_churn_fr.csv
+    python -m generator --fixture 1 --sortie out/ --mode pipeline
     python -m generator --fixture 1 --sortie out/ --corriger --champs-modele data/telco_churn_fr.csv
-    python -m generator "Taux de resiliation par type de contrat" --sortie out/ --mode agent
-    python -m generator --fixture 3 --sortie out/ --mode agent --sans-questions
     python -m generator --modifier out/churn_contrat.Report "transforme le bar chart en line chart"
-    python -m generator "Part des contrats mensuels par mode de paiement" --sortie out/ --mode agent --mesures
-    python -m generator --fixture 1 --sortie out/ --mode agent --mesures --modele-desktop telco
+    python -m generator "Part des contrats mensuels par mode de paiement" --sortie out/ --mesures
+    python -m generator --fixture 1 --sortie out/ --mesures --modele-desktop telco
 """
 
 from __future__ import annotations
@@ -75,15 +74,17 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--champs-modele", metavar="SOURCE", help="Champs reels du modele (.csv / .txt / liste).")
     p.add_argument(
         "--corriger", action="store_true",
-        help="Boucle d'auto-correction : le LLM corrige sa spec si elle a des erreurs "
-        "ou des dimensions absentes du modele (--champs-modele).",
+        help="Mode pipeline (implique si --mode est omis) : boucle d'auto-correction, le "
+        "LLM corrige sa spec si elle a des erreurs ou des dimensions absentes du modele "
+        "(--champs-modele).",
     )
     p.add_argument("--max-tours", type=int, default=3, metavar="N",
                    help="Tours de la boucle de correction, extraction comprise (defaut : 3) ; "
                    "en mode agent : boucles Concepteur -> Critique.")
     p.add_argument(
-        "--mode", choices=("pipeline", "agent"), default="pipeline",
-        help="pipeline : une extraction (defaut) ; agent : Concepteur + Critique (agents/).",
+        "--mode", choices=("pipeline", "agent"), default=None,
+        help="agent (defaut) : Analyste, Concepteur + Critique (agents/), 4 a 10 appels LLM ; "
+        "pipeline : une seule extraction, un appel (defaut avec --corriger).",
     )
     p.add_argument(
         "--sans-schemas-pbir", action="store_true",
@@ -124,8 +125,10 @@ def main(argv: list[str] | None = None) -> int:
         p.error("--forcer accompagne --modifier")
     if args.mode == "agent" and args.corriger:
         p.error("--corriger concerne le mode pipeline : le mode agent a sa propre boucle")
+    if args.mode is None:
+        args.mode = "pipeline" if args.corriger else "agent"
     if args.mesures and args.mode != "agent":
-        p.error("--mesures demande --mode agent")
+        p.error("--mesures demande le mode agent (sans --mode pipeline ni --corriger)")
 
     if args.fixture is not None:
         description = _fixture(args.fixture)
@@ -169,7 +172,7 @@ def _modifier(p: argparse.ArgumentParser, args: argparse.Namespace) -> int:
     """--modifier : relit le rapport, applique la demande par les agents, regenere."""
     incompatibles = [nom for nom, actif in (
         ("--fixture", args.fixture is not None), ("--sortie", args.sortie), ("--nom", args.nom),
-        ("--corriger", args.corriger), ("--mode", args.mode != "pipeline"),
+        ("--corriger", args.corriger), ("--mode", args.mode is not None),
         ("--mesures", args.mesures),
     ) if actif]
     if incompatibles:

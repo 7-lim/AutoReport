@@ -72,8 +72,8 @@ correcte coûte un seul appel, comme sans correction. Seules les dimensions sont
 rapprochées, comme le fait le générateur : les mesures sont référencées par leur nom
 du dictionnaire.
 
-Avec `--mode agent`, `agents/` remplace l'extraction en un appel (le pipeline reste
-le défaut) :
+Par défaut (mode agent), `agents/` remplace l'extraction en un appel ; le pipeline
+reste disponible avec `--mode pipeline`, et `--corriger` seul le choisit aussi :
 
 - `agents/orchestrateur.py` tient l'état partagé (`EtatAgent`, `agents/etat.py`),
   enchaîne Concepteur puis Critique, 3 boucles au plus, et s'arrête au succès, quand
@@ -97,9 +97,9 @@ et le titre passé à `terminer` : 2 à 4 requêtes par besoin quand la premièr
 proposition passe la Critique. Les outils sont séquentiels : l'ordre des visuels
 suit l'ordre des appels.
 
-Quand aucun LLM n'est disponible, le mode fixtures rejoue les dix cas de
-`tests/fixtures/`. Ce mode est déterministe et permet de préparer une démonstration
-hors-ligne.
+Sans clé API, les deux modes s'arrêtent avec un message clair. Pour une démonstration
+sans réseau, `python scripts/evaluer_agent.py --mode agent` rejoue les réponses
+enregistrées des dix besoins (`tests/enregistrements/`).
 
 Mode modification (`python -m generator --modifier <Nom>.Report "<demande>"`,
 `generator/modification.py`) :
@@ -253,22 +253,22 @@ pip install -r requirements.txt
 pytest
 
 # Extraction d'une fixture
-python -m nlu --offline --fixture 1
+python -m nlu --fixture 1
 
 # Extraction avec réconciliation des champs du CSV
 python -m nlu --fixture 1 --champs-modele data/telco_churn_fr.csv
 
-# Génération d'un rapport
+# Génération d'un rapport par les agents (Analyste, Concepteur + Critique ; défaut)
 python -m generator --fixture 1 --sortie out/ --nom "Churn contrat"
 
-# Génération par les agents (Concepteur + Critique)
-python -m generator --fixture 1 --sortie out/ --mode agent
+# Génération en une seule extraction (ancien pipeline, un appel LLM)
+python -m generator --fixture 1 --sortie out/ --mode pipeline
 
 # Modification d'un rapport généré (ancienne version dans <Nom>.Report.bak/)
 python -m generator --modifier out/churn_contrat.Report "transforme le bar chart en line chart"
 
 # Mesures manquantes proposées en DAX (validées sur Power BI Desktop si ouvert)
-python -m generator "Part des contrats mensuels par mode de paiement" --sortie out/ --mode agent --mesures --modele-desktop auto
+python -m generator "Part des contrats mensuels par mode de paiement" --sortie out/ --mesures --modele-desktop auto
 
 # Construction d'un dictionnaire depuis des CSV
 python -m dictionary_builder --csv clients=data/telecom_clients.csv `

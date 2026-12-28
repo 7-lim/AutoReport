@@ -10,11 +10,12 @@ chemin relatif `../<modèle>.SemanticModel`.
 ## Utilisation
 
 ```bash
-python -m generator --fixture 1 --sortie out/
+python -m generator --fixture 1 --sortie out/                   # mode agent (defaut)
+python -m generator --fixture 1 --sortie out/ --mode pipeline   # une extraction, un appel
 python -m generator "Taux de résiliation par type de contrat" --sortie out/ --nom "Churn contrat"
 python -m generator --fixture 2 --sortie out/ --modele Telco --champs-modele data/telco_churn_fr.csv
 python -m generator --modifier out/churn_contrat.Report "transforme le bar chart en line chart"
-python -m generator "Part des contrats mensuels par mode de paiement" --sortie out/ --mode agent --mesures --modele-desktop auto
+python -m generator "Part des contrats mensuels par mode de paiement" --sortie out/ --mesures --modele-desktop auto
 ```
 
 Puis : placer `out/<Nom>.Report/` à côté de `<modèle>.SemanticModel/`, et ouvrir

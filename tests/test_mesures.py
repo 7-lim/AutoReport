@@ -331,7 +331,8 @@ def test_generation_ecrit_le_fichier(llm_scripte, reponse_analyste, dico, tmp_pa
 
 
 @pytest.mark.parametrize(("args", "message"), [
-    (["x", "--sortie", "o", "--mesures"], "--mesures demande --mode agent"),
+    (["x", "--sortie", "o", "--mode", "pipeline", "--mesures"], "--mesures demande le mode agent"),
+    (["x", "--sortie", "o", "--corriger", "--mesures"], "--mesures demande le mode agent"),
     (["x", "--sortie", "o", "--mode", "agent", "--modele-desktop", "telco"],
      "--modele-desktop accompagne --mesures"),
     (["--modifier", "o/r.Report", "x", "--mesures"], "--mesures sans objet"),

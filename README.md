@@ -17,7 +17,7 @@ Pour comprendre le flux, les dossiers et le rôle des fichiers, voir
 | Compréhension IA : prompt FR + schéma strict + validation (`nlu/`) | fait |
 | Extraction LLM multi-fournisseurs : Groq (principal), Gemini (secours), via Pydantic AI (`nlu/llm.py`) | fait |
 | Boucle d'auto-correction de la spec (`nlu/correction.py`, `--corriger`) | fait |
-| Mode agent : Concepteur + Critique (`agents/`, `--mode agent`) | fait |
+| Mode agent : Concepteur + Critique (`agents/`, mode par défaut) | fait |
 | Mode modification d'un rapport existant (`--modifier`, `generator/lecture.py`) | fait |
 | Agent des mesures : DAX proposé pour les KPI absents du dictionnaire (`--mesures`, `agents/mesures.py`) | fait |
 | Validation de ce DAX sur le modèle ouvert dans Power BI Desktop (serveur MCP, `--modele-desktop`) | fait, non testé sur un vrai Desktop |
@@ -75,13 +75,19 @@ Imprime un tableau OK/NON par étape et un verdict global.
 ```bash
 python -m generator --fixture 1 --sortie out/
 python -m generator "Taux de résiliation par type de contrat" --sortie out/ --nom "Churn contrat"
+python -m generator --fixture 1 --sortie out/ --mode pipeline   # une seule extraction, un appel
 ```
+
+Le mode agent (décrit plus bas) est le défaut : 4 à 10 appels LLM par rapport, pour une
+meilleure pertinence sur les 10 besoins de test (0,97 / 1,00 / 0,95 contre 0,78 / 0,90 /
+0,60 en pipeline, `docs/evaluation.md`). `--mode pipeline` garde l'ancien chemin en une
+extraction, utile quand le quota du jour est presque épuisé.
 
 Produit `out/<Nom>.Report/` (couche rapport PBIR) + `out/<Nom>.trace.md`. Placer ce
 dossier à côté de `<modèle>.SemanticModel/`, puis ouvrir
 `out/<Nom>.Report/definition.pbir` dans Power BI Desktop.
 
-Boucle d'auto-correction (désactivée par défaut) : si la spec cite une clé absente du
+Boucle d'auto-correction du mode pipeline (désactivée par défaut ; `--corriger` choisit le pipeline si `--mode` est omis) : si la spec cite une clé absente du
 dictionnaire, ou une dimension absente du modèle (`--champs-modele`), le LLM reçoit la
 spec refusée, chaque problème et les clés valides les plus proches, puis la corrige
 (3 tours au plus, extraction comprise, dans le budget `AUTOREPORT_MAX_APPELS`). La
@@ -92,7 +98,7 @@ python -m generator --fixture 1 --sortie out/ --corriger --champs-modele data/te
 python -m nlu --fixture 1 --corriger --max-tours 2
 ```
 
-Mode agent (à côté du pipeline, qui reste le défaut) : un agent Concepteur construit la
+Mode agent (le défaut ; le pipeline reste disponible avec `--mode pipeline`) : un agent Concepteur construit la
 spec par outils (index compact du dictionnaire, `rechercher_dictionnaire`,
 `charger_skill`, `ajouter_visuel`, `ajouter_filtre`…), puis un Critique fait les contrôles
 déterministes (`valider_spec`, règles de conception, binding, génération d'essai,
@@ -101,8 +107,8 @@ schémas PBIR) et lui renvoie des correctifs concrets, 3 boucles au plus, dans l
 « Étapes de l'agent », « Boucles de correction » et « Budget ».
 
 ```bash
-python -m generator --fixture 1 --sortie out/ --mode agent
-python -m generator "Taux de resiliation par type de contrat" --sortie out/ --mode agent --sans-schemas-pbir
+python -m generator --fixture 1 --sortie out/ --sans-questions
+python -m generator "Taux de resiliation par type de contrat" --sortie out/ --sans-schemas-pbir
 ```
 
 ### Modifier un rapport généré
@@ -137,8 +143,8 @@ existante) ; une erreur déclenche une correction. Budget à part :
 `AUTOREPORT_MAX_APPELS_MESURES` (3 par défaut, en général 1 appel).
 
 ```bash
-python -m generator "Part des contrats mensuels selon le mode de paiement" --sortie out/ --mode agent --mesures
-python -m generator --fixture 1 --sortie out/ --mode agent --mesures --modele-desktop telco
+python -m generator "Part des contrats mensuels selon le mode de paiement" --sortie out/ --mesures
+python -m generator --fixture 1 --sortie out/ --mesures --modele-desktop telco
 ```
 
 `--modele-desktop <nom du fichier ouvert>` (ou `auto`) valide en plus le DAX sur le
