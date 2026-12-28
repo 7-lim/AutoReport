@@ -12,6 +12,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8.0"]
+interface = ["streamlit>=1.69,<2"]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
@@ -24,7 +25,7 @@ markers = [
 ]
 
 [tool.setuptools]
-packages = ["nlu", "generator", "dictionary_builder", "agents", "skills"]
+packages = ["nlu", "generator", "dictionary_builder", "agents", "skills", "interface"]
 
 [tool.setuptools.package-data]
 skills = ["*/SKILL.md", "*/template.json", "*/tool.py", "README.md"]

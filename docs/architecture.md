@@ -244,6 +244,17 @@ artefacts applicatifs à versionner. Le fichier `.env` ne doit jamais être comm
 - `generator/pbir.py` enveloppe la validation des schémas PBIR Microsoft.
 - `generator/assets/` contient le thème Power BI réutilisé par les rapports.
 
+### Interface web
+
+- `interface/app.py` (Streamlit, `python -m interface`, `localhost` seulement) affiche ;
+  `interface/services.py` contient la logique, sans Streamlit, testée sans navigateur.
+- Elle appelle les mêmes fonctions que la ligne de commande (`generer_depuis_besoin`,
+  `modifier_rapport`, `construire_dictionnaire`, le harnais) : aucune règle en plus.
+- Une génération tourne dans un thread (`Tache`) : la page suit les étapes grâce à un
+  observateur facultatif de `EtatAgent.noter` (`agents.etat.SUIVI`, une `ContextVar`)
+  et répond aux questions de l'Analyste, que le thread attend (10 min au plus, puis
+  hypothèse par défaut).
+
 ### Vérification
 
 - `scripts/verifier.py` vérifie tout le projet en une commande, du moins cher au plus
