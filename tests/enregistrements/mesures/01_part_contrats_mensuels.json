@@ -3,23 +3,24 @@
   "fixture": 1,
   "nom": "part_contrats_mensuels",
   "reponses": {
-    "53cebf469d862d9b": [
+    "4c66d49e021db84d": [
       {
         "fournisseur": "groq",
         "modele": "openai/gpt-oss-120b",
         "sortie": "native",
-        "duree_s": 0.7,
-        "enregistre_le": "2026-12-27",
+        "duree_s": 1.0,
+        "enregistre_le": "2026-12-28",
         "fin_du_prompt": "ents'[sauvegarde_en_ligne] = \"Oui\"), COUNTROWS('Clients'))\n\nBESOIN METIER :\n\"\"\"Quelle part de nos clients est en contrat mensuel, selon le mode de paiement ?\"\"\"",
         "reponse": {
           "mesures": [
             {
-              "cle": "part_clients_contrat_mensuel",
+              "cle": "part_clients_mensuel",
               "nom": "Part des clients en contrat mensuel",
-              "description": "Proportion de l'ensemble des clients dont le contrat est mensuel.",
-              "notion": "Quelle part de nos clients est en contrat mensuel",
-              "expression_dax": "DIVIDE(CALCULATE(COUNTROWS('Clients'), 'Clients'[contrat] = \"Mensuel\"), [Nombre de clients])",
-              "format": "0.0%"
+              "description": "Pourcentage de clients dont le contrat est mensuel parmi l'ensemble des clients.",
+              "notion": "clients en contrat mensuel",
+              "table": "Clients",
+              "format": "0.0%",
+              "expression_dax": "DIVIDE(CALCULATE(COUNTROWS('Clients'), 'Clients'[contrat] = \"Mensuel\"), [Nombre de clients])"
             }
           ]
         }

@@ -300,8 +300,8 @@ Pour ouvrir le résultat, placer `<Nom>.Report/` à côté de
   dans Power BI Desktop sont recalculées, et un visuel d'un type non géré est perdu
   (la commande s'arrête, sauf `--forcer`).
 - L'agent des mesures lit un modèle à plusieurs tables (dictionnaire v3 : colonnes par
-  table, relations, table de rangement de chaque mesure). Les cas multi-tables de
-  `--mode mesures` (06 à 08) ne sont pas encore enregistrés.
+  table, relations, table de rangement de chaque mesure) : `--mode mesures` 7/8, le
+  cas 08 fusionne deux mesures existantes au lieu de ne rien proposer.
 - La validation sur le modèle a été essayée sur Power BI Desktop avec le serveur MCP
   1.0.2, sur le modèle à une table (Teleco) ; une autre version du serveur peut changer
   le format de ses réponses (lu de façon tolérante, `pytest -m mcp_powerbi` pour

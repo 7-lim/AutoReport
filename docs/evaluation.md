@@ -384,6 +384,38 @@ ont été réenregistrés le même jour avec Gemini (`gemini-3.5-flash`, 2 appel
 `gemini-3.6-flash`), le quota Groq du jour étant épuisé. `--mode modification` :
 6/6 appliquées, 6/6 reste inchangé, 13 appels (15 avant).
 
+## Suivi (2026-12-28) : agent des mesures sur un modèle à plusieurs tables
+
+`python scripts/evaluer_agent.py --mode mesures` (rejeu, réenregistré le 2026-12-28,
+Groq `openai/gpt-oss-120b`, 10 appels pour les 8 cas). Les cas 06 à 08 utilisent
+`tests/fixtures/dictionnaire_multi_tables.json`, calqué sur le modèle TelecomChurn
+(tables `clients`, `usage`, `operateurs` et leurs relations ; noms de tables et de
+colonnes seulement, quelques listes de valeurs courtes).
+
+| # | Cas | Attendu | Mesure retenue |
+|---|---|---|---|
+| 01-05 | modèle à une table | 5/5 | inchangé |
+| 06 | data par appel | oui | `DIVIDE(AVERAGE('usage'[data_used]), AVERAGE('usage'[calls_made]))` |
+| 07 | part des clients sur un opérateur public | oui | `DIVIDE(CALCULATE(COUNTROWS('clients'), 'operateurs'[operator_status] = "Public"), [Nombre de clients])` |
+| 08 | déjà couvert (moyenne des appels et des SMS) | **non** | fusion appels + SMS en une nouvelle mesure |
+| | **Total** | **7/8** | |
+
+- 07 : la première réponse filtrait `RELATED('operateurs'[operator_status]) = "Public"`
+  dans `CALCULATE`, ce que Power BI refuse. Nouveau contrôle : `RELATED` sans
+  itérateur (`SUMX`, `FILTER`...) est refusé ; la correction filtre directement la
+  colonne de la table reliée.
+- 08 : « moyenne des appels et des SMS » couvre deux mesures existantes ; l'agent les
+  fusionne en une mesure « communications ». Une consigne ajoutée à la règle 1 (« "X et
+  Y" cite deux notions... ne fusionne jamais deux mesures existantes ») n'a pas suffi
+  sur deux enregistrements. Aucun contrôle de code fiable ne reconnaît une fusion de
+  mesures existantes : échec laissé tel quel, la proposition reste soumise à relecture.
+- Table de rangement : l'agent range ses mesures dans `clients`, la table principale.
+  Le modèle TelecomChurn fait de même (`Moyenne appels = AVERAGE('usage'[calls_made])`
+  dans `clients`) et la table de rangement ne change pas le résultat : l'attente
+  « rangée dans `usage` » du cas 06 a été retirée.
+- La consigne de la règle 1 change le prompt des cas à une table : 01 à 05 ont été
+  réenregistrés, toujours 5/5.
+
 ## Historique : mesures Gemini (août 2026)
 
 Avant le harnais, l'ancien script `score_extraction.py` (10 appels réels, remplacé

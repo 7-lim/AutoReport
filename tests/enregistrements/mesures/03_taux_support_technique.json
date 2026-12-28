@@ -3,13 +3,13 @@
   "fixture": 3,
   "nom": "taux_support_technique",
   "reponses": {
-    "16b1338615ecc4b1": [
+    "c44857c96d99ae18": [
       {
         "fournisseur": "groq",
         "modele": "openai/gpt-oss-120b",
         "sortie": "native",
-        "duree_s": 0.56,
-        "enregistre_le": "2026-12-27",
+        "duree_s": 0.59,
+        "enregistre_le": "2026-12-28",
         "fin_du_prompt": "'[sauvegarde_en_ligne] = \"Oui\"), COUNTROWS('Clients'))\n\nBESOIN METIER :\n\"\"\"Quel pourcentage de clients a souscrit au support technique, par type de contrat ?\"\"\"",
         "reponse": {
           "mesures": [
@@ -17,9 +17,10 @@
               "cle": "taux_support_technique",
               "nom": "Taux d'abonnés au support technique",
               "description": "Pourcentage de clients ayant souscrit au support technique",
-              "notion": "Quel pourcentage de clients a souscrit au support technique, par type de contrat ?",
-              "expression_dax": "DIVIDE(CALCULATE(COUNTROWS('Clients'), 'Clients'[support_technique] = \"Oui\"), COUNTROWS('Clients'))",
-              "format": "0.0%"
+              "notion": "pourcentage de clients a souscrit au support technique",
+              "table": "Clients",
+              "format": "0.0%",
+              "expression_dax": "DIVIDE(CALCULATE(COUNTROWS('Clients'), 'Clients'[support_technique] = \"Oui\"), [Nombre de clients])"
             }
           ]
         }

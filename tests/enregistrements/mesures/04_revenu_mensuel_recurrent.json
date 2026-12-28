@@ -3,35 +3,36 @@
   "fixture": 4,
   "nom": "revenu_mensuel_recurrent",
   "reponses": {
-    "8b54b4822480839c": [
+    "238d5ec1f9814218": [
       {
         "fournisseur": "groq",
         "modele": "openai/gpt-oss-120b",
         "sortie": "native",
-        "duree_s": 0.6,
-        "enregistre_le": "2026-12-27",
+        "duree_s": 0.56,
+        "enregistre_le": "2026-12-28",
         "fin_du_prompt": "UNTROWS('Clients'))\n\nBESOIN METIER :\n\"\"\"Montant total des charges mensuelles facturées chaque mois (revenu mensuel récurrent) par type de connexion internet.\"\"\"",
         "reponse": {
           "mesures": [
             {
               "cle": "total_charges_mensuelles_par_internet",
-              "nom": "Montant total des charges mensuelles par type d'internet",
-              "description": "Somme des charges mensuelles facturées, permettant d'analyser le revenu mensuel récurrent selon le type de connexion internet (DSL, Fibre optique, Aucun).",
+              "nom": "Montant total des charges mensuelles par type de connexion internet",
+              "description": "Somme des charges mensuelles facturées, agrégée par le type de connexion internet (DSL, Fibre optique, Aucun).",
+              "notion": "Montant total des charges mensuelles facturées chaque mois (revenu mensuel récurrent) par type de connexion internet.",
+              "table": "Clients",
               "expression_dax": "SUM('Clients'[charges_mensuelles])",
-              "format": "#,0",
-              "notion": "Montant total des charges mensuelles facturées chaque mois (revenu mensuel récurrent) par type de connexion internet."
+              "format": "#,0"
             }
           ]
         }
       }
     ],
-    "b8a39e7c0f58522c": [
+    "29d40ad554e12c50": [
       {
         "fournisseur": "groq",
         "modele": "openai/gpt-oss-120b",
         "sortie": "native",
-        "duree_s": 0.6,
-        "enregistre_le": "2026-12-27",
+        "duree_s": 0.63,
+        "enregistre_le": "2026-12-28",
         "fin_du_prompt": "non enleve l'axe du nom et de la cle\n\nRenvoie toutes les mesures : les valides telles quelles, les autres corrigees, ou retirees si la notion est deja couverte.",
         "reponse": {
           "mesures": [
@@ -40,8 +41,9 @@
               "nom": "Montant total des charges mensuelles",
               "expression_dax": "SUM('Clients'[charges_mensuelles])",
               "format": "#,0",
-              "description": "Somme des charges mensuelles facturées, permettant d'analyser le revenu mensuel récurrent.",
-              "notion": "Montant total des charges mensuelles facturées chaque mois (revenu mensuel récurrent) par type de connexion internet."
+              "description": "Somme des charges mensuelles facturées, pouvant être découpée par le type de connexion internet dans le visuel.",
+              "notion": "Montant total des charges mensuelles facturées chaque mois (revenu mensuel récurrent) par type de connexion internet.",
+              "table": "Clients"
             }
           ]
         }

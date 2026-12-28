@@ -1,0 +1,30 @@
+{
+  "format": 2,
+  "fixture": 8,
+  "nom": "deja_couvert_multi",
+  "reponses": {
+    "bed02c0916ba7999": [
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-120b",
+        "sortie": "native",
+        "duree_s": 13.09,
+        "enregistre_le": "2026-12-28",
+        "fin_du_prompt": "y])\n- [Age moyen] (cle age_moyen, table 'clients') = AVERAGE('clients'[age])\n\nBESOIN METIER :\n\"\"\"Moyenne des appels et des SMS par client, selon l'operateur.\"\"\"",
+        "reponse": {
+          "mesures": [
+            {
+              "cle": "moyenne_communications_par_client",
+              "nom": "Moyenne communications (appels + SMS) par client",
+              "description": "Moyenne du nombre total d'appels et de SMS effectués par client.",
+              "notion": "Moyenne des appels et des SMS par client",
+              "table": "clients",
+              "format": "#,0",
+              "expression_dax": "AVERAGEX(\n    VALUES('clients'[customer_id]),\n    CALCULATE(\n        SUM('usage'[calls_made]) + SUM('usage'[sms_sent])\n    )\n)"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}
