@@ -141,6 +141,17 @@ def test_chaine_connexion():
         chaine_connexion({"nom": "telco"})
 
 
+def test_titre_instance():
+    # forme reelle de ListLocalInstances (serveur 1.0.2, Power BI Desktop ouvert sur Teleco)
+    reel = {"processId": 10072, "port": 61118,
+            "connectionString": "data source=localhost:61118;Application Name=MCP-PBIModeling",
+            "parentProcessName": "PBIDesktop", "parentWindowTitle": "Teleco"}
+    assert mcp_powerbi._titre_instance(reel) == "Teleco"
+    assert choisir_instance([reel], "teleco") is reel
+    assert chaine_connexion(reel) == reel["connectionString"]
+    assert mcp_powerbi._titre_instance({"port": 1}) == "port 1"
+
+
 def test_choisir_instance():
     a = {"port": 1, "windowTitle": "Télco churn"}
     b = {"port": 2, "windowTitle": "Ventes"}
