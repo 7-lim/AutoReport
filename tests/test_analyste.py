@@ -161,6 +161,31 @@ def test_repartition_des_clients_ajoute_le_comptage(dico):
     assert autre.analyse.mesures == ["arpu"]
 
 
+def test_axe_date_retire_sans_periode_dans_le_besoin():
+    from nlu.dictionary import load_dictionary
+
+    multi = load_dictionary(FIXTURES_DIR / "dictionnaire_multi_tables.json")
+    brute = _analyse(mesures=["taux_de_resiliation"], axes=["date_of_registration",
+                                                            "num_dependents"])
+    # "evolution selon X" decrit X : la date d'inscription n'est pas demandee
+    res = analyste.verifier_analyse(
+        brute, multi, "Evolution du taux de resiliation selon le nombre de personnes a charge.")
+    assert res.analyse.axes == ["num_dependents"]
+    assert res.axes_retires == ["date_of_registration (date : le besoin ne cite aucune periode)"]
+    # une periode citee, ou la date seule axe de l'analyse : la date reste
+    for besoin, axes in [
+        ("Evolution mensuelle du taux de resiliation selon le nombre de personnes a charge.",
+         ["date_of_registration", "num_dependents"]),
+        ("Taux de resiliation selon la date d'inscription et les personnes a charge.",
+         ["date_of_registration", "num_dependents"]),
+    ]:
+        assert analyste.verifier_analyse(brute, multi, besoin).analyse.axes == axes
+    seule = analyste.verifier_analyse(_analyse(mesures=["taux_de_resiliation"],
+                                               axes=["date_of_registration"]),
+                                      multi, "Evolution du taux de resiliation.")
+    assert seule.analyse.axes == ["date_of_registration"] and seule.axes_retires == []
+
+
 def test_texte_pour_concepteur_signale_les_axes_ordonnes(dico):
     etat = _etat(mesures=["taux_resiliation"], axes=["nombre_services", "contrat"])
     texte = analyste.texte_pour_concepteur(etat, dico)

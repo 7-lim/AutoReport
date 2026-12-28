@@ -85,6 +85,8 @@ class ResultatAnalyse:
     retirees: list[str] = field(default_factory=list)
     #: mesures ajoutees par le code, avec la raison
     ajoutees: list[str] = field(default_factory=list)
+    #: axes retires par le code, avec la raison
+    axes_retires: list[str] = field(default_factory=list)
 
 
 # --------------------------------------------------------------------------- #
@@ -172,6 +174,13 @@ def _cle(dico: DataDictionary, terme: str, *, mesure: bool) -> str | None:
 _RE_COLONNE = re.compile(r"'[^']+'\[([^\]]+)\]")
 #: "repartition des clients" : le nombre de clients, meme si le LLM l'oublie
 _RE_REPARTITION = re.compile(r"\b(repartition|distribution) (des |de nos |de )?clients?\b")
+#: mots qui situent le besoin dans le temps (texte normalise) ; sans eux, "evolution
+#: selon X" decrit X et un axe de type date n'est pas demande
+_RE_TEMPS = re.compile(
+    r"\b(dates?|jours?|quotidien\w*|semaines?|hebdomadaires?|mois|mensuel\w*|trimestr\w*|"
+    r"annees?|ans|annuel\w*|periodes?|temps|historique|tendances?|chronologi\w*|depuis|"
+    r"inscriptions?|(19|20)\d\d)\b"
+)
 _RE_COMPTAGE = re.compile(r"^\s*COUNTROWS\s*\(\s*'[^']+'\s*\)\s*$", re.IGNORECASE)
 
 
@@ -190,6 +199,11 @@ def _moyenne_de_l_axe(dico: DataDictionary, cle: str, axes: list[str]) -> str | 
     return next((a for a in axes if colonnes == {a}), None)
 
 
+def _est_date(dico: DataDictionary, cle: str) -> bool:
+    d = dico.get_dimension(cle)
+    return d is not None and d.type == "date"
+
+
 def _cle_quelconque(dico: DataDictionary, terme: str) -> str | None:
     return _cle(dico, terme, mesure=True) or _cle(dico, terme, mesure=False)
 
@@ -200,7 +214,9 @@ def verifier_analyse(analyse: AnalyseBesoin, dico: DataDictionary,
     2 ambiguites au plus, hypothese toujours parmi les options ; une ambiguite dont le
     rapport montre deja toutes les options est retiree ; 3 hypotheses au plus, chacune
     vers une cle montree, et seulement si le dictionnaire ne tranche pas deja ;
-    "repartition des clients" dans `besoin` ajoute la mesure de comptage."""
+    "repartition des clients" dans `besoin` ajoute la mesure de comptage ; un axe de
+    type date est retire quand `besoin` ne cite aucune periode et qu'un autre axe porte
+    l'analyse ("evolution du taux selon X" decrit X)."""
     ecartees: list[str] = []
 
     def cles(termes: list[str], *, mesure: bool) -> list[str]:
@@ -215,6 +231,12 @@ def verifier_analyse(analyse: AnalyseBesoin, dico: DataDictionary,
 
     proposees = cles(analyse.mesures, mesure=True)
     axes = cles(analyse.axes, mesure=False)
+    axes_retires = []
+    if besoin and not _RE_TEMPS.search(normaliser(besoin)) \
+            and any(not _est_date(dico, a) for a in axes):
+        axes_retires = [f"{a} (date : le besoin ne cite aucune periode)"
+                        for a in axes if _est_date(dico, a)]
+        axes = [a for a in axes if not _est_date(dico, a)]
     mesures, retirees = [], []
     for cle in proposees:
         axe = _moyenne_de_l_axe(dico, cle, axes)
@@ -259,7 +281,7 @@ def verifier_analyse(analyse: AnalyseBesoin, dico: DataDictionary,
         ambiguites=ambiguites,
         hypotheses=hypotheses[:MAX_HYPOTHESES],
     )
-    return ResultatAnalyse(propre, ecartees, retirees, ajoutees)
+    return ResultatAnalyse(propre, ecartees, retirees, ajoutees, axes_retires)
 
 
 def analyser(

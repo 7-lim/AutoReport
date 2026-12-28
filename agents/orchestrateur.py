@@ -365,6 +365,8 @@ def _analyser(
         etat.noter(analyste.AGENT, "mesures retirees", "; ".join(res.retirees))
     if res.ajoutees:
         etat.noter(analyste.AGENT, "mesures ajoutees", "; ".join(res.ajoutees))
+    if res.axes_retires:
+        etat.noter(analyste.AGENT, "axes retires", "; ".join(res.axes_retires))
     analyste.resoudre_ambiguites(etat, dico, demander)
     return _nom_modele(trace_appel)
 
