@@ -27,6 +27,15 @@ class Ambiguite(BaseModel):
     hypothese: str = Field(description="Option retenue si personne ne repond (l'une des options).")
 
 
+class Hypothese(BaseModel):
+    """Mots du besoin que le dictionnaire ne nomme pas, traduits par une cle."""
+
+    terme: str = Field(description="Les mots du besoin interpretes, tels qu'ecrits "
+                       "(ex. \"fidelite\").")
+    choix: str = Field(description="La cle de mesure ou le champ de dimension de l'INDEX "
+                       "retenu pour ces mots (present dans mesures ou axes).")
+
+
 class AnalyseBesoin(BaseModel):
     """Sortie de l'Analyste : ce que le rapport doit montrer, cles verifiees."""
 
@@ -45,8 +54,10 @@ class AnalyseBesoin(BaseModel):
     ambiguites: list[Ambiguite] = Field(
         description="Au plus 2 ; vide si le besoin et le dictionnaire suffisent a trancher."
     )
-    hypotheses: list[str] = Field(
-        description="Choix d'interpretation faits sans poser de question, en francais."
+    hypotheses: list[Hypothese] = Field(
+        description="Au plus 3, souvent aucune : les mots du besoin que le dictionnaire ne "
+        "nomme pas directement, avec la cle retenue. Jamais de reformulation du besoin ni "
+        "de supposition metier."
     )
 
 

@@ -129,7 +129,7 @@ def reponse_analyste() -> Callable[..., list]:
 
     def construire(mesures: list[str] | None = None, axes: list[str] | None = None,
                    restrictions: list[str] | None = None, ambiguites: list[dict] | None = None,
-                   hypotheses: list[str] | None = None) -> list:
+                   hypotheses: list[dict] | None = None) -> list:
         analyse = {"mesures": mesures or [], "axes": axes or [],
                    "restrictions": restrictions or [], "ambiguites": ambiguites or [],
                    "hypotheses": hypotheses or []}

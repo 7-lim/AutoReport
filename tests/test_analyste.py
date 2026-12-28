@@ -96,6 +96,42 @@ def test_verifier_analyse_borne_les_ambiguites(dico):
     assert ambiguites[0].hypothese == "arpu"  # hypothese hors options -> premiere option
 
 
+def test_verifier_analyse_retire_l_ambiguite_deja_tranchee(dico):
+    # besoin 07 : les deux options sont deja des mesures attendues -> pas de question
+    # (sinon l'hypothese par defaut retirait taux_resiliation des mesures)
+    brute = _analyse(
+        mesures=["anciennete_moyenne", "taux_resiliation"], axes=["nombre_services"],
+        ambiguites=[{"question": "Quelle mesure pour la fidelite ?",
+                     "options": ["anciennete_moyenne", "Taux de resiliation"],
+                     "hypothese": "anciennete_moyenne"},
+                    {"question": "Quel revenu ?", "options": ["arpu", "revenu_total"],
+                     "hypothese": "arpu"}],
+    )
+    ambiguites = analyste.verifier_analyse(brute, dico).analyse.ambiguites
+    assert [a.question for a in ambiguites] == ["Quel revenu ?"]
+
+
+def test_verifier_analyse_filtre_les_hypotheses(dico):
+    brute = _analyse(
+        mesures=["anciennete_moyenne", "taux_resiliation", "arpu"], axes=["contrat"],
+        hypotheses=[
+            {"terme": "fidelite", "choix": "Anciennete moyenne"},   # gardee, cle canonique
+            {"terme": "type de contrat", "choix": "contrat"},        # le dictionnaire tranche
+            {"terme": "valeur client", "choix": "revenu_total"},     # cle absente du rapport
+            {"terme": "attrition", "choix": "cle_inventee"},         # cle inconnue
+            {"terme": "  ", "choix": "arpu"},                        # terme vide
+            {"terme": "fidelite", "choix": "taux_resiliation"},      # meme terme
+            {"terme": "depart", "choix": "taux_resiliation"},
+            {"terme": "panier", "choix": "arpu"},
+            {"terme": "engagement", "choix": "contrat"},             # au-dela de 3
+        ],
+    )
+    res = analyste.verifier_analyse(brute, dico)
+    assert [(h.terme, h.choix) for h in res.analyse.hypotheses] == [
+        ("fidelite", "anciennete_moyenne"), ("depart", "taux_resiliation"), ("panier", "arpu")]
+    assert "cle_inventee" in res.ecartees
+
+
 # --------------------------------------------------------------------------- #
 # Questions et hypotheses
 # --------------------------------------------------------------------------- #
@@ -106,10 +142,10 @@ def _etat(**kw) -> EtatAgent:
 def test_sans_questions_chaque_ambiguite_devient_une_hypothese(dico):
     etat = _etat(mesures=["taux_resiliation", "arpu", "revenu_total"], axes=["contrat"],
                  ambiguites=[AMBIGUITE_REVENU.model_dump()],
-                 hypotheses=["Le churn est le taux de resiliation."])
+                 hypotheses=[{"terme": "fidelite", "choix": "taux_resiliation"}])
     analyste.resoudre_ambiguites(etat, dico)
     assert etat.hypotheses == [
-        "Le churn est le taux de resiliation.",
+        "«fidelite» -> taux_resiliation (Taux de resiliation)",
         "Quel revenu montrer ? -> arpu (Revenu mensuel moyen) (sans question, hypothese par defaut)",
     ]
     assert etat.questions_reponses == []
