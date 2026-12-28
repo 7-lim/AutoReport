@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import functools
 import json
+from pathlib import Path
 
 import pytest
 from pydantic_ai.exceptions import ModelHTTPError
@@ -222,6 +223,34 @@ def test_critique_regles_de_revue(dico):
         "visuel 3 : unites differentes sur un seul axe de valeurs "
         "(montant (EUR), taux (%)) -> un visuel par mesure",
     ]
+
+
+def test_critique_legende_illisible(dico):
+    from nlu.dictionary import load_dictionary
+
+    donnees = ATTENDUE.model_dump(mode="json")
+    donnees["visualisations"] = [
+        {"type": "line_chart", "titre": "Taux de resiliation par anciennete",
+         "mesures": ["taux_resiliation"], "axe": "contrat", "legende": "anciennete_mois"},
+        # peu de valeurs : legende lisible
+        {"type": "bar_chart", "titre": "Taux de resiliation par contrat et senior",
+         "mesures": ["taux_resiliation"], "axe": "service_internet", "legende": "senior"},
+    ]
+    assert regles_revue(RapportSpec.model_validate(donnees), dico) == [
+        "visuel 1 : legende anciennete_mois (numerique_continu) : une serie par valeur, "
+        "illisible -> retire la legende, ou mets anciennete_mois en axe d'un autre visuel",
+    ]
+    # modele a plusieurs tables : la date d'inscription en legende (une ligne par date)
+    multi = load_dictionary(Path(__file__).parent / "fixtures" / "dictionnaire_multi_tables.json")
+    spec = RapportSpec.model_validate({
+        "titre_rapport": "t", "reformulation": "r", "kpis": ["taux_de_resiliation"],
+        "dimensions": ["num_dependents", "date_of_registration"], "filtres": [],
+        "visualisations": [{"type": "line_chart", "titre": "Taux par personnes a charge",
+                            "mesures": ["taux_de_resiliation"], "axe": "num_dependents",
+                            "legende": "date_of_registration"}],
+    })
+    (correctif,) = regles_revue(spec, multi)
+    assert correctif.startswith("visuel 1 : legende date_of_registration (date)")
 
 
 def test_critique_couverture_de_l_analyse(dico):
