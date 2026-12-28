@@ -165,6 +165,16 @@ def test_choisir_instance():
         choisir_instance([a, b], "rh")
 
 
+def test_choisir_instance_titre_exact_parmi_plusieurs():
+    # "teleco" est contenu dans "TelecomChurn" : le titre exact l'emporte
+    teleco = {"port": 1, "parentWindowTitle": "Teleco"}
+    churn = {"port": 2, "parentWindowTitle": "TelecomChurn"}
+    assert choisir_instance([churn, teleco], "teleco") is teleco
+    assert choisir_instance([churn, teleco], "telecomchurn") is churn
+    with pytest.raises(ValidationIndisponible, match="2 instances"):
+        choisir_instance([churn, teleco], "tele")
+
+
 # --------------------------------------------------------------------------- #
 # Valideur
 # --------------------------------------------------------------------------- #
