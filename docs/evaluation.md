@@ -312,10 +312,31 @@ Enregistré le 2026-12-27 sur Groq `openai/gpt-oss-120b`
   axe. Le même contrôle les a refusées, et la correction n'a rien proposé.
 - Un premier enregistrement, avant ce contrôle et la consigne correspondante, donnait
   4/5 (05 en échec). Ces 5 appels ont été remplacés.
-- Validation sur un vrai Power BI Desktop : non faite. Le serveur MCP a été lancé
-  (version 1.0.2, 22 outils listés) ; sans licence acceptée, il refuse tout appel
-  d'outil et l'agent marque ses propositions « non validée sur le modèle ». Le test
-  `pytest -m mcp_powerbi` reste à lancer avec Desktop ouvert.
+- Sans licence acceptée, le serveur MCP (version 1.0.2, 22 outils) refuse tout appel
+  d'outil et l'agent marque ses propositions « non validée sur le modèle ».
+
+### Suivi (2026-12-28) : validation sur Power BI Desktop
+
+Power BI Desktop ouvert sur `Teleco.pbip`, licence du serveur acceptée par
+l'utilisateur (`PBI_MODELING_MCP_ACCEPT_EULA=true` dans `.env`).
+
+- Correctif : le client MCP ne transmet au serveur qu'un environnement minimal
+  (PATH, APPDATA…). La licence acceptée dans `.env` ne lui parvenait pas ;
+  `environnement_serveur()` la transmet, seule (jamais les clés API).
+- `AUTOREPORT_TEST_MCP_DESKTOP=auto pytest -m mcp_powerbi` : réussi. La mesure correcte
+  est validée (`isValid: true`), la mesure cassée refusée.
+- Réponses réelles lues : `ListLocalInstances` rend `port`, `connectionString` et
+  `parentWindowTitle` ; `Validate` rend `isValid` et `errorMessage`. Une colonne
+  inconnue est refusée avec le message du moteur (« La colonne 'xyz' de la table
+  'Clients' est introuvable… »), une parenthèse manquante aussi.
+- Correctif d'affichage : la trace nomme l'instance par le titre de sa fenêtre
+  (« Power BI Desktop, Teleco ») au lieu de tous ses champs.
+- Bout en bout, besoin « Quelle part de nos clients est en contrat mensuel, selon le
+  mode de paiement ? » (`--mesures --modele-desktop auto --sans-questions`) : rapport
+  valide (0 erreur de schéma PBIR), 10 / 10 appels pour le rapport, 1 / 3 pour les
+  mesures. `part_clients_contrat_mensuel` =
+  `DIVIDE(CALCULATE(COUNTROWS('Clients'), 'Clients'[contrat] = "Mensuel"), [Nombre de clients])`,
+  « validée sur le modèle ».
 
 ## Historique : mesures Gemini (août 2026)
 

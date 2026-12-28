@@ -291,8 +291,9 @@ Pour ouvrir le résultat, placer `<Nom>.Report/` à côté de
   dans Power BI Desktop sont recalculées, et un visuel d'un type non géré est perdu
   (la commande s'arrête, sauf `--forcer`).
 - L'agent des mesures ne connaît qu'une table (`modele_semantique.table` du
-  dictionnaire) ; la validation sur le modèle n'a pas encore été essayée sur un vrai
-  Power BI Desktop (format des réponses du serveur MCP lu de façon tolérante).
+  dictionnaire). La validation sur le modèle a été essayée sur Power BI Desktop avec
+  le serveur MCP 1.0.2 ; une autre version du serveur peut changer le format de ses
+  réponses (lu de façon tolérante, `pytest -m mcp_powerbi` pour vérifier).
 - Le modèle sémantique et ses connexions sont préparés manuellement dans Power BI.
 - La publication Power BI Service est hors périmètre de la licence actuelle.
 - Les schémas PBIR évoluent encore ; la validation et l'ouverture dans Power BI

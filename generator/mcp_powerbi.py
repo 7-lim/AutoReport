@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import shlex
 import shutil
 from collections.abc import Callable, Iterator
@@ -47,6 +48,18 @@ Appeler = Callable[[str, dict], tuple[bool, str]]
 
 class OperationInterdite(RuntimeError):
     """Operation MCP hors liste blanche."""
+
+
+#: Seule variable transmise au serveur en plus de l'environnement minimal du client MCP
+#: (PATH, APPDATA...) : l'acceptation de la licence, faite par l'utilisateur dans .env.
+#: Les cles API ne sont jamais transmises.
+VARIABLE_LICENCE = "PBI_MODELING_MCP_ACCEPT_EULA"
+
+
+def environnement_serveur() -> dict[str, str]:
+    """Variables ajoutees a l'environnement du serveur : la licence, si renseignee."""
+    valeur = (os.environ.get(VARIABLE_LICENCE) or "").strip()
+    return {VARIABLE_LICENCE: valeur} if valeur else {}
 
 
 def commande_serveur(brute: str) -> list[str]:
@@ -86,7 +99,9 @@ def _ouvrir_session(commande: list[str], delai_s: float = DELAI_S) -> Iterator[A
         ) from exc
 
     boucle = asyncio.new_event_loop()
-    client = Client(StdioTransport(command=commande[0], args=commande[1:]), timeout=delai_s)
+    transport = StdioTransport(command=commande[0], args=commande[1:],
+                               env=environnement_serveur() or None)
+    client = Client(transport, timeout=delai_s)
     try:
         boucle.run_until_complete(client.__aenter__())
     except Exception as exc:  # serveur absent, paquet introuvable, plantage
@@ -186,7 +201,17 @@ def _valeur(d: dict, *motifs: str) -> Any:
 
 
 def _libelle_instance(d: dict) -> str:
+    """Tous les champs de l'instance : sert a la retrouver par son nom."""
     return " ".join(str(v) for v in d.values() if isinstance(v, (str, int)))
+
+
+def _titre_instance(d: dict) -> str:
+    """Nom lisible d'une instance : titre de la fenetre Desktop, sinon son port."""
+    titre = _valeur(d, "windowtitle") or _valeur(d, "title")
+    port = _valeur(d, "port")
+    if titre:
+        return _message(str(titre))[:80]
+    return f"port {port}" if port is not None else _message(_libelle_instance(d))[:80]
 
 
 def chaine_connexion(instance: dict) -> str:
@@ -214,7 +239,7 @@ def choisir_instance(instances: list[dict], nom: str | None) -> dict:
         retenues = instances
     if len(retenues) == 1:
         return retenues[0]
-    libelles = "; ".join(_message(_libelle_instance(i))[:80] for i in instances)
+    libelles = "; ".join(_titre_instance(i) for i in instances)
     if not retenues:
         raise ValidationIndisponible(f"aucune instance ouverte ne correspond a {nom!r} : {libelles}")
     raise ValidationIndisponible(
@@ -264,7 +289,7 @@ class ValideurDaxDesktop:
             })
             if erreur:
                 raise ValidationIndisponible(f"connexion au modele impossible : {_message(texte)}")
-            self.description = f"Power BI Desktop, {_message(_libelle_instance(instance))[:80]}"
+            self.description = f"Power BI Desktop, {_titre_instance(instance)}"
             for p in propositions:
                 erreur, texte = appeler("dax_query_operations", {
                     "operation": "Validate", "query": requete_validation(p, self.table),
