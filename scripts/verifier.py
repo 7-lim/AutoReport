@@ -190,13 +190,13 @@ def executer_rejeu(ref: Reference, dossier_rapports: Path) -> list[ea.LigneEvalu
     """Rejoue un mode du harnais comme `evaluer_agent.py --mode ... [--jeu ...]`."""
     jeu = ea.JEUX[ref.jeu]
     fixtures = ea.charger_fixtures(ref.mode, None, ref.jeu)
-    dico = ea.load_dictionary(jeu.dictionnaire) if jeu.dictionnaire else ea.load_dictionary()
+    dico = ea.dico_du_jeu(jeu)
     dossier = ea.DOSSIER_ENREGISTREMENTS
     if jeu.sous_dossier and ref.mode not in (ea.MODE_MODIFICATION, ea.MODE_MESURES):
         dossier = dossier / jeu.sous_dossier
     return ea.evaluer(
         fixtures, mode=ref.mode, enregistrer=False, dico=dico,
-        champs=ea.champs_depuis_source(str(jeu.champs)) or None,
+        champs=ea.champs_du_jeu(jeu),
         dossier_enregistrements=dossier, dossier_rapports=dossier_rapports,
         valideur_pbir=ea.valideur_pbir_microsoft(), afficher=lambda _: None,
     )
