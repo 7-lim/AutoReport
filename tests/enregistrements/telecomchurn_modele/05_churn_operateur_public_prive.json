@@ -1,0 +1,172 @@
+{
+  "format": 2,
+  "fixture": 5,
+  "nom": "churn_operateur_public_prive",
+  "reponses": {
+    "d5dacf845068b775": [
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-20b",
+        "sortie": "native",
+        "duree_s": 1.76,
+        "enregistre_le": "2026-12-28",
+        "fin_du_prompt": "re du modele : DIVIDE( [Nombre de clients resilies], [Nombre de clients] )\n\nBESOIN METIER :\n\"\"\"Taux de resiliation selon que l'operateur est public ou prive.\"\"\"",
+        "incidents": [
+          "openai/gpt-oss-120b / native : 429 quota epuise"
+        ],
+        "reponse": {
+          "mesures": [
+            "taux_de_resiliation"
+          ],
+          "axes": [
+            "operator_status"
+          ],
+          "restrictions": [],
+          "ambiguites": [],
+          "hypotheses": []
+        }
+      }
+    ],
+    "fb66d52ee316f376": [
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-20b",
+        "sortie": "outils",
+        "duree_s": 17.68,
+        "enregistre_le": "2026-12-28",
+        "fin_du_prompt": "attendues : taux_de_resiliation\n- axes d'analyse : operator_status\nChaque mesure attendue doit apparaitre dans un visuel, et chaque axe dans au moins un visuel.",
+        "message": {
+          "parts": [
+            {
+              "tool_name": "ajouter_visuel",
+              "args": "{\"axe\":\"operator_status\",\"mesures\":[\"taux_de_resiliation\"],\"titre\":\"Taux de résiliation par statut d'opérateur\",\"type\":\"bar_chart\"}",
+              "tool_call_id": "fc_f0797832-dd6a-4e4d-b5d6-fadb7dfd2d5f",
+              "tool_kind": null,
+              "ui_visibility": null,
+              "id": null,
+              "provider_name": null,
+              "provider_details": null,
+              "part_kind": "tool-call"
+            }
+          ],
+          "usage": {
+            "input_tokens": 2429,
+            "cache_write_tokens": 0,
+            "cache_write_1h_tokens": 0,
+            "cache_read_tokens": 2304,
+            "output_tokens": 80,
+            "output_reasoning_tokens": 25,
+            "input_audio_tokens": 0,
+            "cache_audio_read_tokens": 0,
+            "output_audio_tokens": 0,
+            "audio_seconds": 0.0,
+            "details": {
+              "reasoning_tokens": 25
+            },
+            "cost": null
+          },
+          "model_name": "openai/gpt-oss-20b",
+          "model_id": null,
+          "timestamp": "2026-12-28T21:24:59.685116Z",
+          "request_timestamp": "2026-12-28T21:24:42.005403Z",
+          "duration": "PT17.679785S",
+          "kind": "response",
+          "provider_name": "groq",
+          "provider_url": "https://api.groq.com",
+          "pricing_provider": null,
+          "canonical_system": null,
+          "provider_details": {
+            "finish_reason": "tool_calls",
+            "timestamp": "2026-12-28T21:25:00Z",
+            "service_tier": "on_demand"
+          },
+          "provider_response_id": "chatcmpl-219d5e94-c501-48cd-bfd7-8b8eadf6dfd2",
+          "finish_reason": "tool_call",
+          "run_id": null,
+          "conversation_id": null,
+          "metadata": null,
+          "workspace_ref": null,
+          "history_digest": null,
+          "failed_attempts": null,
+          "state": "complete"
+        }
+      },
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-20b",
+        "sortie": "outils",
+        "duree_s": 2.69,
+        "enregistre_le": "2026-12-28",
+        "fin_du_prompt": "attendues : taux_de_resiliation\n- axes d'analyse : operator_status\nChaque mesure attendue doit apparaitre dans un visuel, et chaque axe dans au moins un visuel.",
+        "message": {
+          "parts": [
+            {
+              "tool_name": "terminer",
+              "args": "{\"reformulation\":\"Taux de résiliation selon que l'opérateur est public ou privé\",\"titre\":\"Taux de résiliation par statut d'opérateur\"}",
+              "tool_call_id": "fc_470e4d13-ba33-4bdd-b707-e69432c2468d",
+              "tool_kind": null,
+              "ui_visibility": null,
+              "id": null,
+              "provider_name": null,
+              "provider_details": null,
+              "part_kind": "tool-call"
+            }
+          ],
+          "usage": {
+            "input_tokens": 2506,
+            "cache_write_tokens": 0,
+            "cache_write_1h_tokens": 0,
+            "cache_read_tokens": 0,
+            "output_tokens": 52,
+            "output_reasoning_tokens": 5,
+            "input_audio_tokens": 0,
+            "cache_audio_read_tokens": 0,
+            "output_audio_tokens": 0,
+            "audio_seconds": 0.0,
+            "details": {
+              "reasoning_tokens": 5
+            },
+            "cost": null
+          },
+          "model_name": "openai/gpt-oss-20b",
+          "model_id": null,
+          "timestamp": "2026-12-28T21:25:02.383072Z",
+          "request_timestamp": "2026-12-28T21:24:59.697688Z",
+          "duration": "PT2.685457S",
+          "kind": "response",
+          "provider_name": "groq",
+          "provider_url": "https://api.groq.com",
+          "pricing_provider": null,
+          "canonical_system": null,
+          "provider_details": {
+            "finish_reason": "tool_calls",
+            "timestamp": "2026-12-28T21:25:03Z",
+            "service_tier": "on_demand"
+          },
+          "provider_response_id": "chatcmpl-024a4b80-5794-4e8d-a31b-ff91e8f65bd2",
+          "finish_reason": "tool_call",
+          "run_id": null,
+          "conversation_id": null,
+          "metadata": null,
+          "workspace_ref": null,
+          "history_digest": null,
+          "failed_attempts": null,
+          "state": "complete"
+        }
+      }
+    ],
+    "2417400de3f98ce9": [
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-20b",
+        "sortie": "native",
+        "duree_s": 9.7,
+        "enregistre_le": "2026-12-28",
+        "fin_du_prompt": "itre : \"Taux de résiliation par statut d'opérateur\"\nvisuel 1 : bar_chart(taux_de_resiliation par operator_status) - \"Taux de résiliation par statut d'opérateur\"",
+        "reponse": {
+          "correctifs": []
+        }
+      }
+    ]
+  }
+}

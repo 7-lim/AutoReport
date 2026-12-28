@@ -1,0 +1,178 @@
+{
+  "format": 2,
+  "fixture": 1,
+  "nom": "churn_par_operateur",
+  "reponses": {
+    "24c41ab235098ee8": [
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-120b",
+        "sortie": "native",
+        "duree_s": 0.83,
+        "enregistre_le": "2026-12-28",
+        "fin_du_prompt": "(Taux de resiliation) : Mesure du modele : DIVIDE( [Nombre de clients resilies], [Nombre de clients] )\n\nBESOIN METIER :\n\"\"\"Taux de resiliation par operateur.\"\"\"",
+        "reponse": {
+          "mesures": [
+            "taux_de_resiliation"
+          ],
+          "axes": [
+            "telecom_partner"
+          ],
+          "restrictions": [],
+          "ambiguites": [
+            {
+              "question": "Quel champ représente l'opérateur dans le jeu de données ?",
+              "options": [
+                "telecom_partner",
+                "operator_status"
+              ],
+              "hypothese": "telecom_partner"
+            }
+          ],
+          "hypotheses": []
+        }
+      }
+    ],
+    "b1f3d354ce1bc6b5": [
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-120b",
+        "sortie": "outils",
+        "duree_s": 0.7,
+        "enregistre_le": "2026-12-28",
+        "fin_du_prompt": "om_partner (Telecom partner) (sans question, hypothese par defaut)\nChaque mesure attendue doit apparaitre dans un visuel, et chaque axe dans au moins un visuel.",
+        "message": {
+          "parts": [
+            {
+              "tool_name": "ajouter_visuel",
+              "args": "{\"axe\":\"telecom_partner\",\"legende\":null,\"mesures\":[\"taux_de_resiliation\"],\"titre\":\"Taux de résiliation par opérateur\",\"type\":\"bar_chart\"}",
+              "tool_call_id": "fc_a3272952-78db-486e-953f-77e5bccf181a",
+              "tool_kind": null,
+              "ui_visibility": null,
+              "id": null,
+              "provider_name": null,
+              "provider_details": null,
+              "part_kind": "tool-call"
+            }
+          ],
+          "usage": {
+            "input_tokens": 2456,
+            "cache_write_tokens": 0,
+            "cache_write_1h_tokens": 0,
+            "cache_read_tokens": 0,
+            "output_tokens": 98,
+            "output_reasoning_tokens": 25,
+            "input_audio_tokens": 0,
+            "cache_audio_read_tokens": 0,
+            "output_audio_tokens": 0,
+            "audio_seconds": 0.0,
+            "details": {
+              "reasoning_tokens": 25
+            },
+            "cost": null
+          },
+          "model_name": "openai/gpt-oss-120b",
+          "model_id": null,
+          "timestamp": "2026-12-28T21:23:07.395384Z",
+          "request_timestamp": "2026-12-28T21:23:06.693271Z",
+          "duration": "PT0.702466S",
+          "kind": "response",
+          "provider_name": "groq",
+          "provider_url": "https://api.groq.com",
+          "pricing_provider": null,
+          "canonical_system": null,
+          "provider_details": {
+            "finish_reason": "tool_calls",
+            "timestamp": "2026-12-28T21:23:08Z",
+            "service_tier": "on_demand"
+          },
+          "provider_response_id": "chatcmpl-f42d94a1-513e-46d7-989a-96ad306235a1",
+          "finish_reason": "tool_call",
+          "run_id": null,
+          "conversation_id": null,
+          "metadata": null,
+          "workspace_ref": null,
+          "history_digest": null,
+          "failed_attempts": null,
+          "state": "complete"
+        }
+      },
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-120b",
+        "sortie": "outils",
+        "duree_s": 0.31,
+        "enregistre_le": "2026-12-28",
+        "fin_du_prompt": "om_partner (Telecom partner) (sans question, hypothese par defaut)\nChaque mesure attendue doit apparaitre dans un visuel, et chaque axe dans au moins un visuel.",
+        "message": {
+          "parts": [
+            {
+              "tool_name": "terminer",
+              "args": "{\"reformulation\":\"Analyse du taux de résiliation par opérateur télécom\",\"titre\":\"Taux de résiliation par opérateur\"}",
+              "tool_call_id": "fc_db24ff6e-83a3-4b4d-aecb-7d3d18effc9e",
+              "tool_kind": null,
+              "ui_visibility": null,
+              "id": null,
+              "provider_name": null,
+              "provider_details": null,
+              "part_kind": "tool-call"
+            }
+          ],
+          "usage": {
+            "input_tokens": 2537,
+            "cache_write_tokens": 0,
+            "cache_write_1h_tokens": 0,
+            "cache_read_tokens": 0,
+            "output_tokens": 50,
+            "output_reasoning_tokens": 8,
+            "input_audio_tokens": 0,
+            "cache_audio_read_tokens": 0,
+            "output_audio_tokens": 0,
+            "audio_seconds": 0.0,
+            "details": {
+              "reasoning_tokens": 8
+            },
+            "cost": null
+          },
+          "model_name": "openai/gpt-oss-120b",
+          "model_id": null,
+          "timestamp": "2026-12-28T21:23:07.828948Z",
+          "request_timestamp": "2026-12-28T21:23:07.522349Z",
+          "duration": "PT0.30673S",
+          "kind": "response",
+          "provider_name": "groq",
+          "provider_url": "https://api.groq.com",
+          "pricing_provider": null,
+          "canonical_system": null,
+          "provider_details": {
+            "finish_reason": "tool_calls",
+            "timestamp": "2026-12-28T21:23:08Z",
+            "service_tier": "on_demand"
+          },
+          "provider_response_id": "chatcmpl-61400fad-6128-472a-ae5d-8df98d684979",
+          "finish_reason": "tool_call",
+          "run_id": null,
+          "conversation_id": null,
+          "metadata": null,
+          "workspace_ref": null,
+          "history_digest": null,
+          "failed_attempts": null,
+          "state": "complete"
+        }
+      }
+    ],
+    "4b2749208f6804af": [
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-120b",
+        "sortie": "native",
+        "duree_s": 0.64,
+        "enregistre_le": "2026-12-28",
+        "fin_du_prompt": "ILLON A RELIRE :\ntitre : 'Taux de résiliation par opérateur'\nvisuel 1 : bar_chart(taux_de_resiliation par telecom_partner) - 'Taux de résiliation par opérateur'",
+        "reponse": {
+          "correctifs": []
+        }
+      }
+    ]
+  }
+}

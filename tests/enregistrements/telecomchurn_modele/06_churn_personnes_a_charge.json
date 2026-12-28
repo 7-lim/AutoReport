@@ -1,0 +1,300 @@
+{
+  "format": 2,
+  "fixture": 6,
+  "nom": "churn_personnes_a_charge",
+  "reponses": {
+    "dc0c05981fccf80c": [
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-20b",
+        "sortie": "native",
+        "duree_s": 1.58,
+        "enregistre_le": "2026-12-28",
+        "fin_du_prompt": " modele : CALCULATE( COUNTROWS('clients'), 'clients'[churn] = 1 )\n\nBESOIN METIER :\n\"\"\"Evolution du taux de resiliation selon le nombre de personnes a charge.\"\"\"",
+        "incidents": [
+          "openai/gpt-oss-120b / native : 429 quota epuise"
+        ],
+        "reponse": {
+          "mesures": [
+            "taux_de_resiliation",
+            "nombre_de_clients_resilies",
+            "nombre_de_clients"
+          ],
+          "axes": [
+            "num_dependents"
+          ],
+          "restrictions": [],
+          "ambiguites": [],
+          "hypotheses": []
+        }
+      }
+    ],
+    "2fbd31e30edb0db3": [
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-20b",
+        "sortie": "outils",
+        "duree_s": 18.7,
+        "enregistre_le": "2026-12-28",
+        "fin_du_prompt": " axes ordonnes : num_dependents -> line_chart (skill choix_visuel)\nChaque mesure attendue doit apparaitre dans un visuel, et chaque axe dans au moins un visuel.",
+        "message": {
+          "parts": [
+            {
+              "tool_name": "ajouter_visuel",
+              "args": "{\"axe\":\"num_dependents\",\"mesures\":[\"taux_de_resiliation\"],\"titre\":\"Taux de résiliation par nombre de personnes à charge\",\"type\":\"line_chart\"}",
+              "tool_call_id": "fc_555fdba7-1c20-4083-a275-bdcecad1729e",
+              "tool_kind": null,
+              "ui_visibility": null,
+              "id": null,
+              "provider_name": null,
+              "provider_details": null,
+              "part_kind": "tool-call"
+            }
+          ],
+          "usage": {
+            "input_tokens": 2456,
+            "cache_write_tokens": 0,
+            "cache_write_1h_tokens": 0,
+            "cache_read_tokens": 2304,
+            "output_tokens": 87,
+            "output_reasoning_tokens": 30,
+            "input_audio_tokens": 0,
+            "cache_audio_read_tokens": 0,
+            "output_audio_tokens": 0,
+            "audio_seconds": 0.0,
+            "details": {
+              "reasoning_tokens": 30
+            },
+            "cost": null
+          },
+          "model_name": "openai/gpt-oss-20b",
+          "model_id": null,
+          "timestamp": "2026-12-28T21:25:34.518292Z",
+          "request_timestamp": "2026-12-28T21:25:15.822835Z",
+          "duration": "PT18.69569S",
+          "kind": "response",
+          "provider_name": "groq",
+          "provider_url": "https://api.groq.com",
+          "pricing_provider": null,
+          "canonical_system": null,
+          "provider_details": {
+            "finish_reason": "tool_calls",
+            "timestamp": "2026-12-28T21:25:35Z",
+            "service_tier": "on_demand"
+          },
+          "provider_response_id": "chatcmpl-e4fdf023-e28e-479f-b212-8d68c8cdd112",
+          "finish_reason": "tool_call",
+          "run_id": null,
+          "conversation_id": null,
+          "metadata": null,
+          "workspace_ref": null,
+          "history_digest": null,
+          "failed_attempts": null,
+          "state": "complete"
+        }
+      },
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-20b",
+        "sortie": "outils",
+        "duree_s": 2.45,
+        "enregistre_le": "2026-12-28",
+        "fin_du_prompt": " axes ordonnes : num_dependents -> line_chart (skill choix_visuel)\nChaque mesure attendue doit apparaitre dans un visuel, et chaque axe dans au moins un visuel.",
+        "message": {
+          "parts": [
+            {
+              "tool_name": "ajouter_visuel",
+              "args": "{\"axe\":\"num_dependents\",\"mesures\":[\"nombre_de_clients_resilies\"],\"titre\":\"Clients résiliés par nombre de personnes à charge\",\"type\":\"line_chart\"}",
+              "tool_call_id": "fc_7e066a8e-565e-4378-a032-4f9166b68b89",
+              "tool_kind": null,
+              "ui_visibility": null,
+              "id": null,
+              "provider_name": null,
+              "provider_details": null,
+              "part_kind": "tool-call"
+            }
+          ],
+          "usage": {
+            "input_tokens": 2536,
+            "cache_write_tokens": 0,
+            "cache_write_1h_tokens": 0,
+            "cache_read_tokens": 2304,
+            "output_tokens": 80,
+            "output_reasoning_tokens": 28,
+            "input_audio_tokens": 0,
+            "cache_audio_read_tokens": 0,
+            "output_audio_tokens": 0,
+            "audio_seconds": 0.0,
+            "details": {
+              "reasoning_tokens": 28
+            },
+            "cost": null
+          },
+          "model_name": "openai/gpt-oss-20b",
+          "model_id": null,
+          "timestamp": "2026-12-28T21:25:37.000811Z",
+          "request_timestamp": "2026-12-28T21:25:34.554959Z",
+          "duration": "PT2.445923S",
+          "kind": "response",
+          "provider_name": "groq",
+          "provider_url": "https://api.groq.com",
+          "pricing_provider": null,
+          "canonical_system": null,
+          "provider_details": {
+            "finish_reason": "tool_calls",
+            "timestamp": "2026-12-28T21:25:37Z",
+            "service_tier": "on_demand"
+          },
+          "provider_response_id": "chatcmpl-def261e4-d778-42c6-849a-b5b5172bf034",
+          "finish_reason": "tool_call",
+          "run_id": null,
+          "conversation_id": null,
+          "metadata": null,
+          "workspace_ref": null,
+          "history_digest": null,
+          "failed_attempts": null,
+          "state": "complete"
+        }
+      },
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-20b",
+        "sortie": "outils",
+        "duree_s": 2.44,
+        "enregistre_le": "2026-12-28",
+        "fin_du_prompt": " axes ordonnes : num_dependents -> line_chart (skill choix_visuel)\nChaque mesure attendue doit apparaitre dans un visuel, et chaque axe dans au moins un visuel.",
+        "message": {
+          "parts": [
+            {
+              "tool_name": "ajouter_visuel",
+              "args": "{\"axe\":\"num_dependents\",\"mesures\":[\"nombre_de_clients\"],\"titre\":\"Nombre de clients par nombre de personnes à charge\",\"type\":\"line_chart\"}",
+              "tool_call_id": "fc_35704599-7b48-4a8c-85f3-15d582062e9b",
+              "tool_kind": null,
+              "ui_visibility": null,
+              "id": null,
+              "provider_name": null,
+              "provider_details": null,
+              "part_kind": "tool-call"
+            }
+          ],
+          "usage": {
+            "input_tokens": 2617,
+            "cache_write_tokens": 0,
+            "cache_write_1h_tokens": 0,
+            "cache_read_tokens": 2304,
+            "output_tokens": 60,
+            "output_reasoning_tokens": 12,
+            "input_audio_tokens": 0,
+            "cache_audio_read_tokens": 0,
+            "output_audio_tokens": 0,
+            "audio_seconds": 0.0,
+            "details": {
+              "reasoning_tokens": 12
+            },
+            "cost": null
+          },
+          "model_name": "openai/gpt-oss-20b",
+          "model_id": null,
+          "timestamp": "2026-12-28T21:25:39.450775Z",
+          "request_timestamp": "2026-12-28T21:25:37.011835Z",
+          "duration": "PT2.439206S",
+          "kind": "response",
+          "provider_name": "groq",
+          "provider_url": "https://api.groq.com",
+          "pricing_provider": null,
+          "canonical_system": null,
+          "provider_details": {
+            "finish_reason": "tool_calls",
+            "timestamp": "2026-12-28T21:25:40Z",
+            "service_tier": "on_demand"
+          },
+          "provider_response_id": "chatcmpl-4a05e487-5cb3-4b99-9cb5-3330ce8ab68d",
+          "finish_reason": "tool_call",
+          "run_id": null,
+          "conversation_id": null,
+          "metadata": null,
+          "workspace_ref": null,
+          "history_digest": null,
+          "failed_attempts": null,
+          "state": "complete"
+        }
+      },
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-20b",
+        "sortie": "outils",
+        "duree_s": 3.42,
+        "enregistre_le": "2026-12-28",
+        "fin_du_prompt": " axes ordonnes : num_dependents -> line_chart (skill choix_visuel)\nChaque mesure attendue doit apparaitre dans un visuel, et chaque axe dans au moins un visuel.",
+        "message": {
+          "parts": [
+            {
+              "tool_name": "terminer",
+              "args": "{\"reformulation\":\"Evolution du taux de résiliation et de la population client selon le nombre de personnes à charge\",\"titre\":\"Taux de résiliation par nombre de personnes à charge\"}",
+              "tool_call_id": "fc_81a06842-9ab4-42dd-bb03-23e3ee039c06",
+              "tool_kind": null,
+              "ui_visibility": null,
+              "id": null,
+              "provider_name": null,
+              "provider_details": null,
+              "part_kind": "tool-call"
+            }
+          ],
+          "usage": {
+            "input_tokens": 2691,
+            "cache_write_tokens": 0,
+            "cache_write_1h_tokens": 0,
+            "cache_read_tokens": 2560,
+            "output_tokens": 58,
+            "output_reasoning_tokens": 6,
+            "input_audio_tokens": 0,
+            "cache_audio_read_tokens": 0,
+            "output_audio_tokens": 0,
+            "audio_seconds": 0.0,
+            "details": {
+              "reasoning_tokens": 6
+            },
+            "cost": null
+          },
+          "model_name": "openai/gpt-oss-20b",
+          "model_id": null,
+          "timestamp": "2026-12-28T21:25:42.907799Z",
+          "request_timestamp": "2026-12-28T21:25:39.483530Z",
+          "duration": "PT3.424332S",
+          "kind": "response",
+          "provider_name": "groq",
+          "provider_url": "https://api.groq.com",
+          "pricing_provider": null,
+          "canonical_system": null,
+          "provider_details": {
+            "finish_reason": "tool_calls",
+            "timestamp": "2026-12-28T21:25:43Z",
+            "service_tier": "on_demand"
+          },
+          "provider_response_id": "chatcmpl-9b6d8535-9bdc-41fb-99d6-464729a63f8b",
+          "finish_reason": "tool_call",
+          "run_id": null,
+          "conversation_id": null,
+          "metadata": null,
+          "workspace_ref": null,
+          "history_digest": null,
+          "failed_attempts": null,
+          "state": "complete"
+        }
+      }
+    ],
+    "df82e3fc116eb5a3": [
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-20b",
+        "sortie": "native",
+        "duree_s": 0.46,
+        "enregistre_le": "2026-12-28",
+        "fin_du_prompt": "ts résiliés par nombre de personnes à charge'\nvisuel 3 : line_chart(nombre_de_clients par num_dependents) - 'Nombre de clients par nombre de personnes à charge'",
+        "reponse": {
+          "correctifs": []
+        }
+      }
+    ]
+  }
+}

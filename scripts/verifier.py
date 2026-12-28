@@ -9,7 +9,8 @@ Etapes :
   1. la suite pytest par defaut (LLM simule, aucun reseau) ;
   2. les schemas PBIR Microsoft sur les fixtures (pytest -m pbir_schema) ;
   3. le rejeu de toutes les evaluations (enregistrements, aucun appel) : pipeline,
-     correction, agent, agent sur TelecomChurn, modification, mesures ;
+     correction, agent, agent sur TelecomChurn (dictionnaire JSON puis modele lu
+     directement), modification, mesures ;
   4. (dans 3) chaque rejeu compare a son score de reference : une baisse est un echec ;
   5. --live N : N besoins Telco en mode agent avec de vrais appels (spec, binding,
      schemas PBIR ; la pertinence est indicative), environ 5 appels par besoin ;
@@ -83,6 +84,7 @@ REFERENCES: tuple[Reference, ...] = (
     Reference("correction", valides=10, pertinence=(0.78, 0.90, 0.60)),
     Reference("agent", valides=10, pertinence=(0.93, 1.00, 1.00)),
     Reference("agent", jeu="telecomchurn", valides=8, pertinence=(1.00, 1.00, 1.00)),
+    Reference("agent", jeu="telecomchurn-modele", valides=8, pertinence=(0.92, 1.00, 1.00)),
     Reference("modification", modifications=6),
     Reference("mesures", mesures=7),
 )
