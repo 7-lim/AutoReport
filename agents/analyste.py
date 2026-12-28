@@ -317,7 +317,9 @@ def resoudre_ambiguites(
     etat: EtatAgent, dico: DataDictionary, demander: Demander | None = None
 ) -> None:
     """Pour chaque ambiguite de `etat.analyse` : question a l'utilisateur si
-    `demander` est fourni, sinon hypothese explicite. Met a jour l'etat."""
+    `demander` est fourni, sinon hypothese explicite. Sans question, un choix entre
+    mesures les montre toutes (le brouillon est relu : une mesure en trop se retire,
+    une mesure manquante fausse le rapport). Met a jour l'etat."""
     analyse = etat.analyse
     if analyse is None:
         return
@@ -328,6 +330,17 @@ def resoudre_ambiguites(
             etat.questions_reponses.append((a.question, libelle_option(reponse, dico)))
             choix = _cle(dico, reponse, mesure=True) or _cle(dico, reponse, mesure=False) or reponse
             etat.noter(AGENT, "demander_utilisateur", f"{a.question} -> {reponse}")
+        elif demander is None and all(_cle(dico, o, mesure=True) for o in a.options):
+            toutes = [_cle(dico, o, mesure=True) for o in a.options]
+            for cle in toutes:
+                if cle not in analyse.mesures:
+                    analyse.mesures.append(cle)
+            etat.hypotheses.append(
+                f"{a.question} -> {', '.join(libelle_option(c, dico) for c in toutes)} "
+                "(sans question : toutes les mesures proposees sont montrees)"
+            )
+            etat.noter(AGENT, "hypothese", f"{a.question} -> toutes : {', '.join(toutes)}")
+            continue
         else:
             choix = a.hypothese
             prefixe = "sans reponse" if demander is not None else "sans question"
