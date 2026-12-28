@@ -1,0 +1,21 @@
+# Suite de tests par defaut a chaque push : LLM simule, aucun appel reseau,
+# aucune cle API necessaire (voir CLAUDE.md, invariant 5).
+name: tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  pytest:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - name: Installer les dependances
+        run: pip install -r requirements.txt
+      - name: Tests (sans reseau)
+        run: pytest -q
