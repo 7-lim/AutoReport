@@ -12,6 +12,7 @@ https://learn.microsoft.com/power-bi/developer/projects/projects-dataset
 from __future__ import annotations
 
 import csv
+import json
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -29,6 +30,8 @@ class ColonneModele:
     calculee: bool = False
     expression: str | None = None       # DAX si calculee
     format: str | None = None
+    description: str | None = None      # lignes /// au-dessus de la colonne
+    masquee: bool = False               # isHidden
 
 
 @dataclass
@@ -37,6 +40,8 @@ class MesureModele:
     nom: str
     expression: str
     format: str | None = None
+    description: str | None = None
+    masquee: bool = False
 
 
 @dataclass
@@ -55,6 +60,7 @@ class TableModele:
     nom: str
     colonnes: list[ColonneModele] = field(default_factory=list)
     mesures: list[MesureModele] = field(default_factory=list)
+    description: str | None = None
 
     def col(self, nom: str) -> ColonneModele | None:
         return next((c for c in self.colonnes if c.nom == nom), None)
@@ -66,6 +72,10 @@ class InventaireModele:
     relations: list[RelationModele] = field(default_factory=list)
     culture: str | None = None
     source: str = ""  # "tmdl" | "csv"
+    #: synonymes Q&A (linguisticMetadata des cultures) : (table, colonne ou mesure) -> termes
+    synonymes: dict[tuple[str, str], list[str]] = field(default_factory=dict)
+    #: nom du modele (dossier <Nom>.SemanticModel)
+    nom: str = ""
 
     def table(self, nom: str) -> TableModele | None:
         return next((t for t in self.tables if t.nom == nom), None)
@@ -134,7 +144,18 @@ def _lire_expression(lignes: list[str], i: int, apres_egal: str) -> tuple[str, i
             j += 1
         if j < len(lignes) and lignes[j].strip() == _CLOTURE:
             return _lire_expression(lignes, j, _CLOTURE)
-        return "", i + 1
+        # forme ecrite par Power BI : l'expression suit, plus indentee que les
+        # proprietes de l'objet (au moins deux niveaux sous la declaration)
+        base = _indent(lignes[i])
+        corps = []
+        while j < len(lignes) and (lignes[j].strip() == "" or _indent(lignes[j]) >= base + 2):
+            corps.append(lignes[j])
+            j += 1
+        non_vides = [l for l in corps if l.strip()]
+        if not non_vides:
+            return "", i + 1
+        retrait = min(_indent(l) for l in non_vides)
+        return "\n".join(l[retrait:].rstrip() for l in corps).strip(), j
 
     # expression sur une seule ligne (+ eventuelles continuations plus indentees)
     morceaux = [apres]
@@ -151,6 +172,9 @@ def _lire_expression(lignes: list[str], i: int, apres_egal: str) -> tuple[str, i
             break
         if re.match(r"\s*[A-Za-z_]+:\s", l):  # propriete (formatString:, lineageTag:, ...)
             break
+        if re.match(r"\s*(isHidden|isKey|isDefaultLabel|isDefaultImage|isNameInferred|"
+                    r"isDataTypeInferred)\s*$", l):  # propriete booleenne sans valeur
+            break
         morceaux.append(l.strip())
         j += 1
     return " ".join(morceaux).strip(), j
@@ -159,26 +183,39 @@ def _lire_expression(lignes: list[str], i: int, apres_egal: str) -> tuple[str, i
 # --------------------------------------------------------------------------- #
 # Parsing d'un fichier table
 # --------------------------------------------------------------------------- #
+def _doc(ligne: str, doc: list[str]) -> list[str]:
+    """Accumule les lignes de description /// ; toute autre ligne non vide les oublie."""
+    strip = ligne.strip()
+    if strip.startswith("///"):
+        return [*doc, strip[3:].strip()]
+    return doc if not strip else []
+
+
 def _parser_table(texte: str) -> TableModele | None:
     lignes = texte.replace("﻿", "").split("\n")
     nom_table: str | None = None
+    doc: list[str] = []
     for l in lignes:
         m = re.match(r"table\s+(.+)$", l.strip())
         if m and _indent(l) == 0:
             nom_table = _deguillemet(m.group(1))
             break
+        doc = _doc(l, doc)
     if nom_table is None:
         return None
 
-    tm = TableModele(nom=nom_table)
+    tm = TableModele(nom=nom_table, description=" ".join(doc) or None)
+    doc = []
     i = 0
     while i < len(lignes):
         l = lignes[i]
         strip = l.strip()
         m = re.match(r"(column|measure)\s+(.+)$", strip)
         if not m:
+            doc = _doc(l, doc)
             i += 1
             continue
+        description, doc = " ".join(doc) or None, []
 
         genre = m.group(1)
         reste = m.group(2)
@@ -205,7 +242,10 @@ def _parser_table(texte: str) -> TableModele | None:
             pm = re.match(r"([A-Za-z_]+):\s*(.*)$", e.strip())
             if pm:
                 props[pm.group(1)] = pm.group(2).strip()
+            elif e.strip() == "isHidden":  # propriete booleenne sans valeur
+                props["isHidden"] = "true"
             i += 1
+        masquee = props.get("isHidden", "false").lower() == "true"
 
         if genre == "measure":
             tm.mesures.append(
@@ -214,6 +254,8 @@ def _parser_table(texte: str) -> TableModele | None:
                     nom=nom,
                     expression=expr or "",
                     format=props.get("formatString"),
+                    description=description,
+                    masquee=masquee,
                 )
             )
         else:
@@ -227,6 +269,8 @@ def _parser_table(texte: str) -> TableModele | None:
                     calculee=expr is not None,
                     expression=expr,
                     format=props.get("formatString"),
+                    description=description,
+                    masquee=masquee,
                 )
             )
     return tm
@@ -345,6 +389,9 @@ def lire_modele(chemin: str | Path) -> InventaireModele:
             if relation.table_de not in tables_systeme and relation.table_vers not in tables_systeme:
                 inv.relations.append(relation)
 
+    inv.synonymes = lire_synonymes(definition)
+    inv.nom = definition.parent.name.removesuffix(".SemanticModel") if definition.name == "definition" else ""
+
     modele = definition / "model.tmdl"
     if modele.is_file():
         m = re.search(r"^\s*culture:\s*(\S+)", modele.read_text(encoding="utf-8"), re.MULTILINE)
@@ -352,6 +399,67 @@ def lire_modele(chemin: str | Path) -> InventaireModele:
             inv.culture = m.group(1)
 
     return inv
+
+
+# --------------------------------------------------------------------------- #
+# Synonymes Q&A (cultures/*.tmdl, linguisticMetadata)
+# --------------------------------------------------------------------------- #
+#: etats des termes ignores : propositions automatiques non retenues, termes supprimes
+_ETATS_IGNORES = {"suggested", "deleted"}
+
+
+def _objet_json(texte: str, debut: int) -> str | None:
+    """Premier objet JSON {...} a partir de `debut` (accolades equilibrees, chaines
+    comprises)."""
+    i = texte.find("{", debut)
+    if i < 0:
+        return None
+    profondeur, dans_chaine, echappe = 0, False, False
+    for j in range(i, len(texte)):
+        c = texte[j]
+        if dans_chaine:
+            if echappe:
+                echappe = False
+            elif c == "\\":
+                echappe = True
+            elif c == '"':
+                dans_chaine = False
+        elif c == '"':
+            dans_chaine = True
+        elif c == "{":
+            profondeur += 1
+        elif c == "}":
+            profondeur -= 1
+            if profondeur == 0:
+                return texte[i:j + 1]
+    return None
+
+
+def lire_synonymes(definition: Path) -> dict[tuple[str, str], list[str]]:
+    """Synonymes Q&A du modele : (table, colonne ou mesure) -> termes. Tolerant : un
+    schema linguistique illisible est ignore."""
+    synonymes: dict[tuple[str, str], list[str]] = {}
+    dossier = definition / "cultures"
+    for f in sorted(dossier.glob("*.tmdl")) if dossier.is_dir() else []:
+        texte = f.read_text(encoding="utf-8")
+        m = re.search(r"linguisticMetadata\s*=", texte)
+        brut = _objet_json(texte, m.end()) if m else None
+        try:
+            schema = json.loads(brut) if brut else {}
+        except json.JSONDecodeError:
+            continue
+        for entite in (schema.get("Entities") or {}).values():
+            liaison = ((entite or {}).get("Definition") or {}).get("Binding") or {}
+            table, propriete = liaison.get("ConceptualEntity"), liaison.get("ConceptualProperty")
+            if not table or not propriete:
+                continue
+            termes = synonymes.setdefault((table, propriete), [])
+            for terme in entite.get("Terms") or []:
+                for mot, infos in (terme or {}).items():
+                    etat = str((infos or {}).get("State", "")).lower()
+                    if etat not in _ETATS_IGNORES and mot not in termes:
+                        termes.append(mot)
+    return {cle: termes for cle, termes in synonymes.items() if termes}
 
 
 def inventaire_depuis_csv(mapping: dict[str, str | Path], *, encoding: str = "utf-8-sig") -> InventaireModele:
