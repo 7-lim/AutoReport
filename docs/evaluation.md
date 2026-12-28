@@ -338,6 +338,23 @@ l'utilisateur (`PBI_MODELING_MCP_ACCEPT_EULA=true` dans `.env`).
   mesures. `part_clients_contrat_mensuel` =
   `DIVIDE(CALCULATE(COUNTROWS('Clients'), 'Clients'[contrat] = "Mensuel"), [Nombre de clients])`,
   « validée sur le modèle ».
+- Modèle à plusieurs tables : Power BI Desktop ouvert sur `TelecomChurn.pbip`
+  (instance `telecomchurn`). Les propositions des cas 06 à 08 du mode mesures, rejouées
+  depuis les enregistrements (aucun appel au modèle de langage), passent par
+  `Validate` :
+
+  | Cas | Mesure proposée | Desktop |
+  | --- | --- | --- |
+  | 06 | `DIVIDE(AVERAGE('usage'[data_used]), AVERAGE('usage'[calls_made]))` | valide |
+  | 07 (retenue) | `DIVIDE(CALCULATE(COUNTROWS('clients'), 'operateurs'[operator_status] = "Public"), [Nombre de clients])` | valide |
+  | 07 (première réponse) | même formule avec `RELATED('operateurs'[operator_status]) = "Public"` | refusée |
+  | 08 | `AVERAGEX(VALUES('clients'[customer_id]), CALCULATE(SUM('usage'[calls_made]) + SUM('usage'[sms_sent])))` | valide |
+
+  Le moteur refuse la première réponse de 07 (« La colonne 'operateurs[operator_status]'
+  n'existe pas ou n'a pas de relation avec une table disponible dans le contexte
+  actuel »), ce qui confirme le contrôle déterministe qui l'avait fait corriger.
+  Le cas 08 reste un échec de l'évaluation : sa mesure est du DAX valide, mais le
+  dictionnaire couvre déjà appels et SMS.
 
 ## Suivi (2026-12-28) : hypothèses de l'Analyste resserrées
 
