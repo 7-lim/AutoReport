@@ -20,7 +20,7 @@ Pour comprendre le flux, les dossiers et le rôle des fichiers, voir
 | Mode agent : Concepteur + Critique (`agents/`, mode par défaut) | fait |
 | Mode modification d'un rapport existant (`--modifier`, `generator/lecture.py`) | fait |
 | Agent des mesures : DAX proposé pour les KPI absents du dictionnaire (`--mesures`, `agents/mesures.py`) | fait |
-| Validation de ce DAX sur le modèle ouvert dans Power BI Desktop (serveur MCP, `--modele-desktop`) | fait, non testé sur un vrai Desktop |
+| Validation de ce DAX sur le modèle ouvert dans Power BI Desktop (serveur MCP, `--modele-desktop`) | fait, testé sur Power BI Desktop (2026-12-28) |
 | Réconciliation concept ↔ nom de colonne réel (`nlu/binding.py`) | fait |
 | Templates PBIR + génération du dossier `<Nom>.Report/` (`generator/`) | fait |
 | Conformité aux schémas PBIR Microsoft (`scripts/valider_pbir.py`) | vérifiée |
