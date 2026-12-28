@@ -246,7 +246,9 @@ artefacts applicatifs à versionner. Le fichier `.env` ne doit jamais être comm
 
 ### Vérification
 
-- `scripts/verifier.py` exécute les contrôles principaux en une commande.
+- `scripts/verifier.py` vérifie tout le projet en une commande, du moins cher au plus
+  cher : pytest, schémas PBIR, rejeu de toutes les évaluations comparé aux scores de
+  référence ; en option, `--live N` (vrais appels) et `--desktop NOM` (Power BI Desktop).
 - `scripts/valider_pbir.py` valide une sortie contre les schémas PBIR Microsoft.
 - `scripts/evaluer_agent.py` évalue un mode de génération sur les 10 fixtures, en
   rejouant les réponses LLM de `tests/enregistrements/` (voir `docs/evaluation.md`).

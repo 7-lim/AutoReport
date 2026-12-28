@@ -235,6 +235,9 @@ def choisir_instance(instances: list[dict], nom: str | None) -> dict:
     if nom and nom.lower() != "auto":
         cible = normaliser(nom)
         retenues = [i for i in instances if cible in normaliser(_libelle_instance(i))]
+        exactes = [i for i in retenues if normaliser(_titre_instance(i)) == cible]
+        if len(exactes) == 1:  # "teleco" ouvert a cote de "TelecomChurn"
+            return exactes[0]
     else:
         retenues = instances
     if len(retenues) == 1:
