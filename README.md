@@ -152,10 +152,23 @@ réconciliation éventuelle, rapport de validation.
 ### Tout vérifier en une commande
 
 ```bash
-python scripts/verifier.py            # tests + LLM + génération + schémas PBIR
+python scripts/verifier.py                   # étapes gratuites : aucun appel LLM (~4 min)
+python scripts/verifier.py --live 2          # + 2 besoins de bout en bout, vrais appels (~10)
+python scripts/verifier.py --desktop teleco  # + DAX des mesures validé sur Power BI Desktop
 ```
 
-Imprime un tableau OK/NON par étape et un verdict global.
+Du contrôle le moins cher au plus cher :
+
+| Étape | Ce qui est vérifié | Coût |
+| --- | --- | --- |
+| 1 | Suite `pytest` (LLM simulé) | 0 appel |
+| 2 | Schémas PBIR Microsoft sur les fixtures (`-m pbir_schema`) | 0 appel (schémas téléchargés une fois) |
+| 3 | Rejeu de toutes les évaluations (pipeline, correction, agent, agent TelecomChurn, modification, mesures), chacune comparée à son score de référence : une baisse est un échec | 0 appel |
+| 4 | `--live N` : N besoins en mode agent avec de vrais appels (spec, binding, schémas) | ~5 appels par besoin |
+| 5 | `--desktop NOM` : mesures rejouées validées sur le modèle ouvert (`Validate` seulement) | 0 appel LLM |
+
+Les étapes 4 et 5 ne tournent que si les étapes gratuites passent. Compte rendu dans
+`out/verification_<date>.md`, code retour 0 si tout passe.
 
 ### Générer le rapport PBIR
 
