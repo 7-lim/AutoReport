@@ -44,19 +44,18 @@
         }
       }
     ],
-    "8bc5b3a318562a9b": [
+    "500653a200321b60": [
       {
         "fournisseur": "groq",
         "modele": "openai/gpt-oss-120b",
         "sortie": "native",
-        "duree_s": 1.19,
-        "enregistre_le": "2026-12-26",
+        "duree_s": 1.03,
+        "enregistre_le": "2026-12-28",
         "fin_du_prompt": " : services moyens, panier moyen de services, nombre moyen d'options.\n\nBESOIN METIER :\n\"\"\"Impact du nombre de services souscrits sur la fidelite des clients.\"\"\"",
         "reponse": {
           "mesures": [
-            "nb_clients",
-            "anciennete_moyenne",
-            "taux_resiliation"
+            "nb_moyen_services",
+            "anciennete_moyenne"
           ],
           "axes": [
             "nombre_services"
@@ -73,26 +72,28 @@
             }
           ],
           "hypotheses": [
-            "Le nombre de services souscrits influence la durée d'abonnement moyenne des clients.",
-            "Le nombre de services souscrits influence le taux de résiliation des clients."
+            {
+              "terme": "fidelite",
+              "choix": "anciennete_moyenne"
+            }
           ]
         }
       }
     ],
-    "c0c63d24fa92db46": [
+    "7b2b9ca843145248": [
       {
         "fournisseur": "groq",
         "modele": "openai/gpt-oss-120b",
         "sortie": "outils",
         "duree_s": 0.61,
-        "enregistre_le": "2026-12-26",
-        "fin_du_prompt": "moyenne (Anciennete moyenne) (sans question, hypothese par defaut)\nChaque mesure attendue doit apparaitre dans un visuel, et chaque axe dans au moins un visuel.",
+        "enregistre_le": "2026-12-28",
+        "fin_du_prompt": "tion) (sans question : toutes les mesures proposees sont montrees)\nChaque mesure attendue doit apparaitre dans un visuel, et chaque axe dans au moins un visuel.",
         "message": {
           "parts": [
             {
               "tool_name": "ajouter_visuel",
-              "args": "{\"axe\":\"nombre_services\",\"mesures\":[\"nb_clients\"],\"titre\":\"Nombre de clients par nombre de services souscrits\",\"type\":\"bar_chart\"}",
-              "tool_call_id": "fc_80b288a3-d946-4a40-81dc-fb4b4a5b756d",
+              "args": "{\"axe\":\"nombre_services\",\"legende\":null,\"mesures\":[\"anciennete_moyenne\"],\"titre\":\"Ancienneté moyenne selon le nombre de services souscrits\",\"type\":\"line_chart\"}",
+              "tool_call_id": "fc_271dcab2-3292-4855-8e83-19951e7b1c6d",
               "tool_kind": null,
               "ui_visibility": null,
               "id": null,
@@ -102,26 +103,26 @@
             }
           ],
           "usage": {
-            "input_tokens": 2650,
+            "input_tokens": 2663,
             "cache_write_tokens": 0,
             "cache_write_1h_tokens": 0,
             "cache_read_tokens": 2304,
-            "output_tokens": 190,
-            "output_reasoning_tokens": 126,
+            "output_tokens": 140,
+            "output_reasoning_tokens": 63,
             "input_audio_tokens": 0,
             "cache_audio_read_tokens": 0,
             "output_audio_tokens": 0,
             "audio_seconds": 0.0,
             "details": {
-              "reasoning_tokens": 126
+              "reasoning_tokens": 63
             },
             "cost": null
           },
           "model_name": "openai/gpt-oss-120b",
           "model_id": null,
-          "timestamp": "2026-12-26T16:40:43.276259Z",
-          "request_timestamp": "2026-12-26T16:40:42.667941Z",
-          "duration": "PT0.608405S",
+          "timestamp": "2026-12-28T02:00:44.440429Z",
+          "request_timestamp": "2026-12-28T02:00:43.830210Z",
+          "duration": "PT0.61031S",
           "kind": "response",
           "provider_name": "groq",
           "provider_url": "https://api.groq.com",
@@ -129,10 +130,10 @@
           "canonical_system": null,
           "provider_details": {
             "finish_reason": "tool_calls",
-            "timestamp": "2026-12-26T16:40:42Z",
+            "timestamp": "2026-12-28T02:00:44Z",
             "service_tier": "on_demand"
           },
-          "provider_response_id": "chatcmpl-2c4844f1-15c3-4f77-bea4-baa5d3177517",
+          "provider_response_id": "chatcmpl-dbcd591c-fe14-41cc-bce9-a28d1fa95ba0",
           "finish_reason": "tool_call",
           "run_id": null,
           "conversation_id": null,
@@ -147,139 +148,13 @@
         "fournisseur": "groq",
         "modele": "openai/gpt-oss-120b",
         "sortie": "outils",
-        "duree_s": 0.33,
-        "enregistre_le": "2026-12-26",
-        "fin_du_prompt": "moyenne (Anciennete moyenne) (sans question, hypothese par defaut)\nChaque mesure attendue doit apparaitre dans un visuel, et chaque axe dans au moins un visuel.",
+        "duree_s": 0.27,
+        "enregistre_le": "2026-12-28",
+        "fin_du_prompt": "tion) (sans question : toutes les mesures proposees sont montrees)\nChaque mesure attendue doit apparaitre dans un visuel, et chaque axe dans au moins un visuel.",
         "message": {
           "parts": [
             {
-              "tool_name": "ajouter_visuel",
-              "args": "{\"axe\":\"nombre_services\",\"mesures\":[\"anciennete_moyenne\"],\"titre\":\"Ancienneté moyenne par nombre de services souscrits\",\"type\":\"line_chart\"}",
-              "tool_call_id": "fc_225bc564-9a5b-47f2-8bb8-f361c6c42d18",
-              "tool_kind": null,
-              "ui_visibility": null,
-              "id": null,
-              "provider_name": null,
-              "provider_details": null,
-              "part_kind": "tool-call"
-            }
-          ],
-          "usage": {
-            "input_tokens": 2721,
-            "cache_write_tokens": 0,
-            "cache_write_1h_tokens": 0,
-            "cache_read_tokens": 2560,
-            "output_tokens": 110,
-            "output_reasoning_tokens": 55,
-            "input_audio_tokens": 0,
-            "cache_audio_read_tokens": 0,
-            "output_audio_tokens": 0,
-            "audio_seconds": 0.0,
-            "details": {
-              "reasoning_tokens": 55
-            },
-            "cost": null
-          },
-          "model_name": "openai/gpt-oss-120b",
-          "model_id": null,
-          "timestamp": "2026-12-26T16:40:43.702959Z",
-          "request_timestamp": "2026-12-26T16:40:43.374982Z",
-          "duration": "PT0.328054S",
-          "kind": "response",
-          "provider_name": "groq",
-          "provider_url": "https://api.groq.com",
-          "pricing_provider": null,
-          "canonical_system": null,
-          "provider_details": {
-            "finish_reason": "tool_calls",
-            "timestamp": "2026-12-26T16:40:43Z",
-            "service_tier": "on_demand"
-          },
-          "provider_response_id": "chatcmpl-13e81c5c-947a-4bc3-9c82-a78592b3fc39",
-          "finish_reason": "tool_call",
-          "run_id": null,
-          "conversation_id": null,
-          "metadata": null,
-          "workspace_ref": null,
-          "history_digest": null,
-          "failed_attempts": null,
-          "state": "complete"
-        }
-      },
-      {
-        "fournisseur": "groq",
-        "modele": "openai/gpt-oss-120b",
-        "sortie": "outils",
-        "duree_s": 0.26,
-        "enregistre_le": "2026-12-26",
-        "fin_du_prompt": "moyenne (Anciennete moyenne) (sans question, hypothese par defaut)\nChaque mesure attendue doit apparaitre dans un visuel, et chaque axe dans au moins un visuel.",
-        "message": {
-          "parts": [
-            {
-              "tool_name": "ajouter_visuel",
-              "args": "{\"axe\":\"nombre_services\",\"mesures\":[\"taux_resiliation\"],\"titre\":\"Taux de résiliation par nombre de services souscrits\",\"type\":\"bar_chart\"}",
-              "tool_call_id": "fc_9dbe0ebf-53ec-4186-8fdd-763eb395737a",
-              "tool_kind": null,
-              "ui_visibility": null,
-              "id": null,
-              "provider_name": null,
-              "provider_details": null,
-              "part_kind": "tool-call"
-            }
-          ],
-          "usage": {
-            "input_tokens": 2801,
-            "cache_write_tokens": 0,
-            "cache_write_1h_tokens": 0,
-            "cache_read_tokens": 2560,
-            "output_tokens": 66,
-            "output_reasoning_tokens": 12,
-            "input_audio_tokens": 0,
-            "cache_audio_read_tokens": 0,
-            "output_audio_tokens": 0,
-            "audio_seconds": 0.0,
-            "details": {
-              "reasoning_tokens": 12
-            },
-            "cost": null
-          },
-          "model_name": "openai/gpt-oss-120b",
-          "model_id": null,
-          "timestamp": "2026-12-26T16:40:43.975547Z",
-          "request_timestamp": "2026-12-26T16:40:43.715206Z",
-          "duration": "PT0.260577S",
-          "kind": "response",
-          "provider_name": "groq",
-          "provider_url": "https://api.groq.com",
-          "pricing_provider": null,
-          "canonical_system": null,
-          "provider_details": {
-            "finish_reason": "tool_calls",
-            "timestamp": "2026-12-26T16:40:43Z",
-            "service_tier": "on_demand"
-          },
-          "provider_response_id": "chatcmpl-355c674a-7786-482b-b0cb-567e9ee9773d",
-          "finish_reason": "tool_call",
-          "run_id": null,
-          "conversation_id": null,
-          "metadata": null,
-          "workspace_ref": null,
-          "history_digest": null,
-          "failed_attempts": null,
-          "state": "complete"
-        }
-      },
-      {
-        "fournisseur": "groq",
-        "modele": "openai/gpt-oss-120b",
-        "sortie": "outils",
-        "duree_s": 0.61,
-        "enregistre_le": "2026-12-26",
-        "fin_du_prompt": "moyenne (Anciennete moyenne) (sans question, hypothese par defaut)\nChaque mesure attendue doit apparaitre dans un visuel, et chaque axe dans au moins un visuel.",
-        "message": {
-          "parts": [
-            {
-              "content": "**Titre du rapport** : Impact du nombre de services souscrits sur la fidélité des clients  \n\n**Reformulation du besoin** : Analyser comment le nombre de services souscrits influence la fidélité des clients, en observant le nombre de clients, l’ancienneté moyenne et le taux de résiliation selon le nombre de services souscrits.  \n\n**Visuels**  \n1. **Bar chart** – *Nombre de clients par nombre de services souscrits* (axe : nombre_services, mesure : nb_clients)  \n2. **Line chart** – *Ancienneté moyenne par nombre de services souscrits* (axe : nombre_services, mesure : anciennete_moyenne)  \n3. **Bar chart** – *Taux de résiliation par nombre de services souscrits* (axe : nombre_services, mesure : taux_resiliation)  \n\n**Filtres** : Aucun filtre supplémentaire requis.  \n\n**Conclusion** : Le rapport fournit trois visualisations distinctes permettant d’évaluer l’impact du nombre de services souscrits sur la taille de la clientèle, la durée moyenne d’abonnement et le taux de résiliation.  \n\n---  \n\n*Rapport terminé.*",
+              "content": "{\"name\": \"ajouter_visuel\", \"arguments\": {\"axe\":\"nombre_services\",\"legende\":null,\"mesures\":[\"taux_resiliation\"],\"titre\":\"Taux de résiliation selon le\n\n\"}",
               "id": null,
               "provider_name": null,
               "provider_details": null,
@@ -303,9 +178,9 @@
           },
           "model_name": "openai/gpt-oss-120b",
           "model_id": null,
-          "timestamp": "2026-12-26T16:40:44.608732Z",
-          "request_timestamp": "2026-12-26T16:40:44.003384Z",
-          "duration": "PT0.605662S",
+          "timestamp": "2026-12-28T02:00:44.817274Z",
+          "request_timestamp": "2026-12-28T02:00:44.552273Z",
+          "duration": "PT0.265036S",
           "kind": "response",
           "provider_name": "groq",
           "provider_url": "https://api.groq.com",
@@ -327,141 +202,15 @@
         "fournisseur": "groq",
         "modele": "openai/gpt-oss-120b",
         "sortie": "outils",
-        "duree_s": 7.78,
-        "enregistre_le": "2026-12-26",
-        "fin_du_prompt": "moyenne (Anciennete moyenne) (sans question, hypothese par defaut)\nChaque mesure attendue doit apparaitre dans un visuel, et chaque axe dans au moins un visuel.",
-        "message": {
-          "parts": [
-            {
-              "tool_name": "terminer",
-              "args": "{\"reformulation\":\"Analyser comment le nombre de services souscrits influence la fidélité des clients en examinant le nombre de clients, l’ancienneté moyenne et le taux de résiliation selon le nombre de services souscrits.\",\"titre\":\"Impact du nombre de services souscrits sur la fidélité des clients\"}",
-              "tool_call_id": "fc_d3816ee0-6ac5-4b52-966d-7814571196d8",
-              "tool_kind": null,
-              "ui_visibility": null,
-              "id": null,
-              "provider_name": null,
-              "provider_details": null,
-              "part_kind": "tool-call"
-            }
-          ],
-          "usage": {
-            "input_tokens": 3159,
-            "cache_write_tokens": 0,
-            "cache_write_1h_tokens": 0,
-            "cache_read_tokens": 2816,
-            "output_tokens": 95,
-            "output_reasoning_tokens": 11,
-            "input_audio_tokens": 0,
-            "cache_audio_read_tokens": 0,
-            "output_audio_tokens": 0,
-            "audio_seconds": 0.0,
-            "details": {
-              "reasoning_tokens": 11
-            },
-            "cost": null
-          },
-          "model_name": "openai/gpt-oss-120b",
-          "model_id": null,
-          "timestamp": "2026-12-26T16:40:52.422151Z",
-          "request_timestamp": "2026-12-26T16:40:44.641777Z",
-          "duration": "PT7.780596S",
-          "kind": "response",
-          "provider_name": "groq",
-          "provider_url": "https://api.groq.com",
-          "pricing_provider": null,
-          "canonical_system": null,
-          "provider_details": {
-            "finish_reason": "tool_calls",
-            "timestamp": "2026-12-26T16:40:52Z",
-            "service_tier": "on_demand"
-          },
-          "provider_response_id": "chatcmpl-2802b689-b159-4fe9-88fb-ef83ca4a5ad4",
-          "finish_reason": "tool_call",
-          "run_id": null,
-          "conversation_id": null,
-          "metadata": null,
-          "workspace_ref": null,
-          "history_digest": null,
-          "failed_attempts": null,
-          "state": "complete"
-        }
-      },
-      {
-        "fournisseur": "groq",
-        "modele": "openai/gpt-oss-120b",
-        "sortie": "outils",
-        "duree_s": 7.86,
-        "enregistre_le": "2026-12-26",
-        "fin_du_prompt": "moyenne (Anciennete moyenne) (sans question, hypothese par defaut)\nChaque mesure attendue doit apparaitre dans un visuel, et chaque axe dans au moins un visuel.",
-        "message": {
-          "parts": [
-            {
-              "tool_name": "retirer_visuel",
-              "args": "{\"numero\":3}",
-              "tool_call_id": "fc_7578a508-ee8d-4ef4-b2f2-653c78513867",
-              "tool_kind": null,
-              "ui_visibility": null,
-              "id": null,
-              "provider_name": null,
-              "provider_details": null,
-              "part_kind": "tool-call"
-            }
-          ],
-          "usage": {
-            "input_tokens": 3443,
-            "cache_write_tokens": 0,
-            "cache_write_1h_tokens": 0,
-            "cache_read_tokens": 3072,
-            "output_tokens": 51,
-            "output_reasoning_tokens": 30,
-            "input_audio_tokens": 0,
-            "cache_audio_read_tokens": 0,
-            "output_audio_tokens": 0,
-            "audio_seconds": 0.0,
-            "details": {
-              "reasoning_tokens": 30
-            },
-            "cost": null
-          },
-          "model_name": "openai/gpt-oss-120b",
-          "model_id": null,
-          "timestamp": "2026-12-26T16:41:01.686650Z",
-          "request_timestamp": "2026-12-26T16:40:53.826378Z",
-          "duration": "PT7.860327S",
-          "kind": "response",
-          "provider_name": "groq",
-          "provider_url": "https://api.groq.com",
-          "pricing_provider": null,
-          "canonical_system": null,
-          "provider_details": {
-            "finish_reason": "tool_calls",
-            "timestamp": "2026-12-26T16:41:01Z",
-            "service_tier": "on_demand"
-          },
-          "provider_response_id": "chatcmpl-70802749-8c29-4add-a6a9-67cb6318825c",
-          "finish_reason": "tool_call",
-          "run_id": null,
-          "conversation_id": null,
-          "metadata": null,
-          "workspace_ref": null,
-          "history_digest": null,
-          "failed_attempts": null,
-          "state": "complete"
-        }
-      },
-      {
-        "fournisseur": "groq",
-        "modele": "openai/gpt-oss-120b",
-        "sortie": "outils",
-        "duree_s": 0.51,
-        "enregistre_le": "2026-12-27",
-        "fin_du_prompt": "moyenne (Anciennete moyenne) (sans question, hypothese par defaut)\nChaque mesure attendue doit apparaitre dans un visuel, et chaque axe dans au moins un visuel.",
+        "duree_s": 0.29,
+        "enregistre_le": "2026-12-28",
+        "fin_du_prompt": "tion) (sans question : toutes les mesures proposees sont montrees)\nChaque mesure attendue doit apparaitre dans un visuel, et chaque axe dans au moins un visuel.",
         "message": {
           "parts": [
             {
               "tool_name": "ajouter_visuel",
-              "args": "{\"axe\":\"nombre_services\",\"mesures\":[\"taux_resiliation\"],\"titre\":\"Taux de résiliation par nombre de services souscrits\",\"type\":\"line_chart\"}",
-              "tool_call_id": "fc_1b01eb9c-d323-45af-a016-940e8397aa10",
+              "args": "{\"axe\":\"nombre_services\",\"legende\":null,\"mesures\":[\"taux_resiliation\"],\"titre\":\"Taux de résiliation selon le nombre de services souscrits\",\"type\":\"line_chart\"}",
+              "tool_call_id": "fc_9581bcef-5bc1-437e-8169-5c6805374d4e",
               "tool_kind": null,
               "ui_visibility": null,
               "id": null,
@@ -471,26 +220,26 @@
             }
           ],
           "usage": {
-            "input_tokens": 3498,
+            "input_tokens": 2815,
             "cache_write_tokens": 0,
             "cache_write_1h_tokens": 0,
-            "cache_read_tokens": 2304,
-            "output_tokens": 66,
-            "output_reasoning_tokens": 15,
+            "cache_read_tokens": 2560,
+            "output_tokens": 80,
+            "output_reasoning_tokens": 18,
             "input_audio_tokens": 0,
             "cache_audio_read_tokens": 0,
             "output_audio_tokens": 0,
             "audio_seconds": 0.0,
             "details": {
-              "reasoning_tokens": 15
+              "reasoning_tokens": 18
             },
             "cost": null
           },
           "model_name": "openai/gpt-oss-120b",
           "model_id": null,
-          "timestamp": "2026-12-27T21:43:09.298677Z",
-          "request_timestamp": "2026-12-27T21:43:08.789579Z",
-          "duration": "PT0.509377S",
+          "timestamp": "2026-12-28T02:00:45.111345Z",
+          "request_timestamp": "2026-12-28T02:00:44.825682Z",
+          "duration": "PT0.285841S",
           "kind": "response",
           "provider_name": "groq",
           "provider_url": "https://api.groq.com",
@@ -498,10 +247,10 @@
           "canonical_system": null,
           "provider_details": {
             "finish_reason": "tool_calls",
-            "timestamp": "2026-12-27T21:43:09Z",
+            "timestamp": "2026-12-28T02:00:45Z",
             "service_tier": "on_demand"
           },
-          "provider_response_id": "chatcmpl-b67811f6-d700-435e-b94a-a9d115b2df13",
+          "provider_response_id": "chatcmpl-16c50acf-a0ff-433a-aa7b-b0fe921e9780",
           "finish_reason": "tool_call",
           "run_id": null,
           "conversation_id": null,
@@ -516,23 +265,18 @@
         "fournisseur": "groq",
         "modele": "openai/gpt-oss-120b",
         "sortie": "outils",
-        "duree_s": 4.13,
-        "enregistre_le": "2026-12-27",
-        "fin_du_prompt": "moyenne (Anciennete moyenne) (sans question, hypothese par defaut)\nChaque mesure attendue doit apparaitre dans un visuel, et chaque axe dans au moins un visuel.",
+        "duree_s": 0.28,
+        "enregistre_le": "2026-12-28",
+        "fin_du_prompt": "tion) (sans question : toutes les mesures proposees sont montrees)\nChaque mesure attendue doit apparaitre dans un visuel, et chaque axe dans au moins un visuel.",
         "message": {
           "parts": [
             {
-              "content": "**Titre** : Impact du **​**      ​  ​ \n\n\n\n**Reformulation ** \n\n\n\n---\n\n\n\nOops!  \n\n\n\n  \n\n\n\n  \n\n\n\n... \n\n\n\n \n\n\n\n\n\n\n\nOops \n\n\n\n \n\n\n\n...\n\n\n\nOops ? \n\n\n\n \n\n\n\n...\n\n\n\n… \n\n\n\n...\n\n\n\n... \n\n\n\n \n\n\n\n… ...\n\n\n\n...\n\n\n\n...\n\n\n\n...\n\n\n\n...\n\n\n\n...\n\n\n\n...\n\n\n\n...\n\n\n\n...\n\n\n\n...\n\n\n\n...\n\n\n\n...\n\n\n\n...\n\n\n\n...\n\n\n\n...\n\n\n\n...\n\n\n\n...\n\n\n\n.........\n\n\n\n… \n\n\n\n...\n\n\n\n...\n\n\n\n...\n\n\n\n...\n\n\n\n...\n\n\n\n...\n\n\n\n...\n\n\n\n...\n\n\n\n...\n\n\n\n...\n\n\n\n...\n\n\n\n...\n\n\n\n...\n\n\n\n...\n\n\n\n...\n\n\n\n...\n\n\n\n......\n\n\n\n......\n\n\n\n...…\n\n...\n\n\n\n...\n\n\n\n...\n\n\n\n...\n\n\n\n...\n\n\n\n...\n\n\n\n...\n\n\n\n...\n\n\n\n...\n\n\n\n...\n\n\n\n...\n\n\n\n...\n\n\n\n...\n\n\n\n...\n\n\n\n...\n\n\n\n......\n\n\n\n...\n\n\n\n...\n\n\n\n...\n\n\n\n...\n\n\n\n...\n\n\n\n...\n\n\n\n...\n\n\n\n...\n\n\n\n...\n\n\n\n...\n\n\n\n...",
-              "id": null,
-              "provider_name": null,
-              "provider_details": null,
-              "citations": null,
-              "part_kind": "text"
-            },
-            {
               "tool_name": "terminer",
-              "args": "{\"reformulation\":\"Analyser comment le nombre de services souscrits influence la fidélité des clients en examinant le nombre de clients, l’ancienneté moyenne et le taux de résiliation selon le nombre de services souscrits.\",\"titre\":\"Impact du nombre de services souscrits sur la fidélité des clients\"}",
-              "tool_call_id": "fc_1dd5c531-363f-40be-9d11-9082ef892159",
+              "args": {
+                "titre": "Impact du nombre de services souscrits sur la fidélité des clients",
+                "reformulation": "Analyse de l'ancienneté moyenne et du taux de résiliation en fonction du nombre de services souscrits"
+              },
+              "tool_call_id": "pyd_ai_76147c9591e94df29922f18ae209d69a",
               "tool_kind": null,
               "ui_visibility": null,
               "id": null,
@@ -542,38 +286,32 @@
             }
           ],
           "usage": {
-            "input_tokens": 3575,
+            "input_tokens": 0,
             "cache_write_tokens": 0,
             "cache_write_1h_tokens": 0,
             "cache_read_tokens": 0,
-            "output_tokens": 306,
-            "output_reasoning_tokens": 9,
+            "output_tokens": 0,
+            "output_reasoning_tokens": 0,
             "input_audio_tokens": 0,
             "cache_audio_read_tokens": 0,
             "output_audio_tokens": 0,
             "audio_seconds": 0.0,
-            "details": {
-              "reasoning_tokens": 9
-            },
+            "details": {},
             "cost": null
           },
           "model_name": "openai/gpt-oss-120b",
           "model_id": null,
-          "timestamp": "2026-12-27T21:43:13.469486Z",
-          "request_timestamp": "2026-12-27T21:43:09.342270Z",
-          "duration": "PT4.127601S",
+          "timestamp": "2026-12-28T02:00:45.405421Z",
+          "request_timestamp": "2026-12-28T02:00:45.125678Z",
+          "duration": "PT0.279839S",
           "kind": "response",
           "provider_name": "groq",
           "provider_url": "https://api.groq.com",
           "pricing_provider": null,
           "canonical_system": null,
-          "provider_details": {
-            "finish_reason": "tool_calls",
-            "timestamp": "2026-12-27T21:43:13Z",
-            "service_tier": "on_demand"
-          },
-          "provider_response_id": "chatcmpl-1c0de7e3-d0df-419b-81c1-a3b434762e3c",
-          "finish_reason": "tool_call",
+          "provider_details": null,
+          "provider_response_id": null,
+          "finish_reason": "error",
           "run_id": null,
           "conversation_id": null,
           "metadata": null,
@@ -584,18 +322,16 @@
         }
       }
     ],
-    "98f394a1586e9d29": [
+    "3ba32ace2d27bf7d": [
       {
         "fournisseur": "groq",
         "modele": "openai/gpt-oss-120b",
         "sortie": "native",
-        "duree_s": 0.52,
-        "enregistre_le": "2026-12-26",
-        "fin_du_prompt": "té moyenne par nombre de services souscrits'\nvisuel 3 : bar_chart(taux_resiliation par nombre_services) - 'Taux de résiliation par nombre de services souscrits'",
+        "duree_s": 7.03,
+        "enregistre_le": "2026-12-28",
+        "fin_du_prompt": "selon le nombre de services souscrits'\nvisuel 2 : line_chart(taux_resiliation par nombre_services) - 'Taux de résiliation selon le nombre de services souscrits'",
         "reponse": {
-          "correctifs": [
-            "visuel 3 : remplace bar_chart par line_chart, l'axe nombre_services est ordonné"
-          ]
+          "correctifs": []
         }
       }
     ]

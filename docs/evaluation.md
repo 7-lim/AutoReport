@@ -338,6 +338,47 @@ l'utilisateur (`PBI_MODELING_MCP_ACCEPT_EULA=true` dans `.env`).
   `DIVIDE(CALCULATE(COUNTROWS('Clients'), 'Clients'[contrat] = "Mensuel"), [Nombre de clients])`,
   « validée sur le modèle ».
 
+## Suivi (2026-12-28) : hypothèses de l'Analyste resserrées
+
+`python scripts/evaluer_agent.py --mode agent` (rejeu, réenregistré le 2026-12-28 :
+Groq `openai/gpt-oss-120b`, 2 appels de `openai/gpt-oss-20b` pour 09 après le quota
+du 120b).
+
+| | Avant | Après |
+|---|---|---|
+| Specs valides | 10/10 | 10/10 |
+| Pertinence KPI / dim / visuel | 0,97 / 1,00 / 0,95 | 0,93 / 1,00 / 1,00 |
+| Appels LLM (10 besoins) | 61 | 55 |
+| Lignes « hypothese » dans le tableau | 20 | 2 |
+
+Changements (`agents/analyste.py`, `agents/outils.py`) :
+
+- Une hypothèse est structurée (mots du besoin → clé du dictionnaire), plus une phrase
+  libre : les reformulations du besoin et les suppositions métier disparaissent.
+  Le code écarte les clés inconnues, les hypothèses que le dictionnaire tranche déjà,
+  et garde 3 hypothèses au plus.
+- Une question dont le rapport montre déjà toutes les options est retirée (07 : sa
+  réponse par défaut retirait `taux_resiliation` ; 09 : elle retirait l'axe
+  `partenaire`).
+- Sans question, un choix entre mesures les montre toutes (07 : ancienneté et
+  résiliation) ; un choix d'axe garde l'hypothèse par défaut.
+- Une mesure qui n'agrège que l'axe est retirée (07 : `nb_moyen_services` par
+  `nombre_services`).
+- « Répartition des clients » ajoute la mesure de comptage si l'Analyste l'oublie (09).
+- Les entiers discrets sont des axes ordonnés (`[ordonnee]` dans l'index) ; les axes
+  ordonnés et la consigne « deux axes : un visuel par mesure, le second en légende »
+  sont donnés au Concepteur.
+
+Résultats par besoin :
+
+- 07 : 0,67 / 1,00 / 0,50 → 1,00 / 1,00 / 1,00 (deux `line_chart`, plus de
+  `nb_clients` ni de `bar_chart` en trop), 10 → 6 appels.
+- 09 : 1,00 / 1,00 / 1,00, un visuel par mesure avec `partenaire` en légende.
+- 03 : 1,00 → 0,33 en KPI. L'Analyste a lu « analyse du churn » comme
+  `nb_clients_resilies` + `taux_resiliation` au lieu de `nb_clients` +
+  `taux_resiliation`. Lecture défendable, variation d'un enregistrement à l'autre ;
+  aucune règle n'a été ajoutée pour ce seul cas.
+
 ## Historique : mesures Gemini (août 2026)
 
 Avant le harnais, l'ancien script `score_extraction.py` (10 appels réels, remplacé
