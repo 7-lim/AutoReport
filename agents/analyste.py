@@ -381,6 +381,10 @@ def texte_pour_concepteur(etat: EtatAgent, dico: DataDictionary | None = None) -
                 and (dim := dico.get_dimension(a)) is not None and outils.est_ordonnee(dim)]
     if ordonnes:
         lignes.append(f"- axes ordonnes : {', '.join(ordonnes)} -> line_chart (skill choix_visuel)")
+    if len(analyse.axes) == 2:
+        premier, second = sorted(analyse.axes, key=lambda a: a not in ordonnes)
+        lignes.append(f"- deux axes : un seul visuel par mesure, axe {premier} et legende "
+                      f"{second} (pas un visuel par axe)")
     if analyse.restrictions:
         lignes.append(f"- restrictions : {'; '.join(analyse.restrictions)}")
     for q, r in etat.questions_reponses:

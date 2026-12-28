@@ -166,6 +166,11 @@ def test_texte_pour_concepteur_signale_les_axes_ordonnes(dico):
     texte = analyste.texte_pour_concepteur(etat, dico)
     assert "- axes ordonnes : nombre_services -> line_chart (skill choix_visuel)" in texte
     assert "axes ordonnes" not in analyste.texte_pour_concepteur(etat)
+    # deux axes : axe ordonne en abscisse, l'autre en legende
+    assert ("- deux axes : un seul visuel par mesure, axe nombre_services et legende "
+            "contrat (pas un visuel par axe)") in texte
+    un_axe = analyste.texte_pour_concepteur(_etat(axes=["contrat"]), dico)
+    assert "deux axes" not in un_axe
 
 
 # --------------------------------------------------------------------------- #
