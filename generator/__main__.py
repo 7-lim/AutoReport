@@ -9,6 +9,8 @@ Exemples :
     python -m generator --modifier out/churn_contrat.Report "transforme le bar chart en line chart"
     python -m generator "Part des contrats mensuels par mode de paiement" --sortie out/ --mesures
     python -m generator --fixture 1 --sortie out/ --mesures --modele-desktop telco
+    python -m generator "Taux de resiliation par operateur" --sortie out/ \
+        --modele-semantique demo-autoReport2/TelecomChurn.SemanticModel
 """
 
 from __future__ import annotations
@@ -66,7 +68,19 @@ def main(argv: list[str] | None = None) -> int:
         "etre relus (ils seront perdus ; listes dans la trace).",
     )
     p.add_argument("--nom", help="Nom du rapport (defaut : titre extrait).")
-    p.add_argument("--modele", default="Telco", help="Nom du modele semantique cible (defaut : Telco).")
+    p.add_argument("--modele", default=None,
+                   help="Nom du modele semantique cible (defaut : celui de --modele-semantique, "
+                   "sinon Telco).")
+    p.add_argument(
+        "--modele-semantique", metavar="DOSSIER",
+        help="Lire le modele Power BI (<Nom>.SemanticModel) comme source de verite, sans "
+        "dictionnaire JSON : tables, colonnes, mesures, relations, descriptions, synonymes.",
+    )
+    p.add_argument(
+        "--csv", action="append", default=[], metavar="TABLE=CHEMIN",
+        help="Avec --modele-semantique : CSV source d'une table, profile localement pour "
+        "les types et les valeurs des colonnes (facultatif, repetable).",
+    )
     p.add_argument(
         "--dictionnaire", metavar="FICHIER",
         help="Dictionnaire JSON a utiliser (defaut : data_dictionary/telco_dictionary.json).",
@@ -115,6 +129,10 @@ def main(argv: list[str] | None = None) -> int:
         "(PBI_MODELING_MCP_ACCEPT_EULA).",
     )
     args = p.parse_args(argv)
+    if args.modele_semantique and args.dictionnaire:
+        p.error("--modele-semantique remplace --dictionnaire : choisir l'un des deux")
+    if args.csv and not args.modele_semantique:
+        p.error("--csv accompagne --modele-semantique")
     if args.modele_desktop and not args.mesures:
         p.error("--modele-desktop accompagne --mesures")
     if args.modifier:
@@ -137,15 +155,14 @@ def main(argv: list[str] | None = None) -> int:
     else:
         p.error("fournir une description ou --fixture N")
 
-    champs = champs_depuis_source(args.champs_modele) if args.champs_modele else None
-    dico = load_dictionary(args.dictionnaire) if args.dictionnaire else None
+    dico, champs, modele_nom = _source(p, args)
 
     try:
         res = generer_depuis_besoin(
             description,
             sortie=args.sortie,
             nom_rapport=args.nom,
-            modele_nom=args.modele,
+            modele_nom=modele_nom,
             champs_modele=champs,
             dico=dico,
             corriger=args.corriger,
@@ -181,8 +198,7 @@ def _modifier(p: argparse.ArgumentParser, args: argparse.Namespace) -> int:
     if not args.description:
         p.error("--modifier : donner la modification demandee, ex. "
                 "\"transforme le bar chart en line chart\"")
-    champs = champs_depuis_source(args.champs_modele) if args.champs_modele else None
-    dico = load_dictionary(args.dictionnaire) if args.dictionnaire else None
+    dico, champs, _ = _source(p, args)
     try:
         res = modifier_rapport(
             args.modifier,
@@ -198,6 +214,30 @@ def _modifier(p: argparse.ArgumentParser, args: argparse.Namespace) -> int:
         return 2
     _afficher(res, "Rapport modifie")
     return 0
+
+
+def _source(p: argparse.ArgumentParser, args: argparse.Namespace):
+    """(dictionnaire, champs reels, nom du modele) : depuis le modele semantique
+    (--modele-semantique) ou depuis un dictionnaire JSON (--dictionnaire, defaut)."""
+    champs = champs_depuis_source(args.champs_modele) if args.champs_modele else None
+    if args.modele_semantique:
+        from nlu.modele_semantique import charger_modele
+
+        try:
+            csv = dict(_table_chemin(x) for x in args.csv)
+            modele = charger_modele(args.modele_semantique, csv=csv or None)
+        except (FileNotFoundError, ValueError) as exc:
+            p.error(f"--modele-semantique : {exc}")
+        return modele.dico, champs or modele.champs, args.modele or modele.nom
+    dico = load_dictionary(args.dictionnaire) if args.dictionnaire else None
+    return dico, champs, args.modele or "Telco"
+
+
+def _table_chemin(valeur: str) -> tuple[str, str]:
+    table, sep, chemin = valeur.partition("=")
+    if not sep or not table.strip() or not chemin.strip():
+        raise ValueError(f"--csv attend TABLE=CHEMIN, recu : {valeur!r}")
+    return table.strip(), chemin.strip()
 
 
 def _valideur_dax(args: argparse.Namespace, dico):
