@@ -1,0 +1,45 @@
+{
+  "id": 4,
+  "nom": "vue_d_ensemble",
+  "description_metier": "Vue d'ensemble : nombre de clients, taux de resiliation et age moyen.",
+  "spec_attendu": {
+    "titre_rapport": "Vue d'ensemble des clients",
+    "reformulation": "Afficher les chiffres cles : nombre de clients, taux de resiliation et age moyen.",
+    "kpis": [
+      "nombre_de_clients",
+      "taux_de_resiliation",
+      "age_moyen"
+    ],
+    "dimensions": [],
+    "filtres": [],
+    "visualisations": [
+      {
+        "type": "carte_kpi",
+        "titre": "Nombre de clients",
+        "mesures": [
+          "nombre_de_clients"
+        ],
+        "axe": null,
+        "legende": null
+      },
+      {
+        "type": "carte_kpi",
+        "titre": "Taux de resiliation",
+        "mesures": [
+          "taux_de_resiliation"
+        ],
+        "axe": null,
+        "legende": null
+      },
+      {
+        "type": "carte_kpi",
+        "titre": "Age moyen",
+        "mesures": [
+          "age_moyen"
+        ],
+        "axe": null,
+        "legende": null
+      }
+    ]
+  }
+}

@@ -349,6 +349,62 @@ def test_main_enregistre_puis_rejoue_et_ecrit_le_tableau(
 
 
 # --------------------------------------------------------------------------- #
+# Jeu telecomchurn : modele a plusieurs tables
+# --------------------------------------------------------------------------- #
+def test_jeu_telecomchurn_coherent():
+    from nlu.binding import reconcilier_pour_spec
+    from nlu.validation import valider_spec
+
+    jeu = ev.JEUX["telecomchurn"]
+    dico = load_dictionary(jeu.dictionnaire)
+    champs = champs_depuis_source(jeu.champs)
+    cas = ev.charger_fixtures("agent", jeu="telecomchurn")
+    assert [c["id"] for _, c in cas] == list(range(1, 9))
+    for _, c in cas:
+        spec = RapportSpec.model_validate(c["spec_attendu"])
+        assert valider_spec(spec, dico).ok, c["nom"]
+        assert reconcilier_pour_spec(dico, spec, champs).ok, c["nom"]
+    # un besoin au moins passe par la relation clients -> operateurs
+    assert any(v["axe"] == "operator_status"
+               for _, c in cas for v in c["spec_attendu"]["visualisations"])
+
+
+def test_main_jeu_telecomchurn_enregistre_puis_rejoue(tmp_path, llm_simule, monkeypatch):
+    monkeypatch.setattr(ev, "valideur_pbir_microsoft", lambda: _pbir_ok)
+    specs = {f'"""{c["description_metier"].strip()}"""': c["spec_attendu"]
+             for _, c in ev.charger_fixtures("pipeline", jeu="telecomchurn")}
+
+    def repondre(nom, prompt):
+        assert "operator_status" in prompt  # dictionnaire du jeu, pas celui de Telco
+        return next(s for b, s in specs.items() if b in prompt)
+
+    appels = llm_simule(repondre)
+    argv = ["--jeu", "telecomchurn", "--fixtures", "1", "--enregistrements",
+            str(tmp_path / "enr"), "--sortie", str(tmp_path / "out")]
+    monkeypatch.setenv("AUTOREPORT_MODELE", "groq:m1")
+    monkeypatch.setenv("AUTOREPORT_MODELES_SECOURS", "groq:m1")
+    monkeypatch.setenv("GROQ_API_KEY", CLE_TEST)
+    assert ev.main([*argv, "--enregistrer"]) == 0
+    assert len(appels) == 1
+    assert (tmp_path / "enr" / "telecomchurn" / "01_churn_par_operateur.json").exists()
+
+    llm_simule(_interdit)
+    monkeypatch.delenv("GROQ_API_KEY")
+    assert ev.main(argv) == 0
+    (tableau,) = (tmp_path / "out").glob("evaluation_pipeline_telecomchurn_*.md")
+    texte = tableau.read_text(encoding="utf-8")
+    assert "jeu `telecomchurn`" in texte and "dictionnaire_multi_tables.json" in texte
+    assert "| 01 | churn_par_operateur | oui | oui | oui | 0 | 1 | 1.00 / 1.00 / 1.00 |" in texte
+
+
+@pytest.mark.parametrize("mode", ["modification", "mesures"])
+def test_jeu_refuse_hors_modes_besoins(mode, capsys):
+    with pytest.raises(SystemExit):
+        ev.main(["--mode", mode, "--jeu", "telecomchurn"])
+    assert "--jeu concerne les modes" in capsys.readouterr().err
+
+
+# --------------------------------------------------------------------------- #
 # Mode modification (Phase 6)
 # --------------------------------------------------------------------------- #
 def _cas_modification(cas_id: int) -> dict:

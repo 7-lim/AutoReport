@@ -73,6 +73,30 @@ DOSSIER_MESURES = FIXTURES_DIR / "mesures"
 SOUS_DOSSIER_MESURES = "mesures"
 #: 2 : reponses d'agent (appels d'outils) gardees en entier dans `message`
 FORMAT_FICHE = 2
+
+
+@dataclass(frozen=True)
+class Jeu:
+    """Jeu de besoins des modes pipeline, correction et agent : besoins de reference,
+    dictionnaire, champs du modele pour le binding, sous-dossier des enregistrements."""
+
+    besoins: Path
+    dictionnaire: Path | None = None  # None : dictionnaire par defaut (Telco)
+    champs: Path = CHAMPS_MODELE_DEFAUT
+    sous_dossier: str = ""
+
+
+JEU_DEFAUT = "telco"
+JEUX: dict[str, Jeu] = {
+    JEU_DEFAUT: Jeu(besoins=FIXTURES_DIR),
+    # modele a plusieurs tables (clients, usage, operateurs), calque sur TelecomChurn
+    "telecomchurn": Jeu(
+        besoins=FIXTURES_DIR / "telecomchurn",
+        dictionnaire=FIXTURES_DIR / "dictionnaire_multi_tables.json",
+        champs=FIXTURES_DIR / "telecomchurn" / "champs_modele.txt",
+        sous_dossier="telecomchurn",
+    ),
+}
 PLAFOND_APPELS_REELS = 15
 
 STATUT_OK = "ok"
@@ -770,13 +794,15 @@ def charger_fixtures_metier(
     return [par_id[i] for i in ids]
 
 
-def charger_fixtures(mode: str, ids: list[int] | None = None) -> list[tuple[Path, dict]]:
-    """Cas du mode : besoins de reference, ou cas de modification."""
+def charger_fixtures(
+    mode: str, ids: list[int] | None = None, jeu: str = JEU_DEFAUT
+) -> list[tuple[Path, dict]]:
+    """Cas du mode : besoins de reference du jeu, ou cas de modification / de mesures."""
     if mode == MODE_MODIFICATION:
         return charger_fixtures_metier(ids, dossier=DOSSIER_MODIFICATIONS)
     if mode == MODE_MESURES:
         return charger_fixtures_metier(ids, dossier=DOSSIER_MESURES)
-    return charger_fixtures_metier(ids)
+    return charger_fixtures_metier(ids, dossier=JEUX[jeu].besoins)
 
 
 def evaluer(
@@ -965,6 +991,7 @@ def rendre_markdown(
     nb_champs: int,
     dossier_rapports: Path,
     dossier_enregistrements: Path,
+    jeu: str = JEU_DEFAUT,
 ) -> str:
     reels = sum(l.appels_reels for l in lignes)
     rejoues = sum(l.appels_llm for l in lignes) - reels
@@ -975,7 +1002,11 @@ def rendre_markdown(
     modeles = Counter(m for l in lignes for m in l.modeles)
     non_evalues = len(lignes) - len(evaluees(lignes))
 
-    L = [f"# Évaluation AutoReport — mode `{mode}` — {jour}", ""]
+    titre_jeu = "" if jeu == JEU_DEFAUT else f" — jeu `{jeu}`"
+    L = [f"# Évaluation AutoReport — mode `{mode}`{titre_jeu} — {jour}", ""]
+    if jeu != JEU_DEFAUT and JEUX[jeu].dictionnaire is not None:
+        L.append(f"- Jeu de besoins : `{_relatif(JEUX[jeu].besoins)}/`, dictionnaire "
+                 f"`{_relatif(JEUX[jeu].dictionnaire)}`")
     L.append(f"- Réponses LLM : {source}")
     L.append(
         "- Modèles ayant répondu : "
@@ -1110,10 +1141,15 @@ def main(argv: list[str] | None = None) -> int:
     )
     p.add_argument("--fixtures", metavar="IDS", help="ids separes par des virgules (defaut : tous)")
     p.add_argument(
-        "--champs-modele", metavar="SOURCE", default=str(CHAMPS_MODELE_DEFAUT),
+        "--jeu", choices=tuple(JEUX), default=JEU_DEFAUT,
+        help="jeu de besoins des modes pipeline, correction et agent : telco (defaut, une "
+        "table) ou telecomchurn (plusieurs tables)",
+    )
+    p.add_argument(
+        "--champs-modele", metavar="SOURCE", default=None,
         help="champs reels du modele pour le binding : .csv (entete), .txt (une ligne par "
         "nom) ou liste separee par des virgules ; '' pour ne pas verifier le binding "
-        "(defaut : tests/fixtures/champs_modele_telco.txt)",
+        "(defaut : ceux du jeu, tests/fixtures/champs_modele_telco.txt pour telco)",
     )
     p.add_argument(
         "--max-appels-reels", type=int, default=PLAFOND_APPELS_REELS, metavar="N",
@@ -1132,22 +1168,30 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Mode {args.mode!r} pas encore disponible ({PHASE_DES_MODES.get(args.mode, "inconnu")}).",
               file=sys.stderr)
         return 2
+    if args.jeu != JEU_DEFAUT and args.mode in (MODE_MODIFICATION, MODE_MESURES):
+        p.error(f"--jeu concerne les modes pipeline, correction et agent (le mode "
+                f"{args.mode} a ses propres cas)")
+    jeu = JEUX[args.jeu]
     try:
-        fixtures = charger_fixtures(args.mode, _ids(args.fixtures))
+        fixtures = charger_fixtures(args.mode, _ids(args.fixtures), args.jeu)
     except ValueError as exc:
         p.error(str(exc))
 
+    source_champs = str(jeu.champs) if args.champs_modele is None else args.champs_modele
     champs: list[str] | None = None
-    if args.champs_modele:
-        src = Path(args.champs_modele)
+    if source_champs:
+        src = Path(source_champs)
         if src.suffix.lower() in {".csv", ".txt", ".list"} and not src.exists():
-            p.error(f"--champs-modele : fichier introuvable : {args.champs_modele}")
-        champs = champs_depuis_source(args.champs_modele) or None
+            p.error(f"--champs-modele : fichier introuvable : {source_champs}")
+        champs = champs_depuis_source(source_champs) or None
 
     jour = date.today().isoformat()
     sortie = Path(args.sortie)
-    dossier_rapports = sortie / f"evaluation_{args.mode}_{jour}"
+    suffixe = "" if args.jeu == JEU_DEFAUT else f"_{args.jeu}"
+    dossier_rapports = sortie / f"evaluation_{args.mode}{suffixe}_{jour}"
     dossier_enregistrements = Path(args.enregistrements)
+    if jeu.sous_dossier and args.mode not in (MODE_MODIFICATION, MODE_MESURES):
+        dossier_enregistrements = dossier_enregistrements / jeu.sous_dossier
     print(f"Mode {args.mode} sur {len(fixtures)} besoin(s) — "
           + ("ENREGISTREMENT : appels réels au LLM pour les prompts sans réponse "
              f"(au plus {args.max_appels_reels})" if args.enregistrer
@@ -1158,7 +1202,7 @@ def main(argv: list[str] | None = None) -> int:
             fixtures,
             mode=args.mode,
             enregistrer=args.enregistrer,
-            dico=load_dictionary(),
+            dico=load_dictionary(jeu.dictionnaire) if jeu.dictionnaire else load_dictionary(),
             champs=champs,
             dossier_enregistrements=dossier_enregistrements,
             dossier_rapports=dossier_rapports,
@@ -1169,16 +1213,17 @@ def main(argv: list[str] | None = None) -> int:
         print(f"ERREUR : {exc}", file=sys.stderr)
         return 2
 
-    tableau = sortie / f"evaluation_{args.mode}_{jour}.md"
+    tableau = sortie / f"evaluation_{args.mode}{suffixe}_{jour}.md"
     tableau.parent.mkdir(parents=True, exist_ok=True)
     tableau.write_text(
         rendre_markdown(
             lignes, mode=args.mode, enregistrer=args.enregistrer, jour=jour,
             commande=_commande(argv),
-            source_champs=_relatif(Path(args.champs_modele)) if champs else None,
+            source_champs=_relatif(Path(source_champs)) if champs else None,
             nb_champs=len(champs or []),
             dossier_rapports=dossier_rapports,
             dossier_enregistrements=dossier_enregistrements,
+            jeu=args.jeu,
         ),
         encoding="utf-8",
     )

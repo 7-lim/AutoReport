@@ -1,0 +1,27 @@
+{
+  "id": 6,
+  "nom": "churn_personnes_a_charge",
+  "description_metier": "Evolution du taux de resiliation selon le nombre de personnes a charge.",
+  "spec_attendu": {
+    "titre_rapport": "Resiliation selon les personnes a charge",
+    "reformulation": "Suivre le taux de resiliation selon le nombre de personnes a charge du client.",
+    "kpis": [
+      "taux_de_resiliation"
+    ],
+    "dimensions": [
+      "num_dependents"
+    ],
+    "filtres": [],
+    "visualisations": [
+      {
+        "type": "line_chart",
+        "titre": "Taux de resiliation selon le nombre de personnes a charge",
+        "mesures": [
+          "taux_de_resiliation"
+        ],
+        "axe": "num_dependents",
+        "legende": null
+      }
+    ]
+  }
+}

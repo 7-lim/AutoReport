@@ -1,0 +1,27 @@
+{
+  "id": 7,
+  "nom": "salaire_resilies",
+  "description_metier": "Salaire moyen estime des clients resilies et non resilies.",
+  "spec_attendu": {
+    "titre_rapport": "Salaire des clients resilies et non resilies",
+    "reformulation": "Comparer le salaire moyen estime des clients qui ont resilie et des autres.",
+    "kpis": [
+      "salaire_moyen_estime"
+    ],
+    "dimensions": [
+      "churn"
+    ],
+    "filtres": [],
+    "visualisations": [
+      {
+        "type": "bar_chart",
+        "titre": "Salaire moyen estime selon la resiliation",
+        "mesures": [
+          "salaire_moyen_estime"
+        ],
+        "axe": "churn",
+        "legende": null
+      }
+    ]
+  }
+}

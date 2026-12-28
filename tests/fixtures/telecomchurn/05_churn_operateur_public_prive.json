@@ -1,0 +1,27 @@
+{
+  "id": 5,
+  "nom": "churn_operateur_public_prive",
+  "description_metier": "Taux de resiliation selon que l'operateur est public ou prive.",
+  "spec_attendu": {
+    "titre_rapport": "Resiliation selon le statut de l'operateur",
+    "reformulation": "Comparer le taux de resiliation des clients d'operateurs publics et prives.",
+    "kpis": [
+      "taux_de_resiliation"
+    ],
+    "dimensions": [
+      "operator_status"
+    ],
+    "filtres": [],
+    "visualisations": [
+      {
+        "type": "bar_chart",
+        "titre": "Taux de resiliation par statut d'operateur",
+        "mesures": [
+          "taux_de_resiliation"
+        ],
+        "axe": "operator_status",
+        "legende": null
+      }
+    ]
+  }
+}

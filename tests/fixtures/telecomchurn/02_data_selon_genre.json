@@ -1,0 +1,27 @@
+{
+  "id": 2,
+  "nom": "data_selon_genre",
+  "description_metier": "Consommation moyenne de data selon le genre des clients.",
+  "spec_attendu": {
+    "titre_rapport": "Consommation de data par genre",
+    "reformulation": "Comparer la consommation moyenne de donnees mobiles des clients selon leur genre.",
+    "kpis": [
+      "moyenne_consommation_data"
+    ],
+    "dimensions": [
+      "gender"
+    ],
+    "filtres": [],
+    "visualisations": [
+      {
+        "type": "bar_chart",
+        "titre": "Consommation moyenne de data par genre",
+        "mesures": [
+          "moyenne_consommation_data"
+        ],
+        "axe": "gender",
+        "legende": null
+      }
+    ]
+  }
+}
