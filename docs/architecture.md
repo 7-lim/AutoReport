@@ -83,7 +83,9 @@ reste disponible avec `--mode pipeline`, et `--corriger` seul le choisit aussi :
   structurée : les mots du besoin et la clé retenue («fidélité» → anciennete_moyenne),
   jamais une phrase libre. Le code écarte les clés inconnues, les hypothèses que le
   dictionnaire tranche déjà, les questions dont le rapport montre déjà toutes les
-  options et les mesures qui n'agrègent que l'axe (moyenne de X par X). Sans question
+  options et les mesures qui n'agrègent que l'axe (moyenne de X par X) ; il retire un
+  axe de type date quand le besoin ne cite aucune période et qu'un autre axe porte
+  l'analyse (« évolution du taux selon X » décrit X). Sans question
   (`--sans-questions`, ou hors terminal), un choix entre mesures les montre toutes et
   un choix d'axe prend l'hypothèse par défaut. Les axes ordonnés (tranches, entiers)
   sont signalés au Concepteur (`line_chart`) ;
@@ -96,7 +98,10 @@ reste disponible avec `--mode pipeline`, et `--corriger` seul le choisit aussi :
   `terminer(titre, reformulation)`. Chaque outil vérifie les clés
   contre le dictionnaire et renvoie une erreur lisible avec les clés proches ;
 - `agents/critique.py` ne fait aucun appel LLM : `valider_spec`, règles de conception
-  (doublons, table qui répète un graphique, plus de 3 graphiques), rapprochement des
+  (doublons, table qui répète un graphique, plus de 3 graphiques), règles de relecture
+  du skill `revue_rapport` (titres en double, clé technique dans un titre, unités
+  mélangées sur un axe, légende qui donne une série par valeur : date, identifiant,
+  nombre continu), rapprochement des
   dimensions avec le modèle, génération d'essai et schémas PBIR. Ses correctifs
   repartent au Concepteur dans la même conversation.
 

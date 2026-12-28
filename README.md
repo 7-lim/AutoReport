@@ -111,6 +111,7 @@ DIVIDE(CALCULATE(COUNTROWS('Clients'), 'Clients'[contrat] = "Mensuel"), [Nombre 
 | Conformité aux schémas PBIR Microsoft (`scripts/valider_pbir.py`) | vérifiée |
 | Ouverture dans Power BI Desktop (fixture 1, 2 visuels, vraies valeurs) | vérifiée |
 | Modèle sémantique TelecomChurn multi-table (clients, usage, operateurs + relations) | fait |
+| Évaluation du mode agent sur TelecomChurn (8 besoins, `--jeu telecomchurn`) | 8/8, pertinence 1,00 / 1,00 / 1,00 |
 | Génération avec dictionnaire JSON personnalisé (`--dictionnaire`) | fait |
 | Projections PBIR multi-tables avec entités réelles | fait |
 | Intégration continue : suite de tests sans réseau à chaque push (GitHub Actions) | fait |
@@ -366,6 +367,12 @@ clients.telecom_partner -> operateurs.telecom_partner
 Le constructeur ignore les tables système cachées générées automatiquement par
 Power BI pour les dates et accepte le TMDL avec les CSV afin de combiner mesures,
 relations, valeurs et contrôles de qualité.
+
+`python scripts/evaluer_agent.py --mode agent --jeu telecomchurn` rejoue 8 besoins sur ce
+modèle (dictionnaire `tests/fixtures/dictionnaire_multi_tables.json`) : 8/8 specs
+valides, binding et schémas PBIR conformes, pertinence 1,00 / 1,00 / 1,00, 33 appels
+enregistrés. Les visuels prennent l'axe dans la table `operateurs` et les mesures dans
+`clients`, à travers les relations du modèle (`docs/evaluation.md`).
 
 Les visualisations supportées sont `carte_kpi`, `bar_chart`, `line_chart`, `table`,
 `matrix`, `slicer`, `donut`, `scatter` et `combo` (un skill chacun dans `skills/`).
