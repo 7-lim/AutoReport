@@ -249,9 +249,10 @@ def choisir_instance(instances: list[dict], nom: str | None) -> dict:
 
 
 def requete_validation(p: PropositionMesure, table: str) -> str:
-    """Requete DAX qui definit la mesure le temps de la requete. Validate l'analyse
-    sans l'executer."""
-    t = "'" + table.replace("'", "''") + "'"
+    """Requete DAX qui definit la mesure le temps de la requete, dans sa table de
+    rangement (`table` par defaut). Validate l'analyse sans l'executer."""
+    nom_table = p.table.strip() or table  # table de rangement (modele a plusieurs tables)
+    t = "'" + nom_table.replace("'", "''") + "'"
     nom = p.nom.strip().replace("]", "]]") or NOM_TEST
     return f"DEFINE\n    MEASURE {t}[{nom}] =\n        {p.expression_dax.strip()}\nEVALUATE\n    ROW(\"v\", [{nom}])"
 

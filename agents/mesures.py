@@ -57,6 +57,9 @@ class PropositionMesure(BaseModel):
     format: str = Field(description="Format d'affichage, ex. 0.0% ou #,0.")
     description: str = Field(description="Ce que mesure la mesure, une phrase en francais.")
     notion: str = Field(description="La partie du besoin que la mesure couvre, citee.")
+    table: str = Field(default="", description="Modele a plusieurs tables : la table ou "
+                       "ranger la mesure (celle des colonnes agregees) ; vide = table "
+                       "principale.")
 
 
 class PropositionsMesures(BaseModel):
@@ -105,8 +108,72 @@ ValideurDax = Callable[[list[PropositionMesure]], dict[str, str | None]]
 # --------------------------------------------------------------------------- #
 # Contexte du dictionnaire
 # --------------------------------------------------------------------------- #
+@dataclass(frozen=True)
+class StructureModele:
+    """Tables du modele et leurs colonnes connues, table principale, relations."""
+
+    tables: dict[str, frozenset[str]]
+    principale: str
+    relations: tuple[str, ...] = ()
+
+    @property
+    def multi(self) -> bool:
+        return len(self.tables) > 1
+
+    def table_de(self, colonne: str) -> str | None:
+        """Table d'une colonne (la principale d'abord), sinon None."""
+        if colonne in self.tables.get(self.principale, ()):
+            return self.principale
+        return next((t for t, cols in self.tables.items() if colonne in cols), None)
+
+
+_RE_COMPTAGE = re.compile(r"^\s*COUNTROWS\s*\(\s*'([^']+)'\s*\)\s*$", re.IGNORECASE)
+
+
+def _texte_relation(r: dict) -> str:
+    details = [str(r.get("cardinalite") or "plusieurs-vers-un")]
+    if r.get("direction") == "bidirectionnelle":
+        details.append("bidirectionnelle")
+    if r.get("active") is False:
+        details.append("inactive")
+    return (f"{_quote(str(r['de']))}[{r['colonne_de']}] -> "
+            f"{_quote(str(r['vers']))}[{r['colonne_vers']}] ({', '.join(details)})")
+
+
+def structure_modele(dico: DataDictionary) -> StructureModele:
+    """Une table (dictionnaire v2 : `modele_semantique.table`) ou plusieurs (v3 :
+    `tables` + `relations`, chaque dimension portant sa table). La table principale
+    est celle de la mesure de comptage (COUNTROWS), sinon la premiere table de faits."""
+    ms = dico.modele_semantique or {}
+    noms = [str(t["nom"]) for t in ms.get("tables", []) if isinstance(t, dict) and t.get("nom")]
+    if len(noms) <= 1:
+        table = str(ms.get("table") or (noms[0] if noms else "") or "Table")
+        return StructureModele({table: frozenset(colonnes_modele(dico))}, table)
+    colonnes: dict[str, set[str]] = {n: set() for n in noms}
+    for d in dico.dimensions:
+        if d.table in colonnes:
+            colonnes[d.table].add(d.champ)
+            colonnes[d.table].update(d.colonnes_sources)
+    comptage = next((m.table for m in dico.mesures
+                     if m.table in colonnes and _RE_COMPTAGE.match(m.definition_dax)), None)
+    faits = next((str(t["nom"]) for t in ms["tables"]
+                  if isinstance(t, dict) and t.get("role") == "fait" and t.get("nom")), None)
+    relations = tuple(_texte_relation(r) for r in ms.get("relations", [])
+                      if isinstance(r, dict) and {"de", "colonne_de", "vers", "colonne_vers"} <= set(r))
+    return StructureModele({n: frozenset(c) for n, c in colonnes.items()},
+                           comptage or faits or noms[0], relations)
+
+
 def table_modele(dico: DataDictionary) -> str:
-    return str(dico.modele_semantique.get("table") or "Table")
+    """Table principale du modele (la seule d'un modele a une table)."""
+    return structure_modele(dico).principale
+
+
+def table_rangement(p: PropositionMesure, structure: StructureModele) -> str:
+    """Table ou creer la mesure : celle proposee si le modele la connait, sinon la
+    table principale."""
+    t = p.table.strip()
+    return t if structure.multi and t in structure.tables else structure.principale
 
 
 def colonnes_modele(dico: DataDictionary) -> set[str]:
@@ -122,21 +189,44 @@ def _quote(table: str) -> str:
     return "'" + table.replace("'", "''") + "'"
 
 
+def _ligne_colonne(table: str, d) -> str:
+    ligne = f"- {table}[{d.champ}] ({d.type}{', colonne calculee' if d.derive else ''})"
+    if d.valeurs:
+        ligne += " valeurs : " + ", ".join(f'"{v.source}"' for v in d.valeurs)
+    return ligne
+
+
 def contexte_dictionnaire(dico: DataDictionary) -> str:
-    """Colonnes (type, valeurs stockees) et mesures existantes (nom, DAX)."""
-    table = _quote(table_modele(dico))
-    lignes = [f"TABLE : {table}", "COLONNES :"]
-    for d in dico.dimensions:
-        ligne = f"- {table}[{d.champ}] ({d.type}{', colonne calculee' if d.derive else ''})"
-        if d.valeurs:
-            ligne += " valeurs : " + ", ".join(f'"{v.source}"' for v in d.valeurs)
-        lignes.append(ligne)
-    autres = sorted(colonnes_modele(dico) - {d.champ for d in dico.dimensions})
-    for c in autres:
-        lignes.append(f"- {table}[{c}] (technique)")
+    """Colonnes (type, valeurs stockees) et mesures existantes (nom, DAX) ; avec
+    plusieurs tables : les colonnes par table et les relations."""
+    structure = structure_modele(dico)
+    if not structure.multi:
+        table = _quote(structure.principale)
+        lignes = [f"TABLE : {table}", "COLONNES :"]
+        lignes += [_ligne_colonne(table, d) for d in dico.dimensions]
+        autres = sorted(colonnes_modele(dico) - {d.champ for d in dico.dimensions})
+        for c in autres:
+            lignes.append(f"- {table}[{c}] (technique)")
+        lignes.append("MESURES EXISTANTES (a reutiliser par leur nom entre crochets) :")
+        for m in dico.mesures:
+            lignes.append(f"- [{m.nom}] (cle {m.cle}) = {m.definition_dax}")
+        return "\n".join(lignes)
+    lignes = ["TABLES ET COLONNES (chaque colonne avec SA table) :"]
+    for t, cols in structure.tables.items():
+        q = _quote(t)
+        principale = " (table principale)" if t == structure.principale else ""
+        lignes.append(f"TABLE {q}{principale} :")
+        dims = [d for d in dico.dimensions if d.table == t]
+        lignes += [_ligne_colonne(q, d) for d in dims]
+        for c in sorted(cols - {d.champ for d in dims}):
+            lignes.append(f"- {q}[{c}] (technique)")
+    if structure.relations:
+        lignes.append("RELATIONS (table 'plusieurs' -> table 'un') :")
+        lignes += [f"- {r}" for r in structure.relations]
     lignes.append("MESURES EXISTANTES (a reutiliser par leur nom entre crochets) :")
     for m in dico.mesures:
-        lignes.append(f"- [{m.nom}] (cle {m.cle}) = {m.definition_dax}")
+        rangee = f", table {_quote(m.table)}" if m.table else ""
+        lignes.append(f"- [{m.nom}] (cle {m.cle}{rangee}) = {m.definition_dax}")
     return "\n".join(lignes)
 
 
@@ -170,6 +260,17 @@ CONSIGNES
 7. Expression seule, sans "Nom =", sans DEFINE ni EVALUATE.
 """
 
+#: ajoutee seulement pour un modele a plusieurs tables (un modele a une table garde
+#: le meme prompt : memes enregistrements, meme cache de jetons)
+CONSIGNES_MULTI_TABLES = """\
+8. Plusieurs tables : qualifie chaque colonne par SA table, celle listee ci-dessous.
+   table = la table ou ranger la mesure : celle des colonnes agregees, sinon la table
+   principale. Une mesure peut agreger une autre table : les relations listees
+   propagent les filtres (une mesure sur une table se decoupe par les colonnes d'une
+   table reliee). RELATED seulement dans un iterateur (SUMX...), du cote 'plusieurs'
+   vers le cote 'un'.
+"""
+
 
 def prompt_mesures(besoin: str, dico: DataDictionary, spec: RapportSpec | None = None) -> str:
     """Prompt de l'agent. Le besoin vient en dernier (debut identique d'un besoin a
@@ -179,8 +280,9 @@ def prompt_mesures(besoin: str, dico: DataDictionary, spec: RapportSpec | None =
         noms = [dico.get_mesure(k).nom if dico.get_mesure(k) else k for k in spec.kpis]
         rapport = ("LE RAPPORT MONTRE DEJA (mesures existantes) : "
                    + ", ".join(noms) + "\n\n")
+    multi = CONSIGNES_MULTI_TABLES if structure_modele(dico).multi else ""
     return (
-        f"{ROLE}\n{CONSIGNES}\n"
+        f"{ROLE}\n{CONSIGNES}{multi}\n"
         "MODELE (source de verite) :\n"
         f"{contexte_dictionnaire(dico)}\n\n"
         f"{rapport}"
@@ -188,10 +290,18 @@ def prompt_mesures(besoin: str, dico: DataDictionary, spec: RapportSpec | None =
     )
 
 
+def _dump(p: PropositionMesure) -> dict:
+    """Proposition pour le prompt de correction, sans `table` quand elle est vide."""
+    d = p.model_dump()
+    if not d.get("table"):
+        d.pop("table", None)
+    return d
+
+
 def prompt_correction(prompt: str, mesures: list[MesureProposee]) -> str:
     """Le prompt initial, les propositions precedentes et leurs erreurs."""
     precedentes = json.dumps(
-        {"mesures": [m.proposition.model_dump() for m in mesures]}, ensure_ascii=False, indent=1
+        {"mesures": [_dump(m.proposition) for m in mesures]}, ensure_ascii=False, indent=1
     )
     erreurs = []
     for m in mesures:
@@ -269,7 +379,7 @@ def colonnes_utilisees(expr: str) -> list[str]:
     return list(dict.fromkeys(c for _, c in references_dax(expr)[0]))
 
 
-def _valeurs(dico: DataDictionary, expr: str, table: str) -> list[str]:
+def _valeurs(dico: DataDictionary, expr: str, structure: StructureModele) -> list[str]:
     erreurs = []
     comparees: list[tuple[str, str, str]] = []
     for t, col, val in _RE_COMPARAISON.findall(expr):
@@ -278,8 +388,11 @@ def _valeurs(dico: DataDictionary, expr: str, table: str) -> list[str]:
         for val in re.findall(r'"((?:[^"]|"")*)"', liste):
             comparees.append((_nom_table(t), col.strip(), val.replace('""', '"')))
     for t, col, val in comparees:
-        d = dico.get_dimension(col)
-        if t != table or d is None or not d.valeurs:
+        if structure.multi:
+            d = next((x for x in dico.dimensions if x.champ == col and x.table == t), None)
+        else:
+            d = dico.get_dimension(col) if t == structure.principale else None
+        if d is None or not d.valeurs:
             continue
         sources = [v.source for v in d.valeurs]
         if val in sources:
@@ -322,8 +435,9 @@ def verifier_proposition(
     noms normalises des propositions precedentes du meme lot."""
     deja = deja if deja is not None else set()
     erreurs: list[str] = []
-    table = table_modele(dico)
-    colonnes = colonnes_modele(dico)
+    structure = structure_modele(dico)
+    table = structure.principale
+    noms_tables = ", ".join(f"'{t}'" for t in structure.tables)
     noms_mesures = {m.nom: m.cle for m in dico.mesures}
 
     cle = p.cle.strip()
@@ -343,6 +457,12 @@ def verifier_proposition(
                        "si elle couvre la notion, retire la proposition")
     elif normaliser(nom) in deja:
         erreurs.append(f"nom {nom!r} : propose deux fois")
+    rangement = p.table.strip()
+    if rangement and rangement not in structure.tables:
+        if structure.multi:
+            erreurs.append(f"table {rangement!r} inconnue ; tables du modele : {noms_tables}")
+        else:
+            erreurs.append(f"table {rangement!r} : la seule table est '{table}'")
     axe = _axe_cite(nom, dico) or _axe_cite(cle, dico)
     if axe is not None:
         erreurs.append(f"l'axe {axe} n'est pas une mesure : le visuel decoupe deja la mesure "
@@ -362,21 +482,27 @@ def verifier_proposition(
                            "retire la proposition")
     qualifiees, nues = references_dax(expr)
     for t, col in qualifiees:
-        if t != table:
-            erreurs.append(f"table '{t}' inconnue : la seule table est '{table}'")
-        elif col not in colonnes and col not in noms_mesures:
-            erreurs.append(f"colonne '{table}'[{col}] inconnue du dictionnaire")
+        if t not in structure.tables:
+            if structure.multi:
+                erreurs.append(f"table '{t}' inconnue ; tables du modele : {noms_tables}")
+            else:
+                erreurs.append(f"table '{t}' inconnue : la seule table est '{table}'")
+        elif col not in structure.tables[t] and col not in noms_mesures:
+            ailleurs = structure.table_de(col)
+            conseil = f" ; elle est dans la table '{ailleurs}'" if ailleurs else ""
+            erreurs.append(f"colonne '{t}'[{col}] inconnue du dictionnaire{conseil}")
     for ref in nues:
         if ref in noms_mesures:
             continue
-        if ref in colonnes:
-            erreurs.append(f"[{ref}] : qualifier la colonne, '{table}'[{ref}]")
+        sa_table = structure.table_de(ref)
+        if sa_table is not None:
+            erreurs.append(f"[{ref}] : qualifier la colonne, '{sa_table}'[{ref}]")
         elif dico.get_mesure(ref) is not None:
             erreurs.append(f"[{ref}] : une mesure se reference par son nom d'affichage, "
                            f"[{dico.get_mesure(ref).nom}]")
         else:
             erreurs.append(f"[{ref}] : ni une mesure existante ni une colonne du dictionnaire")
-    erreurs += _valeurs(dico, expr, table)
+    erreurs += _valeurs(dico, expr, structure)
     if not qualifiees and not nues:
         erreurs.append("l'expression ne reference aucune colonne ni mesure du modele")
     return list(dict.fromkeys(erreurs))
@@ -547,7 +673,9 @@ def rendre_fichier_propositions(
     res: ResultatMesures, *, besoin: str, dico: DataDictionary, titre: str, date_jour: str
 ) -> str:
     """Contenu de `<Nom>.mesures_proposees.md`, pour l'equipe Power BI."""
-    table = table_modele(dico)
+    structure = structure_modele(dico)
+    ou = ("dans la table indiquée pour chaque mesure" if structure.multi
+          else f"table `{structure.principale}`")
     L = [f"# Mesures proposées - {titre}", ""]
     L.append(f"- Généré le : {date_jour}")
     L.append(f"- Besoin : {besoin.strip()}")
@@ -555,7 +683,7 @@ def rendre_fichier_propositions(
     L.append("")
     L.append("> Propositions de l'agent des mesures, à relire. AutoReport ne crée ni ne "
              "modifie aucune mesure : après relecture, créez-les dans Power BI Desktop "
-             f"(table `{table}`, *Nouvelle mesure*), puis ajoutez-les au dictionnaire "
+             f"({ou}, *Nouvelle mesure*), puis ajoutez-les au dictionnaire "
              "pour que les prochains rapports puissent les utiliser.")
     L.append("")
     for titre_section, groupe in (
@@ -571,6 +699,8 @@ def rendre_fichier_propositions(
             L.append(f"### {p.nom}")
             L.append("")
             L.append(f"- Clé proposée : `{p.cle}`")
+            if structure.multi:
+                L.append(f"- Table : `{table_rangement(p, structure)}`")
             L.append(f"- Statut : {LIBELLES_STATUT[m.statut]}")
             L.append(f"- Notion du besoin : {p.notion}")
             L.append(f"- Description : {p.description}")
