@@ -184,7 +184,7 @@ def orchestrer(
     if spec_depart is not None:
         prompt = concepteur.prompt_modification(besoin, spec_depart)
     else:
-        prompt = concepteur.prompt_initial(besoin, analyste.texte_pour_concepteur(etat))
+        prompt = concepteur.prompt_initial(besoin, analyste.texte_pour_concepteur(etat, dico))
     messages: list | None = None
     critique: ResultatCritique | None = None
     arret = ARRET_MAX_BOUCLES
@@ -312,7 +312,7 @@ def _revue(
     trace_appel: dict = {}
     try:
         retenus, ecartes = revue_llm(
-            spec, dico, besoin=etat.besoin, analyse=analyste.texte_pour_concepteur(etat),
+            spec, dico, besoin=etat.besoin, analyse=analyste.texte_pour_concepteur(etat, dico),
             settings=settings, session=session, trace=trace_appel,
         )
     except llm.AppelLLMError as exc:
@@ -361,6 +361,10 @@ def _analyser(
     if res.ecartees:
         etat.noter(analyste.AGENT, "cles ecartees",
                    f"absentes du dictionnaire : {', '.join(res.ecartees)}")
+    if res.retirees:
+        etat.noter(analyste.AGENT, "mesures retirees", "; ".join(res.retirees))
+    if res.ajoutees:
+        etat.noter(analyste.AGENT, "mesures ajoutees", "; ".join(res.ajoutees))
     analyste.resoudre_ambiguites(etat, dico, demander)
     return _nom_modele(trace_appel)
 

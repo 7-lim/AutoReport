@@ -44,45 +44,42 @@
         }
       }
     ],
-    "54f8f532155e07a7": [
+    "58655763f314a372": [
       {
         "fournisseur": "groq",
         "modele": "openai/gpt-oss-120b",
         "sortie": "native",
-        "duree_s": 0.96,
-        "enregistre_le": "2026-12-26",
+        "duree_s": 1.67,
+        "enregistre_le": "2026-12-28",
         "fin_du_prompt": "en ligne, penetration sauvegarde.\n\nBESOIN METIER :\n\"\"\"Suivi des clients en facturation dematerialisee versus facturation papier, et leur taux de resiliation.\"\"\"",
         "reponse": {
           "mesures": [
-            "nb_clients",
-            "taux_resiliation"
+            "taux_resiliation",
+            "nb_clients"
           ],
           "axes": [
             "facturation_dematerialisee"
           ],
           "restrictions": [],
           "ambiguites": [],
-          "hypotheses": [
-            "Le rapport doit présenter, pour chaque mode de facturation (dématérialisée vs papier), le nombre total de clients et le taux de résiliation correspondant.",
-            "Le taux de résiliation est calculé comme le nombre de clients résiliés divisé par le nombre total de clients pour chaque catégorie de facturation."
-          ]
+          "hypotheses": []
         }
       }
     ],
-    "addc04ba65b2b7f4": [
+    "b3db10b038a78401": [
       {
         "fournisseur": "groq",
         "modele": "openai/gpt-oss-120b",
         "sortie": "outils",
-        "duree_s": 0.54,
-        "enregistre_le": "2026-12-26",
-        "fin_du_prompt": "r le nombre total de clients pour chaque catégorie de facturation.\nChaque mesure attendue doit apparaitre dans un visuel, et chaque axe dans au moins un visuel.",
+        "duree_s": 10.8,
+        "enregistre_le": "2026-12-28",
+        "fin_du_prompt": "iliation, nb_clients\n- axes d'analyse : facturation_dematerialisee\nChaque mesure attendue doit apparaitre dans un visuel, et chaque axe dans au moins un visuel.",
         "message": {
           "parts": [
             {
               "tool_name": "ajouter_visuel",
-              "args": "{\"axe\":\"facturation_dematerialisee\",\"mesures\":[\"nb_clients\",\"taux_resiliation\"],\"titre\":\"Clients et taux de résiliation par facturation dématérialisée\",\"type\":\"combo\"}",
-              "tool_call_id": "fc_21558f4c-e08d-438b-9f06-9c4e088ee355",
+              "args": "{\"axe\":\"facturation_dematerialisee\",\"legende\":null,\"mesures\":[\"taux_resiliation\"],\"titre\":\"Taux de résiliation par facturation dématérialisée\",\"type\":\"bar_chart\"}",
+              "tool_call_id": "fc_ebc1a0cb-f48d-44e0-80ce-8e2bf260a503",
               "tool_kind": null,
               "ui_visibility": null,
               "id": null,
@@ -92,26 +89,26 @@
             }
           ],
           "usage": {
-            "input_tokens": 2650,
+            "input_tokens": 2580,
             "cache_write_tokens": 0,
             "cache_write_1h_tokens": 0,
             "cache_read_tokens": 2304,
-            "output_tokens": 163,
-            "output_reasoning_tokens": 87,
+            "output_tokens": 185,
+            "output_reasoning_tokens": 106,
             "input_audio_tokens": 0,
             "cache_audio_read_tokens": 0,
             "output_audio_tokens": 0,
             "audio_seconds": 0.0,
             "details": {
-              "reasoning_tokens": 87
+              "reasoning_tokens": 106
             },
             "cost": null
           },
           "model_name": "openai/gpt-oss-120b",
           "model_id": null,
-          "timestamp": "2026-12-26T16:41:56.395537Z",
-          "request_timestamp": "2026-12-26T16:41:55.857398Z",
-          "duration": "PT0.538586S",
+          "timestamp": "2026-12-28T02:06:18.581001Z",
+          "request_timestamp": "2026-12-28T02:06:07.777614Z",
+          "duration": "PT10.803634S",
           "kind": "response",
           "provider_name": "groq",
           "provider_url": "https://api.groq.com",
@@ -119,10 +116,10 @@
           "canonical_system": null,
           "provider_details": {
             "finish_reason": "tool_calls",
-            "timestamp": "2026-12-26T16:41:56Z",
+            "timestamp": "2026-12-28T02:06:18Z",
             "service_tier": "on_demand"
           },
-          "provider_response_id": "chatcmpl-0d925551-cb4b-49a0-93ca-c1502caca0ce",
+          "provider_response_id": "chatcmpl-72644d54-e9d6-4023-858b-cfbfdc4c5d01",
           "finish_reason": "tool_call",
           "run_id": null,
           "conversation_id": null,
@@ -134,86 +131,50 @@
         }
       },
       {
-        "fournisseur": "google",
-        "modele": "gemini-3.5-flash",
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-120b",
         "sortie": "outils",
-        "duree_s": 26.85,
-        "enregistre_le": "2026-12-26",
-        "fin_du_prompt": "r le nombre total de clients pour chaque catégorie de facturation.\nChaque mesure attendue doit apparaitre dans un visuel, et chaque axe dans au moins un visuel.",
+        "duree_s": 4.43,
+        "enregistre_le": "2026-12-28",
+        "fin_du_prompt": "iliation, nb_clients\n- axes d'analyse : facturation_dematerialisee\nChaque mesure attendue doit apparaitre dans un visuel, et chaque axe dans au moins un visuel.",
         "message": {
           "parts": [
             {
-              "tool_name": "ajouter_visuel",
-              "args": {
-                "type": "bar_chart",
-                "mesures": [
-                  "nb_clients"
-                ],
-                "axe": "facturation_dematerialisee",
-                "titre": "Nombre de clients par facturation dématérialisée"
-              },
-              "tool_call_id": "call_9097611451206261639",
-              "tool_kind": null,
-              "ui_visibility": null,
-              "id": null,
-              "provider_name": "google",
-              "provider_details": {
-                "thought_signature": "Eq0BCqoBAVjVB3s6Wfwsnt0Q2PmCLNOWRUgU6Vtb2cn7Kd4upCaO8I7inKXh56q7fXWDdyfhxB1YiYL0Ji6LbYNS2yp/WEdcxMl4uRTUAqRYXhBrRmvsSWFuEyzmLG5lPpLl9+hI8horBgy++lu81JvrE5XaCG6TaEhc9L7iHLZZ1Q/y2fKMQg9ywaFn2IYeuNAvsajjhTzU8HpvQNIJ3dROHrjsXL9X0KqsgYhrARE="
-              },
-              "part_kind": "tool-call"
-            },
-            {
-              "tool_name": "ajouter_visuel",
-              "args": {
-                "type": "bar_chart",
-                "mesures": [
-                  "taux_resiliation"
-                ],
-                "axe": "facturation_dematerialisee",
-                "titre": "Taux de résiliation par facturation dématérialisée"
-              },
-              "tool_call_id": "call_9097611451206261596",
-              "tool_kind": null,
-              "ui_visibility": null,
+              "content": "{\"name\": \"ajouter_visuel\", \"arguments\": {\"axe\":\"facturation_dematerialisee\",\"legende\":\"nb_clients\",\"mesures\":[\"nb_clients\"],\"titre\":\"Nombre de clients par facturation dématérialisée\",\"type\":\"b\n\n\"}",
               "id": null,
               "provider_name": null,
               "provider_details": null,
-              "part_kind": "tool-call"
+              "citations": null,
+              "part_kind": "text"
             }
           ],
           "usage": {
-            "input_tokens": 2992,
+            "input_tokens": 0,
             "cache_write_tokens": 0,
             "cache_write_1h_tokens": 0,
             "cache_read_tokens": 0,
-            "output_tokens": 116,
+            "output_tokens": 0,
             "output_reasoning_tokens": 0,
             "input_audio_tokens": 0,
             "cache_audio_read_tokens": 0,
             "output_audio_tokens": 0,
             "audio_seconds": 0.0,
-            "details": {
-              "text_prompt_tokens": 2992
-            },
-            "cost": null,
-            "input_text_tokens": 2992
+            "details": {},
+            "cost": null
           },
-          "model_name": "gemini-3.6-flash",
+          "model_name": "openai/gpt-oss-120b",
           "model_id": null,
-          "timestamp": "2026-12-26T22:13:24.526613Z",
-          "request_timestamp": "2026-12-26T22:12:57.680745Z",
-          "duration": "PT26.846026S",
+          "timestamp": "2026-12-28T02:06:23.054474Z",
+          "request_timestamp": "2026-12-28T02:06:18.624422Z",
+          "duration": "PT4.430143S",
           "kind": "response",
-          "provider_name": "google",
-          "provider_url": "https://generativelanguage.googleapis.com/",
+          "provider_name": "groq",
+          "provider_url": "https://api.groq.com",
           "pricing_provider": null,
-          "canonical_system": "google",
-          "provider_details": {
-            "finish_reason": "STOP",
-            "service_tier": "standard"
-          },
-          "provider_response_id": "6jswa8uGErSMkdUP88Pa-A4",
-          "finish_reason": "stop",
+          "canonical_system": null,
+          "provider_details": null,
+          "provider_response_id": null,
+          "finish_reason": "error",
           "run_id": null,
           "conversation_id": null,
           "metadata": null,
@@ -224,64 +185,119 @@
         }
       },
       {
-        "fournisseur": "google",
-        "modele": "gemini-3.6-flash",
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-120b",
         "sortie": "outils",
-        "duree_s": 5.92,
-        "enregistre_le": "2026-12-26",
-        "fin_du_prompt": "r le nombre total de clients pour chaque catégorie de facturation.\nChaque mesure attendue doit apparaitre dans un visuel, et chaque axe dans au moins un visuel.",
+        "duree_s": 21.73,
+        "enregistre_le": "2026-12-28",
+        "fin_du_prompt": "iliation, nb_clients\n- axes d'analyse : facturation_dematerialisee\nChaque mesure attendue doit apparaitre dans un visuel, et chaque axe dans au moins un visuel.",
         "message": {
           "parts": [
             {
-              "tool_name": "terminer",
-              "args": {
-                "reformulation": "Analyse du nombre de clients et du taux de résiliation selon le mode de facturation (dématérialisée ou papier).",
-                "titre": "Suivi des clients et résiliation par mode de facturation"
-              },
-              "tool_call_id": "call_4792078268994570461",
+              "tool_name": "ajouter_visuel",
+              "args": "{\"axe\":\"facturation_dematerialisee\",\"legende\":null,\"mesures\":[\"nb_clients\"],\"titre\":\"Nombre de clients par facturation dématérialisée\",\"type\":\"bar_chart\"}",
+              "tool_call_id": "fc_15d0fe15-c6aa-4020-bcb1-30c4a3bd6482",
               "tool_kind": null,
               "ui_visibility": null,
               "id": null,
-              "provider_name": "google",
-              "provider_details": {
-                "thought_signature": "Eq0BCqoBAVjVB3sPMEP5GRR6dZiFsrZkxsApxcxoc9PG3PF7GsBzi1Uus8sg6wYXikCxmqA1kwihwetSLWxF2nSaC5Yrmz608p0CEPlvNdM9JNHKRDFk0q0DkSoMUKYQeYMcqEkyPpAV021Ua0nVbTAnZagSiDK6EiGAzJDbnZYhp42CbVzCnS1ZWx7rZjxCzkxcuI0d28rGKmzR/RO/HbBm2hS4E2BXmzuIfEhPtfY="
-              },
+              "provider_name": null,
+              "provider_details": null,
               "part_kind": "tool-call"
             }
           ],
           "usage": {
-            "input_tokens": 3184,
+            "input_tokens": 2745,
             "cache_write_tokens": 0,
             "cache_write_1h_tokens": 0,
-            "cache_read_tokens": 0,
-            "output_tokens": 60,
-            "output_reasoning_tokens": 0,
+            "cache_read_tokens": 2560,
+            "output_tokens": 74,
+            "output_reasoning_tokens": 15,
             "input_audio_tokens": 0,
             "cache_audio_read_tokens": 0,
             "output_audio_tokens": 0,
             "audio_seconds": 0.0,
             "details": {
-              "text_prompt_tokens": 3184
+              "reasoning_tokens": 15
             },
-            "cost": null,
-            "input_text_tokens": 3184
+            "cost": null
           },
-          "model_name": "gemini-3.6-flash",
+          "model_name": "openai/gpt-oss-120b",
           "model_id": null,
-          "timestamp": "2026-12-26T22:15:00.489443Z",
-          "request_timestamp": "2026-12-26T22:14:54.572916Z",
-          "duration": "PT5.916575S",
+          "timestamp": "2026-12-28T02:06:44.809108Z",
+          "request_timestamp": "2026-12-28T02:06:23.077044Z",
+          "duration": "PT21.73229S",
           "kind": "response",
-          "provider_name": "google",
-          "provider_url": "https://generativelanguage.googleapis.com/",
+          "provider_name": "groq",
+          "provider_url": "https://api.groq.com",
           "pricing_provider": null,
-          "canonical_system": "google",
+          "canonical_system": null,
           "provider_details": {
-            "finish_reason": "STOP",
-            "service_tier": "standard"
+            "finish_reason": "tool_calls",
+            "timestamp": "2026-12-28T02:06:44Z",
+            "service_tier": "on_demand"
           },
-          "provider_response_id": "Xjwwa8CeOLfQvdIPt6TV4QQ",
-          "finish_reason": "stop",
+          "provider_response_id": "chatcmpl-f9b2be80-1c2b-4f5b-b293-7918c1525f81",
+          "finish_reason": "tool_call",
+          "run_id": null,
+          "conversation_id": null,
+          "metadata": null,
+          "workspace_ref": null,
+          "history_digest": null,
+          "failed_attempts": null,
+          "state": "complete"
+        }
+      },
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-120b",
+        "sortie": "outils",
+        "duree_s": 2.44,
+        "enregistre_le": "2026-12-28",
+        "fin_du_prompt": "iliation, nb_clients\n- axes d'analyse : facturation_dematerialisee\nChaque mesure attendue doit apparaitre dans un visuel, et chaque axe dans au moins un visuel.",
+        "message": {
+          "parts": [
+            {
+              "tool_name": "terminer",
+              "args": {
+                "titre": "Suivi de la facturation dématérialisée et taux de résiliation",
+                "reformulation": "Analyse du nombre de clients et du taux de résiliation selon le mode de facturation (dématérialisée vs papier)."
+              },
+              "tool_call_id": "pyd_ai_72fa496b63124675bf16308f8ed2cb79",
+              "tool_kind": null,
+              "ui_visibility": null,
+              "id": null,
+              "provider_name": null,
+              "provider_details": null,
+              "part_kind": "tool-call"
+            }
+          ],
+          "usage": {
+            "input_tokens": 0,
+            "cache_write_tokens": 0,
+            "cache_write_1h_tokens": 0,
+            "cache_read_tokens": 0,
+            "output_tokens": 0,
+            "output_reasoning_tokens": 0,
+            "input_audio_tokens": 0,
+            "cache_audio_read_tokens": 0,
+            "output_audio_tokens": 0,
+            "audio_seconds": 0.0,
+            "details": {},
+            "cost": null
+          },
+          "model_name": "openai/gpt-oss-120b",
+          "model_id": null,
+          "timestamp": "2026-12-28T02:06:47.289598Z",
+          "request_timestamp": "2026-12-28T02:06:44.848347Z",
+          "duration": "PT2.441351S",
+          "kind": "response",
+          "provider_name": "groq",
+          "provider_url": "https://api.groq.com",
+          "pricing_provider": null,
+          "canonical_system": null,
+          "provider_details": null,
+          "provider_response_id": null,
+          "finish_reason": "error",
           "run_id": null,
           "conversation_id": null,
           "metadata": null,
@@ -292,14 +308,14 @@
         }
       }
     ],
-    "c4dbc89ac16f8826": [
+    "9a9d2b141a184fe1": [
       {
-        "fournisseur": "google",
-        "modele": "gemini-3.5-flash",
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-120b",
         "sortie": "native",
-        "duree_s": 13.12,
-        "enregistre_le": "2026-12-26",
-        "fin_du_prompt": "nts par facturation dématérialisée'\nvisuel 2 : bar_chart(taux_resiliation par facturation_dematerialisee) - 'Taux de résiliation par facturation dématérialisée'",
+        "duree_s": 13.89,
+        "enregistre_le": "2026-12-28",
+        "fin_du_prompt": "résiliation par facturation dématérialisée'\nvisuel 2 : bar_chart(nb_clients par facturation_dematerialisee) - 'Nombre de clients par facturation dématérialisée'",
         "reponse": {
           "correctifs": []
         }

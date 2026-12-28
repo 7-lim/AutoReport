@@ -78,6 +78,15 @@ reste disponible avec `--mode pipeline`, et `--corriger` seul le choisit aussi :
 - `agents/orchestrateur.py` tient l'état partagé (`EtatAgent`, `agents/etat.py`),
   enchaîne Concepteur puis Critique, 3 boucles au plus, et s'arrête au succès, quand
   la spec ne change plus, quand le budget d'appels est épuisé ou à la dernière boucle ;
+- `agents/analyste.py` (un appel LLM) dit ce que le rapport doit montrer : mesures,
+  axes, restrictions, 2 ambiguïtés au plus et 3 hypothèses au plus. Une hypothèse est
+  structurée : les mots du besoin et la clé retenue («fidélité» → anciennete_moyenne),
+  jamais une phrase libre. Le code écarte les clés inconnues, les hypothèses que le
+  dictionnaire tranche déjà, les questions dont le rapport montre déjà toutes les
+  options et les mesures qui n'agrègent que l'axe (moyenne de X par X). Sans question
+  (`--sans-questions`, ou hors terminal), un choix entre mesures les montre toutes et
+  un choix d'axe prend l'hypothèse par défaut. Les axes ordonnés (tranches, entiers)
+  sont signalés au Concepteur (`line_chart`) ;
 - `agents/concepteur.py` est un agent Pydantic AI. Il reçoit le besoin et un index
   compact du dictionnaire (clés et libellés, environ 1 500 caractères), et construit la
   spec par outils (`agents/outils.py`) : `rechercher_dictionnaire`,

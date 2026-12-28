@@ -332,15 +332,15 @@ def test_mode_agent_ecrit_les_etapes_dans_la_trace(tmp_path, llm_scripte, monkey
 
     analyse = reponse_analyste(
         mesures=["taux_resiliation", "arpu"], axes=["contrat"],
-        ambiguites=[{"question": "Quel revenu montrer ?", "options": ["arpu", "revenu_total"],
-                     "hypothese": "arpu"}])
+        ambiguites=[{"question": "Quel decoupage ?", "options": ["contrat", "mode_paiement"],
+                     "hypothese": "contrat"}])
     appels = _concepteur_scripte(llm_scripte, monkeypatch, fixtures_metier[0], analyse,
                                  reponse_revue())
     code = main(["--fixture", "1", "--sortie", str(tmp_path), "--nom", "f1",
                  "--mode", "agent", "--sans-schemas-pbir", "--sans-questions"])
     assert code == 0 and len(appels) == 3
     trace = (tmp_path / "f1.trace.md").read_text(encoding="utf-8")
-    assert "## Hypothèses\n- Quel revenu montrer ? -> arpu (Revenu mensuel moyen)" in trace
+    assert "## Hypothèses\n- Quel decoupage ? -> contrat (Type de contrat)" in trace
     # hypotheses en tete : juste apres l'en-tete, avant les KPIs
     assert trace.index("- Dossier : ") < trace.index("## Hypothèses") < trace.index("## KPIs")
     assert "analyste · analyser_besoin → mesures : taux_resiliation, arpu ; axes : contrat" in trace

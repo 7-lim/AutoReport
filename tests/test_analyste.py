@@ -96,6 +96,83 @@ def test_verifier_analyse_borne_les_ambiguites(dico):
     assert ambiguites[0].hypothese == "arpu"  # hypothese hors options -> premiere option
 
 
+def test_verifier_analyse_retire_l_ambiguite_deja_tranchee(dico):
+    # besoin 07 : les deux options sont deja des mesures attendues -> pas de question
+    # (sinon l'hypothese par defaut retirait taux_resiliation des mesures)
+    brute = _analyse(
+        mesures=["anciennete_moyenne", "taux_resiliation"], axes=["nombre_services"],
+        ambiguites=[{"question": "Quelle mesure pour la fidelite ?",
+                     "options": ["anciennete_moyenne", "Taux de resiliation"],
+                     "hypothese": "anciennete_moyenne"},
+                    {"question": "Quel revenu ?", "options": ["arpu", "revenu_total"],
+                     "hypothese": "arpu"}],
+    )
+    ambiguites = analyste.verifier_analyse(brute, dico).analyse.ambiguites
+    assert [a.question for a in ambiguites] == ["Quel revenu ?"]
+
+
+def test_verifier_analyse_filtre_les_hypotheses(dico):
+    brute = _analyse(
+        mesures=["anciennete_moyenne", "taux_resiliation", "arpu"], axes=["contrat"],
+        hypotheses=[
+            {"terme": "fidelite", "choix": "Anciennete moyenne"},   # gardee, cle canonique
+            {"terme": "type de contrat", "choix": "contrat"},        # le dictionnaire tranche
+            {"terme": "valeur client", "choix": "revenu_total"},     # cle absente du rapport
+            {"terme": "attrition", "choix": "cle_inventee"},         # cle inconnue
+            {"terme": "  ", "choix": "arpu"},                        # terme vide
+            {"terme": "fidelite", "choix": "taux_resiliation"},      # meme terme
+            {"terme": "depart", "choix": "taux_resiliation"},
+            {"terme": "panier", "choix": "arpu"},
+            {"terme": "engagement", "choix": "contrat"},             # au-dela de 3
+        ],
+    )
+    res = analyste.verifier_analyse(brute, dico)
+    assert [(h.terme, h.choix) for h in res.analyse.hypotheses] == [
+        ("fidelite", "anciennete_moyenne"), ("depart", "taux_resiliation"), ("panier", "arpu")]
+    assert "cle_inventee" in res.ecartees
+
+
+def test_verifier_analyse_retire_la_moyenne_de_l_axe(dico):
+    # besoin 07 : nb_moyen_services = AVERAGE(nombre_services), par nombre_services
+    brute = _analyse(mesures=["nb_moyen_services", "taux_resiliation", "nb_clients"],
+                     axes=["nombre_services"])
+    res = analyste.verifier_analyse(brute, dico)
+    assert res.analyse.mesures == ["taux_resiliation", "nb_clients"]
+    assert res.retirees == ["nb_moyen_services (n'agrege que l'axe nombre_services)"]
+    # sans cet axe, la mesure reste
+    sans_axe = analyste.verifier_analyse(_analyse(mesures=["nb_moyen_services"],
+                                                  axes=["contrat"]), dico)
+    assert sans_axe.analyse.mesures == ["nb_moyen_services"] and sans_axe.retirees == []
+
+
+def test_repartition_des_clients_ajoute_le_comptage(dico):
+    assert analyste.mesure_comptage(dico) == "nb_clients"
+    besoin_9 = ("Repartition des clients avec personnes a charge ou partenaire, et leur "
+                "revenu mensuel moyen.")
+    res = analyste.verifier_analyse(_analyse(mesures=["arpu"], axes=["partenaire"]), dico,
+                                    besoin_9)
+    assert res.analyse.mesures == ["arpu", "nb_clients"]
+    assert res.ajoutees == ["nb_clients (« repartition des clients »)"]
+    # deja la, ou besoin sans "repartition des clients" : rien d'ajoute
+    deja = analyste.verifier_analyse(_analyse(mesures=["nb_clients", "arpu"]), dico, besoin_9)
+    assert deja.analyse.mesures == ["nb_clients", "arpu"] and deja.ajoutees == []
+    autre = analyste.verifier_analyse(_analyse(mesures=["arpu"]), dico,
+                                      "Repartition du revenu par contrat")
+    assert autre.analyse.mesures == ["arpu"]
+
+
+def test_texte_pour_concepteur_signale_les_axes_ordonnes(dico):
+    etat = _etat(mesures=["taux_resiliation"], axes=["nombre_services", "contrat"])
+    texte = analyste.texte_pour_concepteur(etat, dico)
+    assert "- axes ordonnes : nombre_services -> line_chart (skill choix_visuel)" in texte
+    assert "axes ordonnes" not in analyste.texte_pour_concepteur(etat)
+    # deux axes : axe ordonne en abscisse, l'autre en legende
+    assert ("- deux axes : un seul visuel par mesure, axe nombre_services et legende "
+            "contrat (pas un visuel par axe)") in texte
+    un_axe = analyste.texte_pour_concepteur(_etat(axes=["contrat"]), dico)
+    assert "deux axes" not in un_axe
+
+
 # --------------------------------------------------------------------------- #
 # Questions et hypotheses
 # --------------------------------------------------------------------------- #
@@ -103,18 +180,37 @@ def _etat(**kw) -> EtatAgent:
     return EtatAgent(besoin=BESOIN_1, analyse=_analyse(**kw))
 
 
-def test_sans_questions_chaque_ambiguite_devient_une_hypothese(dico):
-    etat = _etat(mesures=["taux_resiliation", "arpu", "revenu_total"], axes=["contrat"],
-                 ambiguites=[AMBIGUITE_REVENU.model_dump()],
-                 hypotheses=["Le churn est le taux de resiliation."])
+AMBIGUITE_AXE = Ambiguite(question="Quel decoupage ?", options=["contrat", "mode_paiement"],
+                          hypothese="contrat")
+
+
+def test_sans_questions_un_choix_entre_mesures_les_montre_toutes(dico):
+    # besoin 07 : "fidelite" -> anciennete_moyenne ou taux_resiliation ? sans question,
+    # les deux (l'hypothese par defaut retirait taux_resiliation)
+    etat = _etat(mesures=["anciennete_moyenne"], axes=["nombre_services"],
+                 ambiguites=[{"question": "Quelle mesure pour la fidelite ?",
+                              "options": ["anciennete_moyenne", "taux_resiliation"],
+                              "hypothese": "anciennete_moyenne"}],
+                 hypotheses=[{"terme": "fidelite", "choix": "anciennete_moyenne"}])
     analyste.resoudre_ambiguites(etat, dico)
     assert etat.hypotheses == [
-        "Le churn est le taux de resiliation.",
-        "Quel revenu montrer ? -> arpu (Revenu mensuel moyen) (sans question, hypothese par defaut)",
+        "«fidelite» -> anciennete_moyenne (Anciennete moyenne)",
+        "Quelle mesure pour la fidelite ? -> anciennete_moyenne (Anciennete moyenne), "
+        "taux_resiliation (Taux de resiliation) (sans question : toutes les mesures "
+        "proposees sont montrees)",
     ]
+    assert etat.analyse.mesures == ["anciennete_moyenne", "taux_resiliation"]
     assert etat.questions_reponses == []
-    # l'option ecartee sort des mesures attendues
-    assert etat.analyse.mesures == ["taux_resiliation", "arpu"]
+
+
+def test_sans_questions_un_choix_d_axe_prend_l_hypothese(dico):
+    etat = _etat(mesures=["taux_resiliation"], axes=["contrat", "mode_paiement"],
+                 ambiguites=[AMBIGUITE_AXE.model_dump()])
+    analyste.resoudre_ambiguites(etat, dico)
+    assert etat.hypotheses == [
+        "Quel decoupage ? -> contrat (Type de contrat) (sans question, hypothese par defaut)"]
+    # l'option ecartee sort des axes attendus
+    assert etat.analyse.axes == ["contrat"]
 
 
 def test_reponse_de_l_utilisateur(dico):

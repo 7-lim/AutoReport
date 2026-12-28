@@ -3,61 +3,65 @@
   "fixture": 2,
   "nom": "filtre_seniors",
   "reponses": {
-    "57af9d527c07664d": [
+    "fff23d2cb39a9265": [
       {
-        "fournisseur": "groq",
-        "modele": "openai/gpt-oss-120b",
+        "fournisseur": "google",
+        "modele": "gemini-3.6-flash",
         "sortie": "outils",
-        "duree_s": 8.79,
-        "enregistre_le": "2026-12-27",
+        "duree_s": 10.03,
+        "enregistre_le": "2026-12-28",
         "fin_du_prompt": "t sa place. Ne touche pas au reste du rapport. Puis appelle terminer avec le titre actuel (ou le nouveau, si la demande le change) et la reformulation actuelle.",
         "message": {
           "parts": [
             {
-              "tool_name": "ajouter_filtre",
-              "args": "{\"champ\":\"senior\",\"operateur\":\"egal\",\"valeurs\":[\"Oui\"]}",
-              "tool_call_id": "fc_471e0ac6-ba20-4a83-9254-7f104ea66e3a",
+              "tool_name": "valeurs_dimension",
+              "args": {
+                "champ": "senior"
+              },
+              "tool_call_id": "call_10844742096963277833",
               "tool_kind": null,
               "ui_visibility": null,
               "id": null,
-              "provider_name": null,
-              "provider_details": null,
+              "provider_name": "google",
+              "provider_details": {
+                "thought_signature": "EqwBCqkBAVjVB3uiPrA+VqxJiMeCmdLqcvZxB7yyjYfuamOOR6SI1pEIRGijdjmnCKNlSvEC+CwVpIxvqK//LBJktrmy8QvikFszAwh5pFgMeb1rkSzzH4mf/WHrWzDrX6Ud8n4W2LFcccLv1FvdDFIjDouYqFVX5PAWAk/1B0yNVPcWPEN6fjs7SonVXEDnYKkCKCJLJPqGOUySQEwp0qmGfKQuCwzJG8We1aQRTA=="
+              },
               "part_kind": "tool-call"
             }
           ],
           "usage": {
-            "input_tokens": 2834,
+            "input_tokens": 3220,
             "cache_write_tokens": 0,
             "cache_write_1h_tokens": 0,
-            "cache_read_tokens": 2560,
-            "output_tokens": 72,
-            "output_reasoning_tokens": 25,
+            "cache_read_tokens": 0,
+            "output_tokens": 17,
+            "output_reasoning_tokens": 0,
             "input_audio_tokens": 0,
             "cache_audio_read_tokens": 0,
             "output_audio_tokens": 0,
             "audio_seconds": 0.0,
             "details": {
-              "reasoning_tokens": 25
+              "text_prompt_tokens": 3220
             },
-            "cost": null
+            "cost": null,
+            "input_text_tokens": 3220
           },
-          "model_name": "openai/gpt-oss-120b",
+          "model_name": "gemini-3.6-flash",
           "model_id": null,
-          "timestamp": "2026-12-26T23:32:41.392172Z",
-          "request_timestamp": "2026-12-26T23:32:32.600778Z",
-          "duration": "PT8.79149S",
+          "timestamp": "2026-12-28T02:25:18.698950Z",
+          "request_timestamp": "2026-12-28T02:25:08.664698Z",
+          "duration": "PT10.034419S",
           "kind": "response",
-          "provider_name": "groq",
-          "provider_url": "https://api.groq.com",
+          "provider_name": "google",
+          "provider_url": "https://generativelanguage.googleapis.com/",
           "pricing_provider": null,
-          "canonical_system": null,
+          "canonical_system": "google",
           "provider_details": {
-            "finish_reason": "tool_calls",
-            "timestamp": "2026-12-26T23:32:41Z",
-            "service_tier": "on_demand"
+            "finish_reason": "STOP",
+            "service_tier": "standard"
           },
-          "provider_response_id": "chatcmpl-5d43a705-a27a-4451-b81f-1b170c9cb7dd",
-          "finish_reason": "tool_call",
+          "provider_response_id": "hcgxa8jaBpn6xs0Puemy4A4",
+          "finish_reason": "stop",
           "run_id": null,
           "conversation_id": null,
           "metadata": null,
@@ -68,59 +72,135 @@
         }
       },
       {
-        "fournisseur": "groq",
-        "modele": "openai/gpt-oss-120b",
+        "fournisseur": "google",
+        "modele": "gemini-3.5-flash",
         "sortie": "outils",
-        "duree_s": 2.59,
-        "enregistre_le": "2026-12-27",
+        "duree_s": 9.9,
+        "enregistre_le": "2026-12-28",
         "fin_du_prompt": "t sa place. Ne touche pas au reste du rapport. Puis appelle terminer avec le titre actuel (ou le nouveau, si la demande le change) et la reformulation actuelle.",
         "message": {
           "parts": [
             {
-              "tool_name": "terminer",
-              "args": "{\"reformulation\":\"Comparer le taux de résiliation et le revenu mensuel moyen selon le type de contrat.\",\"titre\":\"depart\"}",
-              "tool_call_id": "fc_42c96cc5-9ed1-47cf-9820-cc53ba4545a1",
+              "tool_name": "ajouter_filtre",
+              "args": {
+                "operateur": "egal",
+                "champ": "senior",
+                "valeurs": [
+                  "Oui"
+                ]
+              },
+              "tool_call_id": "call_11970084867377045289",
               "tool_kind": null,
               "ui_visibility": null,
               "id": null,
-              "provider_name": null,
-              "provider_details": null,
+              "provider_name": "google",
+              "provider_details": {
+                "thought_signature": "EqwBCqkBAVjVB3vqi2lhChIXAKIVdcZzk7F4uqs7Y9U+9BOt74MSHngFGNKESPKdCjR11ZCxtdBpmkirHzU+5v+uu0CK+dcKDbI9mX+QanyKzV3Z8iSchaGcJcUH+UA6CFqdwdz3PRQo5pPwZ43g2uDryBNlVMf2vPt8T4tjgHkpDCYETXjc0lpFFXyLqP3/pOyNMgyw6lfNKlorjMo00QENj8OXLamFEr5tSCFm9Q=="
+              },
               "part_kind": "tool-call"
             }
           ],
           "usage": {
-            "input_tokens": 2885,
+            "input_tokens": 3319,
             "cache_write_tokens": 0,
             "cache_write_1h_tokens": 0,
             "cache_read_tokens": 0,
-            "output_tokens": 53,
-            "output_reasoning_tokens": 8,
+            "output_tokens": 30,
+            "output_reasoning_tokens": 0,
             "input_audio_tokens": 0,
             "cache_audio_read_tokens": 0,
             "output_audio_tokens": 0,
             "audio_seconds": 0.0,
             "details": {
-              "reasoning_tokens": 8
+              "text_prompt_tokens": 3319
             },
-            "cost": null
+            "cost": null,
+            "input_text_tokens": 3319
           },
-          "model_name": "openai/gpt-oss-120b",
+          "model_name": "gemini-3.6-flash",
           "model_id": null,
-          "timestamp": "2026-12-26T23:32:44.123967Z",
-          "request_timestamp": "2026-12-26T23:32:41.536287Z",
-          "duration": "PT2.587771S",
+          "timestamp": "2026-12-28T02:25:28.630838Z",
+          "request_timestamp": "2026-12-28T02:25:18.727397Z",
+          "duration": "PT9.90349S",
           "kind": "response",
-          "provider_name": "groq",
-          "provider_url": "https://api.groq.com",
+          "provider_name": "google",
+          "provider_url": "https://generativelanguage.googleapis.com/",
           "pricing_provider": null,
-          "canonical_system": null,
+          "canonical_system": "google",
           "provider_details": {
-            "finish_reason": "tool_calls",
-            "timestamp": "2026-12-26T23:32:44Z",
-            "service_tier": "on_demand"
+            "finish_reason": "STOP",
+            "service_tier": "standard"
           },
-          "provider_response_id": "chatcmpl-db3aedce-0578-4a17-a99d-7c681e291c42",
-          "finish_reason": "tool_call",
+          "provider_response_id": "j8gxa-H7CpnXkdUP_fytoA4",
+          "finish_reason": "stop",
+          "run_id": null,
+          "conversation_id": null,
+          "metadata": null,
+          "workspace_ref": null,
+          "history_digest": null,
+          "failed_attempts": null,
+          "state": "complete"
+        }
+      },
+      {
+        "fournisseur": "google",
+        "modele": "gemini-3.5-flash",
+        "sortie": "outils",
+        "duree_s": 16.47,
+        "enregistre_le": "2026-12-28",
+        "fin_du_prompt": "t sa place. Ne touche pas au reste du rapport. Puis appelle terminer avec le titre actuel (ou le nouveau, si la demande le change) et la reformulation actuelle.",
+        "message": {
+          "parts": [
+            {
+              "tool_name": "terminer",
+              "args": {
+                "titre": "depart",
+                "reformulation": "Comparer le taux de resiliation et le revenu mensuel moyen selon le type de contrat."
+              },
+              "tool_call_id": "call_12342504455062502743",
+              "tool_kind": null,
+              "ui_visibility": null,
+              "id": null,
+              "provider_name": "google",
+              "provider_details": {
+                "thought_signature": "EqwBCqkBAVjVB3sjtRlNrUeXB6lUB5XPKLxouJLWJBs7n/k+f8ubhwKJL0UKJ9+Ko6Vp67twBWU/Lk8cEH5g03hkyGY8jn0l6KayEXHZHP6zmgZHPly3u0MnHkT8pQ/ahYsNyfOkhA6gGqQq0kqV/jFIdyCE9ASDVwMtFx3Oa0b95mnld3R6yotcbKU7SGbawO9u7jyP9zURk2JBtYj6KJNOOo+xsqCKsiPHFYKAJA=="
+              },
+              "part_kind": "tool-call"
+            }
+          ],
+          "usage": {
+            "input_tokens": 3374,
+            "cache_write_tokens": 0,
+            "cache_write_1h_tokens": 0,
+            "cache_read_tokens": 0,
+            "output_tokens": 40,
+            "output_reasoning_tokens": 0,
+            "input_audio_tokens": 0,
+            "cache_audio_read_tokens": 0,
+            "output_audio_tokens": 0,
+            "audio_seconds": 0.0,
+            "details": {
+              "text_prompt_tokens": 3374
+            },
+            "cost": null,
+            "input_text_tokens": 3374
+          },
+          "model_name": "gemini-3.6-flash",
+          "model_id": null,
+          "timestamp": "2026-12-28T02:25:45.114931Z",
+          "request_timestamp": "2026-12-28T02:25:28.641694Z",
+          "duration": "PT16.473337S",
+          "kind": "response",
+          "provider_name": "google",
+          "provider_url": "https://generativelanguage.googleapis.com/",
+          "pricing_provider": null,
+          "canonical_system": "google",
+          "provider_details": {
+            "finish_reason": "STOP",
+            "service_tier": "standard"
+          },
+          "provider_response_id": "mMgxa72nPPuN28oPrZzqsQk",
+          "finish_reason": "stop",
           "run_id": null,
           "conversation_id": null,
           "metadata": null,

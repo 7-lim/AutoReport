@@ -18,7 +18,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from agents import outils
-from agents.etat import AnalyseBesoin, Ambiguite, EtatAgent
+from agents.etat import AnalyseBesoin, Ambiguite, EtatAgent, Hypothese
 from nlu import llm
 from nlu.config import Settings
 from nlu.dictionary import DataDictionary, Mesure, normaliser
@@ -29,6 +29,8 @@ AGENT = "analyste"
 MAX_QUESTIONS = 2
 #: options proposees au plus par question
 MAX_OPTIONS = 4
+#: hypotheses (mots du besoin -> cle) gardees au plus
+MAX_HYPOTHESES = 3
 #: notions du dictionnaire detaillees dans le prompt
 MAX_NOTIONS = 8
 #: pertinence minimale d'une notion pour etre detaillee
@@ -52,8 +54,10 @@ CONSIGNES = """\
 CONSIGNES
 1. mesures : les cles des mesures que le rapport doit montrer, mesures implicites
    comprises : parler des clients eux-memes ("repartition des clients", "suivi des
-   clients") demande le nombre de clients ; une notion large (fidelite, adoption...)
-   peut demander plusieurs mesures. Rien qui ne serve pas le besoin.
+   clients", "nombre de clients") demande le nombre de clients ; mais "la fidelite /
+   le revenu / l'anciennete des clients" mesure cette notion, pas le nombre de
+   clients. Une notion large (fidelite, adoption...) peut demander plusieurs mesures.
+   Rien qui ne serve pas le besoin.
 2. axes : les champs des dimensions d'analyse ("par", "selon", "entre", "versus",
    "evolution"). Pour une dimension continue, prefere sa tranche si elle existe.
    Vide pour une vue d'ensemble sans axe.
@@ -61,8 +65,13 @@ CONSIGNES
    un "A versus B" est un axe, pas une restriction.
 4. ambiguites : seulement si deux lectures du besoin donnent des rapports differents
    ET que le dictionnaire ne tranche pas. 2 au plus, souvent aucune. Chaque option
-   est une cle ou un champ de l'INDEX ; hypothese = l'option la plus probable.
-5. hypotheses : les choix d'interpretation faits sans question, en une phrase chacun.
+   est une cle ou un champ de l'INDEX ; hypothese = l'option la plus probable. Si le
+   rapport montre deja toutes les options (toutes dans mesures ou axes), ce n'est pas
+   une ambiguite.
+5. hypotheses : 3 au plus, souvent aucune. Seulement les mots du besoin que le
+   dictionnaire ne nomme pas (ni cle, ni nom, ni synonyme) et que tu traduis par une
+   cle : terme = ces mots, tels qu'ecrits ; choix = la cle ou le champ retenu, present
+   dans mesures ou axes. Jamais de reformulation du besoin ni de supposition metier.
 6. N'utilise QUE les cles de l'INDEX. Textes en francais.
 """
 
@@ -72,6 +81,10 @@ class ResultatAnalyse:
     analyse: AnalyseBesoin
     #: cles proposees par le LLM et absentes du dictionnaire (ecartees)
     ecartees: list[str] = field(default_factory=list)
+    #: mesures du dictionnaire retirees, avec la raison
+    retirees: list[str] = field(default_factory=list)
+    #: mesures ajoutees par le code, avec la raison
+    ajoutees: list[str] = field(default_factory=list)
 
 
 # --------------------------------------------------------------------------- #
@@ -156,9 +169,38 @@ def _cle(dico: DataDictionary, terme: str, *, mesure: bool) -> str | None:
     return cle if ok else None
 
 
-def verifier_analyse(analyse: AnalyseBesoin, dico: DataDictionary) -> ResultatAnalyse:
+_RE_COLONNE = re.compile(r"'[^']+'\[([^\]]+)\]")
+#: "repartition des clients" : le nombre de clients, meme si le LLM l'oublie
+_RE_REPARTITION = re.compile(r"\b(repartition|distribution) (des |de nos |de )?clients?\b")
+_RE_COMPTAGE = re.compile(r"^\s*COUNTROWS\s*\(\s*'[^']+'\s*\)\s*$", re.IGNORECASE)
+
+
+def mesure_comptage(dico: DataDictionary) -> str | None:
+    """La mesure qui compte les lignes de la table (COUNTROWS('Table')), sinon None."""
+    return next((m.cle for m in dico.mesures if _RE_COMPTAGE.match(m.definition_dax)), None)
+
+
+def _moyenne_de_l_axe(dico: DataDictionary, cle: str, axes: list[str]) -> str | None:
+    """L'axe dont la mesure n'agrege que la colonne (moyenne de X par X : chaque
+    point vaut sa propre valeur), sinon None."""
+    mesure = dico.get_mesure(cle)
+    if mesure is None:
+        return None
+    colonnes = set(_RE_COLONNE.findall(mesure.definition_dax))
+    return next((a for a in axes if colonnes == {a}), None)
+
+
+def _cle_quelconque(dico: DataDictionary, terme: str) -> str | None:
+    return _cle(dico, terme, mesure=True) or _cle(dico, terme, mesure=False)
+
+
+def verifier_analyse(analyse: AnalyseBesoin, dico: DataDictionary,
+                     besoin: str = "") -> ResultatAnalyse:
     """Garde-fou : cles ramenees a leur forme canonique, cles inconnues ecartees,
-    2 ambiguites au plus, hypothese toujours parmi les options."""
+    2 ambiguites au plus, hypothese toujours parmi les options ; une ambiguite dont le
+    rapport montre deja toutes les options est retiree ; 3 hypotheses au plus, chacune
+    vers une cle montree, et seulement si le dictionnaire ne tranche pas deja ;
+    "repartition des clients" dans `besoin` ajoute la mesure de comptage."""
     ecartees: list[str] = []
 
     def cles(termes: list[str], *, mesure: bool) -> list[str]:
@@ -171,24 +213,53 @@ def verifier_analyse(analyse: AnalyseBesoin, dico: DataDictionary) -> ResultatAn
                 retenues.append(cle)
         return retenues
 
+    proposees = cles(analyse.mesures, mesure=True)
+    axes = cles(analyse.axes, mesure=False)
+    mesures, retirees = [], []
+    for cle in proposees:
+        axe = _moyenne_de_l_axe(dico, cle, axes)
+        if axe is None:
+            mesures.append(cle)
+        else:
+            retirees.append(f"{cle} (n'agrege que l'axe {axe})")
+    ajoutees = []
+    comptage = mesure_comptage(dico)
+    if comptage and comptage not in mesures and _RE_REPARTITION.search(normaliser(besoin)):
+        mesures.append(comptage)
+        ajoutees.append(f"{comptage} (« repartition des clients »)")
+    montrees = set(mesures) | set(axes)
     ambiguites = []
     for a in analyse.ambiguites[:MAX_QUESTIONS]:
         options = [o.strip() for o in a.options if o.strip()][:MAX_OPTIONS]
         if len(options) < 2 or not a.question.strip():
             continue
+        if all(_cle_quelconque(dico, o) in montrees for o in options):
+            continue  # le rapport montre deja chaque option : rien a choisir
         hypothese = a.hypothese.strip()
         if hypothese not in options:
             hypothese = options[0]
         ambiguites.append(Ambiguite(question=a.question.strip(), options=options,
                                     hypothese=hypothese))
+    hypotheses: list[Hypothese] = []
+    for h in analyse.hypotheses:
+        terme, choix = h.terme.strip(), _cle_quelconque(dico, h.choix)
+        if not terme or choix is None:
+            if h.choix.strip():
+                ecartees.append(h.choix.strip())
+            continue
+        if choix not in montrees or dico.resolve(terme) == choix:
+            continue  # cle absente du rapport, ou mots deja nommes par le dictionnaire
+        if any(x.terme == terme for x in hypotheses):
+            continue
+        hypotheses.append(Hypothese(terme=terme, choix=choix))
     propre = AnalyseBesoin(
-        mesures=cles(analyse.mesures, mesure=True),
-        axes=cles(analyse.axes, mesure=False),
+        mesures=mesures,
+        axes=axes,
         restrictions=[r.strip() for r in analyse.restrictions if r.strip()],
         ambiguites=ambiguites,
-        hypotheses=[h.strip() for h in analyse.hypotheses if h.strip()],
+        hypotheses=hypotheses[:MAX_HYPOTHESES],
     )
-    return ResultatAnalyse(propre, ecartees)
+    return ResultatAnalyse(propre, ecartees, retirees, ajoutees)
 
 
 def analyser(
@@ -202,7 +273,7 @@ def analyser(
     """Analyse le besoin (un appel LLM). Leve llm.AppelLLMError en cas d'echec."""
     brute = _appeler_llm(prompt_analyste(besoin, dico), settings=settings, session=session,
                          trace=trace)
-    return verifier_analyse(brute, dico)
+    return verifier_analyse(brute, dico, besoin)
 
 
 # --------------------------------------------------------------------------- #
@@ -254,21 +325,39 @@ def _ajuster(analyse: AnalyseBesoin, ambiguite: Ambiguite, choix: str, dico: Dat
         analyse.axes.append(choix)
 
 
+def texte_hypothese(h: Hypothese, dico: DataDictionary) -> str:
+    """Hypothese lisible : «fidelite» -> anciennete_moyenne (Anciennete moyenne)."""
+    return f"«{h.terme}» -> {libelle_option(h.choix, dico)}"
+
+
 def resoudre_ambiguites(
     etat: EtatAgent, dico: DataDictionary, demander: Demander | None = None
 ) -> None:
     """Pour chaque ambiguite de `etat.analyse` : question a l'utilisateur si
-    `demander` est fourni, sinon hypothese explicite. Met a jour l'etat."""
+    `demander` est fourni, sinon hypothese explicite. Sans question, un choix entre
+    mesures les montre toutes (le brouillon est relu : une mesure en trop se retire,
+    une mesure manquante fausse le rapport). Met a jour l'etat."""
     analyse = etat.analyse
     if analyse is None:
         return
-    etat.hypotheses.extend(analyse.hypotheses)
+    etat.hypotheses.extend(texte_hypothese(h, dico) for h in analyse.hypotheses)
     for a in analyse.ambiguites:
         reponse = demander(a, dico).strip() if demander is not None else ""
         if reponse:
             etat.questions_reponses.append((a.question, libelle_option(reponse, dico)))
             choix = _cle(dico, reponse, mesure=True) or _cle(dico, reponse, mesure=False) or reponse
             etat.noter(AGENT, "demander_utilisateur", f"{a.question} -> {reponse}")
+        elif demander is None and all(_cle(dico, o, mesure=True) for o in a.options):
+            toutes = [_cle(dico, o, mesure=True) for o in a.options]
+            for cle in toutes:
+                if cle not in analyse.mesures:
+                    analyse.mesures.append(cle)
+            etat.hypotheses.append(
+                f"{a.question} -> {', '.join(libelle_option(c, dico) for c in toutes)} "
+                "(sans question : toutes les mesures proposees sont montrees)"
+            )
+            etat.noter(AGENT, "hypothese", f"{a.question} -> toutes : {', '.join(toutes)}")
+            continue
         else:
             choix = a.hypothese
             prefixe = "sans reponse" if demander is not None else "sans question"
@@ -279,14 +368,23 @@ def resoudre_ambiguites(
         _ajuster(analyse, a, choix, dico)
 
 
-def texte_pour_concepteur(etat: EtatAgent) -> str:
-    """Bloc ajoute au premier message du Concepteur ("" sans analyse)."""
+def texte_pour_concepteur(etat: EtatAgent, dico: DataDictionary | None = None) -> str:
+    """Bloc ajoute au premier message du Concepteur ("" sans analyse). Avec `dico`,
+    les axes ordonnes sont signales (line_chart)."""
     analyse = etat.analyse
     if analyse is None:
         return ""
     lignes = ["ANALYSE DU BESOIN (Analyste ; cles verifiees dans le dictionnaire) :"]
     lignes.append(f"- mesures attendues : {', '.join(analyse.mesures) or '(aucune)'}")
     lignes.append(f"- axes d'analyse : {', '.join(analyse.axes) or '(aucun : vue d ensemble)'}")
+    ordonnes = [a for a in analyse.axes if dico is not None
+                and (dim := dico.get_dimension(a)) is not None and outils.est_ordonnee(dim)]
+    if ordonnes:
+        lignes.append(f"- axes ordonnes : {', '.join(ordonnes)} -> line_chart (skill choix_visuel)")
+    if len(analyse.axes) == 2:
+        premier, second = sorted(analyse.axes, key=lambda a: a not in ordonnes)
+        lignes.append(f"- deux axes : un seul visuel par mesure, axe {premier} et legende "
+                      f"{second} (pas un visuel par axe)")
     if analyse.restrictions:
         lignes.append(f"- restrictions : {'; '.join(analyse.restrictions)}")
     for q, r in etat.questions_reponses:

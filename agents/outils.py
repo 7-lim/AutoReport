@@ -28,6 +28,12 @@ _OPERATEURS = [o.value for o in Operateur]
 # --------------------------------------------------------------------------- #
 # Lecture du dictionnaire
 # --------------------------------------------------------------------------- #
+def est_ordonnee(d: Dimension) -> bool:
+    """Dimension a ordre naturel : tranches listees dans l'ordre, ou entier discret
+    (nombre de services) ; axe de line_chart (skill choix_visuel)."""
+    return bool(d.ordre) or d.type == "numerique_discret"
+
+
 def index_compact(dico: DataDictionary) -> str:
     """Liste des cles et libelles du dictionnaire, pour les instructions de l'agent.
 
@@ -38,7 +44,7 @@ def index_compact(dico: DataDictionary) -> str:
     lignes += [f"- {m.cle} : {m.nom}" for m in dico.mesures]
     lignes.append("DIMENSIONS (champ : libelle)")
     for d in dico.dimensions:
-        ordre = " [ordonnee]" if d.ordre else ""
+        ordre = " [ordonnee]" if est_ordonnee(d) else ""
         lignes.append(f"- {d.champ} : {d.libelle}{ordre}")
     return "\n".join(lignes)
 
@@ -85,7 +91,7 @@ def fiche_concept(concept: Mesure | Dimension) -> dict:
     }
     if concept.valeurs:
         fiche["valeurs"] = [v.libelle for v in concept.valeurs]
-    if concept.ordre:
+    if est_ordonnee(concept):
         fiche["ordonnee"] = True
     return fiche
 
