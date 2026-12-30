@@ -31,6 +31,8 @@ MARQUE = "LANGUE DU RAPPORT"
 def _besoins_fixtures() -> list[str]:
     besoins = []
     for chemin in sorted(FIXTURES_DIR.rglob("*.json")):
+        if "telco_en" in chemin.parts:
+            continue
         try:
             donnees = json.loads(chemin.read_text("utf-8"))
         except (ValueError, UnicodeDecodeError):
@@ -66,6 +68,12 @@ def test_tous_les_besoins_de_test_sont_lus_en_francais():
     besoins = _besoins_fixtures()
     assert len(besoins) >= 18
     assert [b for b in besoins if detecter_langue(b) != FRANCAIS] == []
+
+
+def test_besoins_telco_en_lus_en_anglais():
+    besoins = [json.loads(c.read_text("utf-8"))["description_metier"]
+               for c in sorted((FIXTURES_DIR / "telco_en").glob("[0-9]*.json"))]
+    assert len(besoins) == 5 and all(detecter_langue(b) == ANGLAIS for b in besoins)
 
 
 def test_consigne_vide_en_francais_et_nommee_sinon():

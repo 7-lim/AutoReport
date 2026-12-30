@@ -1,0 +1,27 @@
+{
+  "id": 2,
+  "nom": "churn_selon_anciennete",
+  "description_metier": "How the churn rate changes with customer tenure.",
+  "spec_attendu": {
+    "titre_rapport": "Evolution du taux de resiliation selon l'anciennete",
+    "reformulation": "Suivre le taux de resiliation en fonction de l'anciennete des clients, par tranches.",
+    "kpis": [
+      "taux_resiliation"
+    ],
+    "dimensions": [
+      "tranche_anciennete"
+    ],
+    "filtres": [],
+    "visualisations": [
+      {
+        "type": "line_chart",
+        "titre": "Taux de resiliation par tranche d'anciennete",
+        "mesures": [
+          "taux_resiliation"
+        ],
+        "axe": "tranche_anciennete",
+        "legende": null
+      }
+    ]
+  }
+}

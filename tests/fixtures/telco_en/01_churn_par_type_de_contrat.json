@@ -1,0 +1,37 @@
+{
+  "id": 1,
+  "nom": "churn_par_type_de_contrat",
+  "description_metier": "Churn rate by contract type, with the related average monthly revenue.",
+  "spec_attendu": {
+    "titre_rapport": "Resiliation et revenu par type de contrat",
+    "reformulation": "Comparer le taux de resiliation et le revenu mensuel moyen selon le type de contrat.",
+    "kpis": [
+      "taux_resiliation",
+      "arpu"
+    ],
+    "dimensions": [
+      "contrat"
+    ],
+    "filtres": [],
+    "visualisations": [
+      {
+        "type": "bar_chart",
+        "titre": "Taux de resiliation par type de contrat",
+        "mesures": [
+          "taux_resiliation"
+        ],
+        "axe": "contrat",
+        "legende": null
+      },
+      {
+        "type": "bar_chart",
+        "titre": "Revenu mensuel moyen par type de contrat",
+        "mesures": [
+          "arpu"
+        ],
+        "axe": "contrat",
+        "legende": null
+      }
+    ]
+  }
+}
