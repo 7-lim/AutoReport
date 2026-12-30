@@ -2,75 +2,78 @@
 
 [![tests](https://github.com/7-lim/AutoReport/actions/workflows/tests.yml/badge.svg)](https://github.com/7-lim/AutoReport/actions/workflows/tests.yml)
 
-Un **système multi-agents** qui transforme un **besoin métier écrit en langage naturel** en un
-**rapport Power BI** prêt à ouvrir dans Power BI Desktop (format PBIR). Des agents IA
-analysent le besoin, construisent le rapport par outils, le vérifient et le corrigent
-eux-mêmes, en s'appuyant sur le **modèle sémantique Power BI** comme source de vérité.
-L'équipe Power BI garde la main : elle relit le rapport et le publie.
+A **multi-agent system** that turns a **business need written in natural language** into a
+**Power BI report** ready to open in Power BI Desktop (PBIR format). AI agents analyze
+the need, build the report through tools, check it and fix it themselves, using the
+**Power BI semantic model** as the source of truth. The Power BI team stays in control:
+it reviews the report and publishes it.
 
-Cadrage : [docs/cadrage.md](docs/cadrage.md). Flux, dossiers et rôle des fichiers :
-[docs/architecture.md](docs/architecture.md). Chiffres d'évaluation :
-[docs/evaluation.md](docs/evaluation.md). Déroulé de démonstration :
+More detail (in French): scope in [docs/cadrage.md](docs/cadrage.md), flow, folders and
+files in [docs/architecture.md](docs/architecture.md), evaluation figures in
+[docs/evaluation.md](docs/evaluation.md), demo walkthrough in
 [docs/demo_script.md](docs/demo_script.md).
 
-## Comment ça marche
+> The code base, CLI options and generated reports are in French: identifiers such as
+> `concepteur` (Designer), `critique` (Critic) or `--modele-semantique` are kept as is.
 
-Des agents spécialisés se partagent le travail. Le LLM ne fait que choisir des outils
-et remplir des champs ; le JSON PBIR est toujours écrit par le code Python, et seuls
-les champs du modèle Power BI (lu directement, ou décrit par un dictionnaire de données)
-sont acceptés.
+## How it works
+
+Specialized agents share the work. The LLM only picks tools and fills fields; the PBIR
+JSON is always written by Python code, and only fields that exist in the Power BI model
+(read directly, or described by a data dictionary) are accepted.
 
 ```mermaid
 flowchart LR
-    B["Besoin métier<br/>(langage naturel)"] --> A["Analyste<br/>mesures, axes, hypothèses"]
-    A --> C["Concepteur<br/>construit la spec par outils"]
-    C --> K["Critique<br/>contrôles déterministes<br/>puis une revue LLM"]
-    K -->|"correctifs (3 boucles au plus)"| C
-    K -->|ok| G["Générateur Python<br/>+ skills"]
-    G --> R["Nom.Report/ (PBIR)<br/>+ Nom.trace.md"]
-    K -.->|"puis, option --mesures"| M["Agent des mesures<br/>DAX à relire"]
-    M -.-> D[("Power BI Desktop<br/>MCP, lecture seule")]
+    B["Business need<br/>(natural language)"] --> A["Analyst<br/>measures, axes, assumptions"]
+    A --> C["Designer<br/>builds the spec with tools"]
+    C --> K["Critic<br/>deterministic checks<br/>then one LLM review"]
+    K -->|"fixes (3 loops max)"| C
+    K -->|ok| G["Python generator<br/>+ skills"]
+    G --> R["Name.Report/ (PBIR)<br/>+ Name.trace.md"]
+    K -.->|"then, option --mesures"| M["Measure agent<br/>DAX to review"]
+    M -.-> D[("Power BI Desktop<br/>MCP, read-only")]
 ```
 
-Déroulé d'une exécution (l'orchestrateur tient l'état partagé, le budget d'appels
-`AUTOREPORT_MAX_APPELS` et les conditions d'arrêt) :
+One run, step by step (the orchestrator holds the shared state, the call budget
+`AUTOREPORT_MAX_APPELS` and the stop conditions):
 
 ```mermaid
 sequenceDiagram
-    actor U as Utilisateur
-    participant O as Orchestrateur
-    participant A as Analyste
-    participant C as Concepteur
-    participant K as Critique
-    participant L as LLM (Groq, secours Gemini)
-    participant G as Générateur
+    actor U as User
+    participant O as Orchestrator
+    participant A as Analyst
+    participant C as Designer
+    participant K as Critic
+    participant L as LLM (Groq, Gemini fallback)
+    participant G as Generator
 
-    U->>O: besoin en langage naturel
-    O->>A: analyser le besoin
-    A->>L: 1 appel, sortie structurée
-    L-->>A: mesures, axes, ambiguïtés
-    A-->>O: analyse + hypothèses (ou questions à l'utilisateur)
-    loop 3 boucles au plus
-        O->>C: construire, ou corriger, la spec
-        C->>L: appels d'outils
+    U->>O: need in natural language
+    O->>A: analyze the need
+    A->>L: 1 call, structured output
+    L-->>A: measures, axes, ambiguities
+    A-->>O: analysis + assumptions (or questions to the user)
+    loop 3 loops max
+        O->>C: build, or fix, the spec
+        C->>L: tool calls
         L-->>C: ajouter_visuel, ajouter_filtre, terminer...
-        C-->>O: spec du rapport
-        O->>K: critiquer la spec
-        K->>G: génération d'essai + schémas PBIR
-        G-->>K: ok, ou erreurs
-        opt contrôles ok, revue pas encore faite
-            K->>L: revue LLM (une seule fois)
-            L-->>K: remarques retenues
+        C-->>O: report spec
+        O->>K: review the spec
+        K->>G: trial generation + PBIR schemas
+        G-->>K: ok, or errors
+        opt checks ok, review not done yet
+            K->>L: LLM review (once)
+            L-->>K: accepted remarks
         end
-        K-->>O: ok, ou correctifs concrets
+        K-->>O: ok, or concrete fixes
     end
-    O->>G: générer le rapport final
-    G-->>U: Nom.Report/ + Nom.trace.md
+    O->>G: generate the final report
+    G-->>U: Name.Report/ + Name.trace.md
 ```
 
-Extrait réel de la section « Étapes de l'agent » d'une trace (besoin : « Quelle part de
-nos clients est en contrat mensuel, selon le mode de paiement ? », avec `--mesures` et
-validation sur Power BI Desktop) :
+Real excerpt from the "Étapes de l'agent" (agent steps) section of a trace. Need: "Quelle
+part de nos clients est en contrat mensuel, selon le mode de paiement ?" (what share of
+our customers is on a monthly contract, by payment method), with `--mesures` and
+validation on Power BI Desktop:
 
 ```text
 2. analyste · analyser_besoin → mesures : nb_clients ; axes : mode_paiement, contrat ; 0 ambiguite(s)
@@ -88,27 +91,30 @@ validation sur Power BI Desktop) :
 15. mesures · valider_dax → 1 mesure(s) validee(s) sur le modele, 0 en erreur
 ```
 
-Et la mesure proposée, à relire avant de la créer dans le modèle
-(`Nom.mesures_proposees.md`) :
+And the proposed measure, to review before creating it in the model
+(`Name.mesures_proposees.md`):
 
 ```dax
 Part des clients en contrat mensuel =
 DIVIDE(CALCULATE(COUNTROWS('Clients'), 'Clients'[contrat] = "Mensuel"), [Nombre de clients])
 ```
 
-## Fonctionnalités
+## Features
 
-| Fonctionnalité | Résultat |
+| Feature | Result |
 | --- | --- |
-| Agents Analyste, Concepteur, Critique (`agents/`, mode par défaut) | 10 besoins Telco : 10/10 valides, pertinence 0,93 / 1,00 / 1,00 (contre 0,78 / 0,90 / 0,60 en un seul appel) |
-| Modèle Power BI lu directement (`--modele-semantique`) | 8 besoins sur 3 tables : 8/8, 0,92 / 1,00 / 1,00 |
-| Dictionnaire de données JSON (`--dictionnaire`), en alternative | 8 besoins sur 3 tables : 8/8, 1,00 / 1,00 / 1,00 |
-| Modification d'un rapport existant (`--modifier`) | 6/6 demandes appliquées, le reste intact |
-| Agent des mesures : DAX proposé pour les KPI absents (`--mesures`) | 7/8, validé sur Power BI Desktop (MCP, lecture seule) |
-| 9 types de visuels, filtres et plusieurs pages (`skills/`) | conformes aux schémas PBIR Microsoft |
-| Plusieurs fournisseurs LLM avec repli : Groq, puis Gemini (`nlu/llm.py`) | budget de 10 appels par rapport |
-| Interface web locale (`python -m interface`) | générer, modifier, évaluer sans ligne de commande |
-| Tests et vérification (`pytest`, `scripts/verifier.py`) | 627 tests sans réseau, à chaque push (GitHub Actions) |
+| Analyst, Designer and Critic agents (`agents/`, default mode) | 10 Telco needs: 10/10 valid, relevance 0.93 / 1.00 / 1.00 (vs 0.78 / 0.90 / 0.60 with a single call) |
+| Power BI model read directly (`--modele-semantique`) | 8 needs on 3 tables: 8/8, 0.92 / 1.00 / 1.00 |
+| JSON data dictionary (`--dictionnaire`), as an alternative | 8 needs on 3 tables: 8/8, 1.00 / 1.00 / 1.00 |
+| Editing an existing report (`--modifier`) | 6/6 requests applied, the rest untouched |
+| Measure agent: DAX proposed for missing KPIs (`--mesures`) | 7/8, validated on Power BI Desktop (MCP, read-only) |
+| 9 visual types, filters and multiple pages (`skills/`) | valid against the Microsoft PBIR schemas |
+| Several LLM providers with fallback: Groq, then Gemini (`nlu/llm.py`) | budget of 10 calls per report |
+| Local web interface (`python -m interface`) | generate, edit, evaluate without the command line |
+| Tests and checks (`pytest`, `scripts/verifier.py`) | 627 tests without network, on every push (GitHub Actions) |
+
+Relevance is the overlap (Jaccard index) between what the agents choose and a reference
+answer written by hand, for KPIs / dimensions / visuals.
 
 ## Installation
 
@@ -116,193 +122,190 @@ DIVIDE(CALCULATE(COUNTROWS('Clients'), 'Clients'[contrat] = "Mensuel"), [Nombre 
 python -m venv .venv
 .venv\Scripts\Activate.ps1        # Windows PowerShell
 pip install -r requirements.txt
-copy .env.example .env            # puis coller GROQ_API_KEY (et GEMINI_API_KEY en secours)
-python scripts/franciser_dataset.py   # génère data/telco_churn_fr.csv
+copy .env.example .env            # then paste GROQ_API_KEY (and GEMINI_API_KEY as fallback)
+python scripts/franciser_dataset.py   # builds data/telco_churn_fr.csv
 ```
 
-Clés (paliers gratuits) : Groq https://console.groq.com/keys, Gemini
-https://aistudio.google.com/apikey. Modèle principal et secours : `AUTOREPORT_MODELE`,
-`AUTOREPORT_MODELES_SECOURS` (voir `.env.example`). Quand un modèle est hors quota,
-saturé ou trop lent (90 s), le suivant prend le relais ; la trace indique quel
-fournisseur et quel modèle ont répondu.
+Keys (free tiers): Groq https://console.groq.com/keys, Gemini
+https://aistudio.google.com/apikey. Main and fallback models: `AUTOREPORT_MODELE`,
+`AUTOREPORT_MODELES_SECOURS` (see `.env.example`). When a model is out of quota,
+overloaded or too slow (90 s), the next one takes over; the trace shows which provider
+and model answered.
 
-## Utilisation
+## Usage
 
-### Interface web (sans commande)
+### Web interface (no commands)
 
 ```bash
-python -m interface        # ouvre http://localhost:8501 dans le navigateur
+python -m interface        # opens http://localhost:8501 in the browser
 ```
 
-| Page | Ce qu'elle fait |
+| Page | What it does |
 | --- | --- |
-| Nouveau rapport | Choisir une source (un modèle `.SemanticModel` du projet, ou un dictionnaire : Telco, TelecomChurn, construit), écrire le besoin ou cliquer un exemple, générer. Les questions de l'Analyste s'affichent en boutons, les étapes de l'agent au fil de l'eau ; ensuite la trace, la spec, les mesures proposées et le `.Report` en zip. |
-| Modifier un rapport | Choisir un rapport de `out/`, écrire la modification ; l'ancienne version est gardée en `.Report.bak`. |
-| Évaluation | Rejouer les évaluations (aucun appel) et voir les scores par besoin face aux références. |
-| Dictionnaire | Déposer des CSV (et/ou un dossier `.SemanticModel`) pour construire un dictionnaire, réutilisable aussitôt. |
+| Nouveau rapport (new report) | Pick a source (a `.SemanticModel` of the project, or a dictionary: Telco, TelecomChurn, built), type the need or click an example, generate. The Analyst's questions show up as buttons and the agent steps appear live; then the trace, the spec, the proposed measures and the `.Report` as a zip. |
+| Modifier un rapport (edit) | Pick a report in `out/`, type the change; the previous version is kept as `.Report.bak`. |
+| Évaluation | Replay the evaluations (no calls) and see the scores per need against the references. |
+| Dictionnaire | Upload CSV files (and/or a `.SemanticModel` folder) to build a dictionary, usable right away. |
 
-La page appelle les mêmes fonctions que la ligne de commande (mêmes agents, même
-budget, mêmes contrôles) ; elle n'écoute que sur `localhost` et n'affiche jamais les
-clés, seulement leur présence. Les rapports produits vont dans `out/interface/`.
+The page calls the same functions as the command line (same agents, same budget, same
+checks). It only listens on `localhost` and never shows the keys, only whether they are set.
+Reports go to `out/interface/`.
 
-### Ligne de commande
+### Command line
 
 ```bash
-# Appel LLM sur une fixture (clé GROQ_API_KEY ou GEMINI_API_KEY requise) :
+# LLM call on a test need (GROQ_API_KEY or GEMINI_API_KEY required):
 python -m nlu --fixture 1
 
-# Appel réel sur un besoin libre :
+# Real call on a free need:
 python -m nlu "Taux de résiliation par type de contrat, avec le revenu mensuel moyen."
 
-# Réconciliation avec les vrais noms de colonnes du modèle ouvert :
+# Matching against the real column names of the open model:
 python -m nlu --fixture 1 --champs-modele data/telco_churn_fr.csv
 python -m nlu --fixture 1 --champs-modele "type_contrat,churn_rate,arpu_mensuel"
 ```
 
-Sortie : trace lisible (KPIs / dimensions / filtres / visuels), spec JSON,
-réconciliation éventuelle, rapport de validation.
+Output: readable trace (KPIs / dimensions / filters / visuals), JSON spec, optional
+matching, validation report.
 
-### Tout vérifier en une commande
+### Check everything in one command
 
 ```bash
-python scripts/verifier.py                   # étapes gratuites : aucun appel LLM (~4 min)
-python scripts/verifier.py --live 2          # + 2 besoins de bout en bout, vrais appels (~10)
-python scripts/verifier.py --desktop teleco  # + DAX des mesures validé sur Power BI Desktop
+python scripts/verifier.py                   # free stages: no LLM call (~4 min)
+python scripts/verifier.py --live 2          # + 2 needs end to end, real calls (~10)
+python scripts/verifier.py --desktop teleco  # + measure DAX validated on Power BI Desktop
 ```
 
-Du contrôle le moins cher au plus cher :
+From the cheapest check to the most expensive:
 
-| Étape | Ce qui est vérifié | Coût |
+| Stage | What is checked | Cost |
 | --- | --- | --- |
-| 1 | Suite `pytest` (LLM simulé) | 0 appel |
-| 2 | Schémas PBIR Microsoft sur les fixtures (`-m pbir_schema`) | 0 appel (schémas téléchargés une fois) |
-| 3 | Rejeu de toutes les évaluations (pipeline, correction, agent, agent TelecomChurn au dictionnaire et au modèle lu directement, modification, mesures), chacune comparée à son score de référence : une baisse est un échec | 0 appel |
-| 4 | `--live N` : N besoins en mode agent avec de vrais appels (spec, binding, schémas) | ~5 appels par besoin |
-| 5 | `--desktop NOM` : mesures rejouées validées sur le modèle ouvert (`Validate` seulement) | 0 appel LLM |
+| 1 | `pytest` suite (LLM simulated) | 0 calls |
+| 2 | Microsoft PBIR schemas on the test needs (`-m pbir_schema`) | 0 calls (schemas downloaded once) |
+| 3 | Replay of every evaluation (pipeline, correction, agent, agent on TelecomChurn with the dictionary and with the model read directly, edit, measures), each compared with its reference score: any drop is a failure | 0 calls |
+| 4 | `--live N`: N needs in agent mode with real calls (spec, binding, schemas) | ~5 calls per need |
+| 5 | `--desktop NAME`: replayed measures validated on the open model (`Validate` only) | 0 LLM calls |
 
-Les étapes 4 et 5 ne tournent que si les étapes gratuites passent. Compte rendu dans
-`out/verification_<date>.md`, code retour 0 si tout passe.
+Stages 4 and 5 only run if the free stages pass. Report in
+`out/verification_<date>.md`, exit code 0 if everything passes.
 
-### Générer le rapport PBIR
+### Generate a PBIR report
 
 ```bash
 python -m generator --fixture 1 --sortie out/
 python -m generator "Taux de résiliation par type de contrat" --sortie out/ --nom "Churn contrat"
-python -m generator --fixture 1 --sortie out/ --mode pipeline   # une seule extraction, un appel
+python -m generator --fixture 1 --sortie out/ --mode pipeline   # a single extraction, one call
 ```
 
-Le mode agent (décrit plus bas) est le défaut : 4 à 10 appels LLM par rapport, pour une
-meilleure pertinence sur les 10 besoins de test (0,93 / 1,00 / 1,00 contre 0,78 / 0,90 /
-0,60 en pipeline, `docs/evaluation.md`). `--mode pipeline` fait une seule
-extraction (un appel), utile quand le quota du jour est presque épuisé.
+Agent mode (described below) is the default: 4 to 10 LLM calls per report, for better
+relevance on the 10 test needs (0.93 / 1.00 / 1.00 vs 0.78 / 0.90 / 0.60 in pipeline
+mode, `docs/evaluation.md`). `--mode pipeline` makes a single extraction (one call),
+useful when the daily quota is almost used up.
 
-Produit `out/<Nom>.Report/` (couche rapport PBIR) + `out/<Nom>.trace.md`. Placer ce
-dossier à côté de `<modèle>.SemanticModel/`, puis ouvrir
-`out/<Nom>.Report/definition.pbir` dans Power BI Desktop.
+Produces `out/<Name>.Report/` (PBIR report layer) + `out/<Name>.trace.md`. Put this folder
+next to `<model>.SemanticModel/`, then open `out/<Name>.Report/definition.pbir` in
+Power BI Desktop.
 
-Boucle d'auto-correction du mode pipeline (désactivée par défaut ; `--corriger` choisit le pipeline si `--mode` est omis) : si la spec cite une clé absente du
-dictionnaire, ou une dimension absente du modèle (`--champs-modele`), le LLM reçoit la
-spec refusée, chaque problème et les clés valides les plus proches, puis la corrige
-(3 tours au plus, extraction comprise, dans le budget `AUTOREPORT_MAX_APPELS`). La
-trace gagne les sections « Boucle de correction » et « Budget ».
+Self-correction loop of pipeline mode (off by default; `--corriger` selects the pipeline
+when `--mode` is omitted): if the spec uses a key missing from the dictionary, or a
+dimension missing from the model (`--champs-modele`), the LLM gets the rejected spec,
+each problem and the closest valid keys, then fixes it (3 rounds max, extraction
+included, within the `AUTOREPORT_MAX_APPELS` budget). The trace gets the "Boucle de
+correction" and "Budget" sections.
 
 ```bash
 python -m generator --fixture 1 --sortie out/ --corriger --champs-modele data/telco_churn_fr.csv
 python -m nlu --fixture 1 --corriger --max-tours 2
 ```
 
-Mode agent (le défaut ; le pipeline reste disponible avec `--mode pipeline`) : un agent Concepteur construit la
-spec par outils (index compact du dictionnaire, `rechercher_dictionnaire`,
-`charger_skill`, `ajouter_visuel`, `ajouter_filtre`…), puis un Critique fait les contrôles
-déterministes (`valider_spec`, règles de conception, binding, génération d'essai,
-schémas PBIR) et lui renvoie des correctifs concrets, 3 boucles au plus, dans le budget
-`AUTOREPORT_MAX_APPELS`. Le LLM n'écrit jamais de JSON PBIR. La trace gagne les sections
-« Étapes de l'agent », « Boucles de correction » et « Budget ».
+Agent mode (the default; the pipeline stays available with `--mode pipeline`): a
+Designer agent builds the spec with tools (compact dictionary index,
+`rechercher_dictionnaire`, `charger_skill`, `ajouter_visuel`, `ajouter_filtre`…), then a
+Critic runs the deterministic checks (`valider_spec`, design rules, binding, trial
+generation, PBIR schemas) and sends concrete fixes back, 3 loops max, within the
+`AUTOREPORT_MAX_APPELS` budget. The LLM never writes PBIR JSON. The trace gets the
+"Étapes de l'agent", "Boucles de correction" and "Budget" sections.
 
 ```bash
 python -m generator --fixture 1 --sortie out/ --sans-questions
 python -m generator "Taux de resiliation par type de contrat" --sortie out/ --sans-schemas-pbir
 ```
 
-### Lire le modèle Power BI directement (sans dictionnaire)
+### Read the Power BI model directly (no dictionary)
 
 ```bash
 python -m generator "Taux de résiliation par opérateur" --sortie out/ \
     --modele-semantique demo-autoReport2/TelecomChurn.SemanticModel
-# facultatif : les CSV source, profilés localement, pour les types et les valeurs
-python -m generator "..." --sortie out/ --modele-semantique <Nom>.SemanticModel \
+# optional: the source CSV files, profiled locally, for types and values
+python -m generator "..." --sortie out/ --modele-semantique <Name>.SemanticModel \
     --csv clients=data/telecom_clients.csv --csv operateurs=data/telecom_operateurs.csv
 ```
 
-Le dossier `<Nom>.SemanticModel` (TMDL) devient la source de vérité, sans fichier JSON à
-tenir à jour : tables, colonnes et types, mesures (nom réel, DAX, format), relations,
-et ce que l'équipe a écrit dans le modèle : descriptions (`///`) et synonymes Q&A. Aucun
-appel LLM, aucune donnée lue : seule la structure du modèle. Les objets masqués et les
-tables de dates automatiques sont ignorés ; le nom du modèle et les champs du binding
-viennent du modèle. Les valeurs des colonnes (ex. « Mensuel » pour un filtre) ne sont
-pas dans le modèle : `--csv` les ajoute. Pour de meilleurs résultats sur des besoins
-vagues, décrire mesures et colonnes et ajouter des synonymes dans Power BI.
-Le dictionnaire JSON (`--dictionnaire`) reste possible. L'interface web propose les
-dossiers `.SemanticModel` du projet comme sources.
+The `<Name>.SemanticModel` folder (TMDL) becomes the source of truth, with no JSON file to
+maintain: tables, columns and types, measures (real name, DAX, format), relationships,
+and what the team wrote in the model: descriptions (`///`) and Q&A synonyms. No LLM
+call and no data read: only the model structure. Hidden objects and automatic date tables
+are skipped; the model name and the binding fields come from the model. Column values
+(e.g. "Mensuel" for a filter) are not in the model: `--csv` adds them. For better results
+on vague needs, describe measures and columns and add synonyms in Power BI. The JSON
+dictionary (`--dictionnaire`) is still available. The web interface offers the project's
+`.SemanticModel` folders as sources.
 
-### Modifier un rapport généré
+### Edit a generated report
 
-`--modifier` relit un dossier `<Nom>.Report/` en spec (`generator/lecture.py`), fait
-appliquer la demande par les agents (Concepteur + Critique, sans Analyste ni revue
-LLM : 2 à 4 appels), puis régénère le rapport dans le même dossier. L'ancienne version
-est copiée dans `<Nom>.Report.bak/` et la trace commence par une section
-« Modifications » (visuels modifiés, ajoutés ou retirés, filtres). Le Critique ne
-renvoie que les problèmes nouveaux : le reste du rapport n'est pas retouché.
+`--modifier` reads a `<Name>.Report/` folder back into a spec (`generator/lecture.py`),
+lets the agents apply the request (Designer + Critic, without the Analyst or the LLM
+review: 2 to 4 calls), then regenerates the report in the same folder. The previous
+version is copied to `<Name>.Report.bak/` and the trace starts with a "Modifications"
+section (visuals changed, added or removed, filters). The Critic only reports new
+problems: the rest of the report is left alone.
 
 ```bash
 python -m generator --modifier out/churn_contrat.Report "transforme le bar chart en line chart"
 python -m generator --modifier out/churn_contrat.Report "limite le rapport aux clients seniors" --champs-modele data/telco_churn_fr.csv
 ```
 
-Ce que la relecture ne comprend pas (visuel d'un type non géré, champ absent du
-dictionnaire, filtre manuel de l'ancienne trace) arrête la commande, car la
-régénération le perdrait ; `--forcer` continue sans ces éléments et les liste dans la
-trace. Les positions des visuels sont recalculées par `mise_en_page`.
+Anything the reader does not understand (an unsupported visual type, a field missing
+from the dictionary, a manual filter from the old trace) stops the command, because
+regenerating would lose it; `--forcer` goes on without those items and lists them in the
+trace. Visual positions are recomputed by `mise_en_page`.
 
-### Proposer les mesures manquantes
+### Propose missing measures
 
-Quand le besoin demande un KPI que le dictionnaire n'a pas (« part des contrats
-mensuels », « taux d'adoption de la fibre »), `--mesures` fait écrire son DAX par
-l'agent des mesures, après le rapport. Les propositions vont dans
-`<Nom>.mesures_proposees.md`, à relire par l'équipe Power BI : elles ne sont jamais
-utilisées par le rapport ni créées dans le modèle. Chaque proposition passe d'abord des
-contrôles gratuits (colonnes et mesures du dictionnaire, valeurs stockées, `DIVIDE`
-pour un taux, pas d'axe d'analyse déguisé en mesure, pas de doublon d'une mesure
-existante) ; une erreur déclenche une correction. Budget à part :
-`AUTOREPORT_MAX_APPELS_MESURES` (3 par défaut, en général 1 appel).
+When the need asks for a KPI the model does not have ("part des contrats mensuels",
+"taux d'adoption de la fibre"), `--mesures` has the measure agent write its DAX, after
+the report. Proposals go to `<Name>.mesures_proposees.md`, for the Power BI team to
+review: they are never used by the report nor created in the model. Each proposal first
+goes through free checks (dictionary columns and measures, stored values, `DIVIDE` for a
+rate, no analysis axis disguised as a measure, no duplicate of an existing measure); an
+error triggers a fix. Separate budget: `AUTOREPORT_MAX_APPELS_MESURES` (3 by default,
+usually 1 call).
 
-Avec un modèle à plusieurs tables (dictionnaire v3, `--dictionnaire`), l'agent voit les
-colonnes de chaque table et les relations, qualifie chaque colonne par sa propre table
-(`'usage'[data_used]`) et indique la table où créer la mesure ; les contrôles refusent
-une colonne citée avec la mauvaise table et indiquent la bonne. Un modèle à une table
-garde exactement le même prompt.
+With a multi-table model, the agent sees each table's columns and the relationships,
+qualifies each column with its own table (`'usage'[data_used]`) and says which table the
+measure belongs to; the checks reject a column cited with the wrong table and give the
+right one. A single-table model keeps exactly the same prompt.
 
 ```bash
 python -m generator "Part des contrats mensuels selon le mode de paiement" --sortie out/ --mesures
 python -m generator --fixture 1 --sortie out/ --mesures --modele-desktop telco
 ```
 
-`--modele-desktop <nom du fichier ouvert>` (ou `auto`) valide en plus le DAX sur le
-modèle ouvert dans Power BI Desktop, par le serveur MCP Power BI Modeling de Microsoft
-(`@microsoft/powerbi-modeling-mcp`, Node.js requis, Windows) :
+`--modele-desktop <name of the open file>` (or `auto`) also validates the DAX on the model
+open in Power BI Desktop, through Microsoft's Power BI Modeling MCP server
+(`@microsoft/powerbi-modeling-mcp`, Node.js required, Windows):
 
-- le serveur tourne toujours en `--readonly` ; Python n'appelle que trois opérations
-  (lister les instances locales, s'y connecter, valider une requête) et le LLM ne voit
-  pas ses outils ;
-- l'opération `Validate` analyse la requête sans l'exécuter : aucune donnée ne revient,
-  seul le message d'erreur est renvoyé au LLM pour correction ;
-- la licence du serveur (https://go.microsoft.com/fwlink/?LinkId=2381247) est à lire et
-  à accepter **vous-même** (`PBI_MODELING_MCP_ACCEPT_EULA=true` dans `.env`) ;
-  AutoReport ne l'accepte jamais à votre place. Sans elle, sans Node.js ou sans Desktop
-  ouvert, les propositions sont simplement marquées « non validée sur le modèle ».
+- the server always runs with `--readonly`; Python calls only three operations (list the
+  local instances, connect, validate a query) and the LLM never sees its tools;
+- the `Validate` operation parses the query without running it: no data comes back, only
+  the error message is sent to the LLM for a fix;
+- the server licence (https://go.microsoft.com/fwlink/?LinkId=2381247) must be read and
+  accepted **by you** (`PBI_MODELING_MCP_ACCEPT_EULA=true` in `.env`); AutoReport never
+  accepts it for you. Without it, without Node.js or without Desktop open, proposals are
+  simply marked "non validée sur le modèle" (not validated on the model).
 
-Pour un modèle différent, fournir son dossier `.SemanticModel` (voir plus haut), ou son
-dictionnaire et son nom PBIP :
+For another model, give its `.SemanticModel` folder (see above), or its dictionary and
+PBIP name:
 
 ```powershell
 python -m generator `
@@ -313,13 +316,13 @@ python -m generator `
   --modele TelecomChurn
 ```
 
-Le texte métier doit correspondre aux concepts présents dans le modèle utilisé. Les
-10 besoins de test (`--fixture N`) visent le modèle Telco, pas TelecomChurn.
+The need must match concepts that exist in the model used. The 10 test needs
+(`--fixture N`) target the Telco model, not TelecomChurn.
 
-### Construire un dictionnaire depuis un modèle ou des CSV
+### Build a dictionary from a model or CSV files
 
-Le constructeur lit un modèle sémantique TMDL, ses CSV de profilage facultatifs,
-ou un jeu de CSV sans modèle. Il produit un brouillon JSON et un rapport de contrôle :
+The builder reads a TMDL semantic model, optional profiling CSV files, or a set of CSV
+files without a model. It produces a JSON draft and a quality report:
 
 ```bash
 python -m dictionary_builder --modele demo-autoReport/Teleco.SemanticModel `
@@ -336,94 +339,87 @@ python -m dictionary_builder --csv clients=data/clients.csv `
   --sortie out/ --nom clients --langue-donnees en
 ```
 
-Les fichiers `*_dictionary.draft.json` et `*_dictionary.rapport.md` sont destinés
-à une relecture humaine avant utilisation dans le pipeline NLU.
+The `*_dictionary.draft.json` and `*_dictionary.rapport.md` files are meant for human
+review before use.
 
-### Evaluer la qualité du dictionnaire généré
+### Score a generated dictionary
 
-Le scoreur compare un dictionnaire généré à un dictionnaire de référence (par défaut
-`data_dictionary/telco_dictionary.json`) et mesure la couverture des dimensions,
-des mesures et des tables :
+The scorer compares a generated dictionary with a reference one (by default
+`data_dictionary/telco_dictionary.json`) and measures the coverage of dimensions,
+measures and tables:
 
 ```bash
 python scripts/score_dictionnaire.py --draft out/telco_dictionary.draft.json
 python scripts/score_dictionnaire.py --draft out/telco_dictionary.draft.json --reference data_dictionary/telco_dictionary.json --json
 ```
 
-Le script retourne un score global entre 0 et 1 et signale les concepts manquants
-ou en trop. Il sert de garde-fou avant de passer à l'étape suivante du pipeline.
+It returns an overall score between 0 and 1 and lists missing or extra concepts.
 
-Vérifier la conformité aux schémas Microsoft (optionnel, réseau + `jsonschema`) :
+Check compliance with the Microsoft schemas (optional, network + `jsonschema`):
 
 ```bash
-python scripts/valider_pbir.py out/<Nom>.Report
+python scripts/valider_pbir.py out/<Name>.Report
 ```
 
 ## Tests
 
 ```bash
-pytest                 # suite de tests (LLM simulé, aucun appel réseau)
-pytest -m live tests/test_llm_live.py   # 1 appel réel par fournisseur + 1 extraction Groq
-pytest -m live         # + score de pertinence sur 10 vrais appels (clés requises)
-python scripts/evaluer_agent.py --mode pipeline   # évaluation sur les 10 besoins, rejouée sans réseau
-python scripts/evaluer_agent.py --mode agent      # idem pour le mode agent
-python scripts/evaluer_agent.py --mode agent --jeu telecomchurn   # 8 besoins sur le modèle à plusieurs tables
-python scripts/evaluer_agent.py --mode agent --jeu telecomchurn-modele   # les mêmes, modèle lu directement
-python scripts/evaluer_agent.py --mode modification   # 6 demandes de modification, rejouées
-python scripts/evaluer_agent.py --mode mesures        # agent des mesures, 8 cas rejoués (3 sur plusieurs tables)
-AUTOREPORT_TEST_MCP_DESKTOP=auto pytest -m mcp_powerbi   # DAX validé sur un vrai Power BI Desktop
-pytest -m live tests/test_agents_live.py          # un run agent réel (besoin 1, ~5 appels Groq)
-PBIR_SCHEMA_VALIDATION=1 pytest -m pbir_schema   # conformité PBIR (réseau + jsonschema)
+pytest                 # test suite (LLM simulated, no network call)
+pytest -m live tests/test_llm_live.py   # 1 real call per provider + 1 Groq extraction
+pytest -m live         # + relevance score on 10 real calls (keys required)
+python scripts/evaluer_agent.py --mode pipeline   # evaluation on the 10 needs, replayed without network
+python scripts/evaluer_agent.py --mode agent      # same for agent mode
+python scripts/evaluer_agent.py --mode agent --jeu telecomchurn   # 8 needs on the multi-table model
+python scripts/evaluer_agent.py --mode agent --jeu telecomchurn-modele   # the same, model read directly
+python scripts/evaluer_agent.py --mode modification   # 6 edit requests, replayed
+python scripts/evaluer_agent.py --mode mesures        # measure agent, 8 cases replayed (3 multi-table)
+AUTOREPORT_TEST_MCP_DESKTOP=auto pytest -m mcp_powerbi   # DAX validated on a real Power BI Desktop
+pytest -m live tests/test_agents_live.py          # one real agent run (need 1, ~5 Groq calls)
+PBIR_SCHEMA_VALIDATION=1 pytest -m pbir_schema   # PBIR compliance (network + jsonschema)
 ```
 
-Quotas gratuits (décembre 2026) : Groq ~100 requêtes/jour et 8 000 jetons/minute par
-modèle ; Gemini **20 requêtes/jour et par modèle**. Harnais d'évaluation, enregistrements et
-chiffres de référence :
-[docs/evaluation.md](docs/evaluation.md).
+Free quotas (December 2026): Groq ~100 requests/day and 8,000 tokens/minute per model;
+Gemini **20 requests/day per model**. Evaluation harness, recordings and reference
+figures: [docs/evaluation.md](docs/evaluation.md).
 
-## Principe de conception
+## Design principles
 
-Le **modèle sémantique Power BI** est la source de vérité : AutoReport le lit
-directement (`--modele-semantique`), ou passe par un dictionnaire de données JSON
-approuvé (`--dictionnaire`). Changer de modèle ne demande aucun changement de code :
-les agents, les skills et le générateur restent génériques.
+The **Power BI semantic model** is the source of truth: AutoReport reads it directly
+(`--modele-semantique`), or goes through an approved JSON data dictionary
+(`--dictionnaire`). Switching models needs no code change: the agents, the skills and the
+generator stay generic.
 
-- Le LLM raisonne sur des **clés canoniques** et ne peut produire que des champs du
-  modèle (garde-fou anti-hallucination).
-- Les **noms techniques réels varient** d'une table à l'autre (`prix` vs `prix_eur`…).
-  Chaque concept liste ses `alias` ; `nlu/binding.py` rapproche les colonnes du
-  modèle ouvert des concepts (exact → normalisé → approché) et signale les
-  non-trouvés, ambiguïtés et collisions.
-- Chaque type de visuel est un **skill** (`skills/<type>/` : `SKILL.md`,
-  `template.json`, `tool.py`). Ajouter un type = un dossier + une valeur de
-  `TypeVisuel` (voir `skills/README.md`).
-- Le pipeline **ne télécharge aucune donnée** et **ne gère aucune connexion** : le
-  modèle sémantique est ouvert manuellement dans Power BI Desktop. Seule exception, sur
-  demande (`--modele-desktop`) : une connexion locale, en lecture seule, au modèle déjà
-  ouvert, pour valider du DAX sans lire de données.
+- The LLM reasons on **canonical keys** and can only produce fields that exist in the
+  model (anti-hallucination guard).
+- **Real technical names vary** from one table to another (`prix` vs `prix_eur`…). Each
+  concept lists its `alias`; `nlu/binding.py` matches the columns of the open model to
+  the concepts (exact → normalized → approximate) and reports missing matches,
+  ambiguities and collisions.
+- Each visual type is a **skill** (`skills/<type>/`: `SKILL.md`, `template.json`,
+  `tool.py`). Adding a type = one folder + one `TypeVisuel` value (see
+  `skills/README.md`).
+- AutoReport **downloads no data** and **manages no connections**: the semantic model is
+  opened manually in Power BI Desktop. The only exception, on request
+  (`--modele-desktop`): a local, read-only connection to the model already open, to
+  validate DAX without reading data.
 
-## Démo multi-table TelecomChurn
+## TelecomChurn multi-table demo
 
-Le modèle de démonstration `demo-autoReport2/TelecomChurn.pbip` contient les tables
-`clients`, `usage` et `operateurs`, avec les relations :
+The demo model `demo-autoReport2/TelecomChurn.pbip` has the tables `clients`, `usage` and
+`operateurs`, with these relationships:
 
 ```text
 usage.customer_id -> clients.customer_id
 clients.telecom_partner -> operateurs.telecom_partner
 ```
 
-Le constructeur ignore les tables système cachées générées automatiquement par
-Power BI pour les dates et accepte le TMDL avec les CSV afin de combiner mesures,
-relations, valeurs et contrôles de qualité.
+`python scripts/evaluer_agent.py --mode agent --jeu telecomchurn` replays 8 needs on this
+model (dictionary `tests/fixtures/dictionnaire_multi_tables.json`): 8/8 valid specs,
+binding and PBIR schemas OK, relevance 1.00 / 1.00 / 1.00, 33 recorded calls. The visuals
+take the axis from the `operateurs` table and the measures from `clients`, through the
+model's relationships (`docs/evaluation.md`).
 
-`python scripts/evaluer_agent.py --mode agent --jeu telecomchurn` rejoue 8 besoins sur ce
-modèle (dictionnaire `tests/fixtures/dictionnaire_multi_tables.json`) : 8/8 specs
-valides, binding et schémas PBIR conformes, pertinence 1,00 / 1,00 / 1,00, 33 appels
-enregistrés. Les visuels prennent l'axe dans la table `operateurs` et les mesures dans
-`clients`, à travers les relations du modèle (`docs/evaluation.md`).
-
-Les visualisations supportées sont `carte_kpi`, `bar_chart`, `line_chart`, `table`,
-`matrix`, `slicer`, `donut`, `scatter` et `combo` (un skill chacun dans `skills/`).
-Le type est choisi selon la demande métier (règle « Choix des visuels », assemblée
-par le skill `choix_visuel`) ; un nouveau type demande un dossier de skill et une
-valeur de `TypeVisuel` (voir `skills/README.md`).
+Supported visuals: `carte_kpi`, `bar_chart`, `line_chart`, `table`, `matrix`, `slicer`,
+`donut`, `scatter` and `combo` (one skill each in `skills/`). The type is chosen from the
+business request (the "Choix des visuels" rule, built by the `choix_visuel` skill); a new
+type needs one skill folder and one `TypeVisuel` value (see `skills/README.md`).
