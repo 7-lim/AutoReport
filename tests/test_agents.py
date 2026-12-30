@@ -219,7 +219,7 @@ def test_critique_regles_de_revue(dico):
         "visuel 2 : meme titre que le visuel 1 ('Taux de résiliation par CONTRAT') "
         "-> donne-lui un titre distinct",
         "visuel 3 : cle technique dans le titre (taux_resiliation) "
-        "-> titre en francais avec les libelles (\"<mesure> par <axe>\")",
+        "-> titre lisible avec les libelles (\"<mesure> par <axe>\")",
         "visuel 3 : unites differentes sur un seul axe de valeurs "
         "(montant (EUR), taux (%)) -> un visuel par mesure",
     ]

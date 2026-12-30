@@ -1,0 +1,476 @@
+{
+  "format": 2,
+  "fixture": 3,
+  "nom": "churn_par_mode_de_paiement",
+  "reponses": {
+    "3bceb5031e026f27": [
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-120b",
+        "sortie": "native",
+        "duree_s": 0.47,
+        "enregistre_le": "2026-12-30",
+        "fin_du_prompt": "en francais\". Les cles et les noms de champs restent ceux du dictionnaire, sans traduction.\n\nBESOIN METIER :\n\"\"\"Analysis of churn by the payment method used.\"\"\"",
+        "reponse": {
+          "mesures": [
+            "taux_resiliation",
+            "nb_clients_resilies"
+          ],
+          "axes": [
+            "mode_paiement"
+          ],
+          "restrictions": [],
+          "ambiguites": [],
+          "hypotheses": []
+        }
+      }
+    ],
+    "b663d9ec2106c249": [
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-120b",
+        "sortie": "outils",
+        "duree_s": 11.9,
+        "enregistre_le": "2026-12-30",
+        "fin_du_prompt": "_resiliation, nb_clients_resilies\n- axes d'analyse : mode_paiement\nChaque mesure attendue doit apparaitre dans un visuel, et chaque axe dans au moins un visuel.",
+        "message": {
+          "parts": [
+            {
+              "tool_name": "ajouter_visuel",
+              "args": "{\"axe\":\"mode_paiement\",\"mesures\":[\"taux_resiliation\",\"nb_clients_resilies\"],\"titre\":\"Churn analysis by payment method\",\"type\":\"bar_chart\"}",
+              "tool_call_id": "fc_a47252e3-83ec-4848-af33-01687c2fc03d",
+              "tool_kind": null,
+              "ui_visibility": null,
+              "id": null,
+              "provider_name": null,
+              "provider_details": null,
+              "part_kind": "tool-call"
+            }
+          ],
+          "usage": {
+            "input_tokens": 2639,
+            "cache_write_tokens": 0,
+            "cache_write_1h_tokens": 0,
+            "cache_read_tokens": 2304,
+            "output_tokens": 260,
+            "output_reasoning_tokens": 189,
+            "input_audio_tokens": 0,
+            "cache_audio_read_tokens": 0,
+            "output_audio_tokens": 0,
+            "audio_seconds": 0.0,
+            "details": {
+              "reasoning_tokens": 189
+            },
+            "cost": null
+          },
+          "model_name": "openai/gpt-oss-120b",
+          "model_id": null,
+          "timestamp": "2026-12-30T14:55:20.967539Z",
+          "request_timestamp": "2026-12-30T14:55:09.064536Z",
+          "duration": "PT11.903239S",
+          "kind": "response",
+          "provider_name": "groq",
+          "provider_url": "https://api.groq.com",
+          "pricing_provider": null,
+          "canonical_system": null,
+          "provider_details": {
+            "finish_reason": "tool_calls",
+            "timestamp": "2026-12-30T14:55:20Z",
+            "service_tier": "on_demand"
+          },
+          "provider_response_id": "chatcmpl-88368d57-6c8b-4d86-b263-6d0c64e22917",
+          "finish_reason": "tool_call",
+          "run_id": null,
+          "conversation_id": null,
+          "metadata": null,
+          "workspace_ref": null,
+          "history_digest": null,
+          "failed_attempts": null,
+          "state": "complete"
+        }
+      },
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-120b",
+        "sortie": "outils",
+        "duree_s": 5.54,
+        "enregistre_le": "2026-12-30",
+        "fin_du_prompt": "_resiliation, nb_clients_resilies\n- axes d'analyse : mode_paiement\nChaque mesure attendue doit apparaitre dans un visuel, et chaque axe dans au moins un visuel.",
+        "message": {
+          "parts": [
+            {
+              "tool_name": "terminer",
+              "args": "{\"reformulation\":\"Analysis of churn by the payment method used\",\"titre\":\"Churn Analysis by Payment Method\"}",
+              "tool_call_id": "fc_147e1ed0-1ca0-41a3-b0e4-0b3cad0632c9",
+              "tool_kind": null,
+              "ui_visibility": null,
+              "id": null,
+              "provider_name": null,
+              "provider_details": null,
+              "part_kind": "tool-call"
+            }
+          ],
+          "usage": {
+            "input_tokens": 2726,
+            "cache_write_tokens": 0,
+            "cache_write_1h_tokens": 0,
+            "cache_read_tokens": 2304,
+            "output_tokens": 56,
+            "output_reasoning_tokens": 19,
+            "input_audio_tokens": 0,
+            "cache_audio_read_tokens": 0,
+            "output_audio_tokens": 0,
+            "audio_seconds": 0.0,
+            "details": {
+              "reasoning_tokens": 19
+            },
+            "cost": null
+          },
+          "model_name": "openai/gpt-oss-120b",
+          "model_id": null,
+          "timestamp": "2026-12-30T14:55:26.550843Z",
+          "request_timestamp": "2026-12-30T14:55:21.015271Z",
+          "duration": "PT5.535771S",
+          "kind": "response",
+          "provider_name": "groq",
+          "provider_url": "https://api.groq.com",
+          "pricing_provider": null,
+          "canonical_system": null,
+          "provider_details": {
+            "finish_reason": "tool_calls",
+            "timestamp": "2026-12-30T14:55:25Z",
+            "service_tier": "on_demand"
+          },
+          "provider_response_id": "chatcmpl-de265a8b-6862-4458-a468-575173ada184",
+          "finish_reason": "tool_call",
+          "run_id": null,
+          "conversation_id": null,
+          "metadata": null,
+          "workspace_ref": null,
+          "history_digest": null,
+          "failed_attempts": null,
+          "state": "complete"
+        }
+      },
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-120b",
+        "sortie": "outils",
+        "duree_s": 1.57,
+        "enregistre_le": "2026-12-30",
+        "fin_du_prompt": "_resiliation, nb_clients_resilies\n- axes d'analyse : mode_paiement\nChaque mesure attendue doit apparaitre dans un visuel, et chaque axe dans au moins un visuel.",
+        "message": {
+          "parts": [
+            {
+              "tool_name": "retirer_visuel",
+              "args": "{\"numero\":1}",
+              "tool_call_id": "fc_1d8ce041-1f06-4be2-a9b4-f9fae8d4f443",
+              "tool_kind": null,
+              "ui_visibility": null,
+              "id": null,
+              "provider_name": null,
+              "provider_details": null,
+              "part_kind": "tool-call"
+            }
+          ],
+          "usage": {
+            "input_tokens": 2909,
+            "cache_write_tokens": 0,
+            "cache_write_1h_tokens": 0,
+            "cache_read_tokens": 2560,
+            "output_tokens": 111,
+            "output_reasoning_tokens": 87,
+            "input_audio_tokens": 0,
+            "cache_audio_read_tokens": 0,
+            "output_audio_tokens": 0,
+            "audio_seconds": 0.0,
+            "details": {
+              "reasoning_tokens": 87
+            },
+            "cost": null
+          },
+          "model_name": "openai/gpt-oss-120b",
+          "model_id": null,
+          "timestamp": "2026-12-30T14:55:31.739215Z",
+          "request_timestamp": "2026-12-30T14:55:30.166464Z",
+          "duration": "PT1.572826S",
+          "kind": "response",
+          "provider_name": "groq",
+          "provider_url": "https://api.groq.com",
+          "pricing_provider": null,
+          "canonical_system": null,
+          "provider_details": {
+            "finish_reason": "tool_calls",
+            "timestamp": "2026-12-30T14:55:31Z",
+            "service_tier": "on_demand"
+          },
+          "provider_response_id": "chatcmpl-e3361f89-8953-4d8b-8e67-ce1dc628a51d",
+          "finish_reason": "tool_call",
+          "run_id": null,
+          "conversation_id": null,
+          "metadata": null,
+          "workspace_ref": null,
+          "history_digest": null,
+          "failed_attempts": null,
+          "state": "complete"
+        }
+      },
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-120b",
+        "sortie": "outils",
+        "duree_s": 3.46,
+        "enregistre_le": "2026-12-30",
+        "fin_du_prompt": "_resiliation, nb_clients_resilies\n- axes d'analyse : mode_paiement\nChaque mesure attendue doit apparaitre dans un visuel, et chaque axe dans au moins un visuel.",
+        "message": {
+          "parts": [
+            {
+              "tool_name": "ajouter_visuel",
+              "args": "{\"axe\":\"mode_paiement\",\"mesures\":[\"taux_resiliation\"],\"titre\":\"Churn rate by payment method\",\"type\":\"bar_chart\"}",
+              "tool_call_id": "fc_dcb34bb0-fbec-48c3-8cd3-608f3831d305",
+              "tool_kind": null,
+              "ui_visibility": null,
+              "id": null,
+              "provider_name": null,
+              "provider_details": null,
+              "part_kind": "tool-call"
+            }
+          ],
+          "usage": {
+            "input_tokens": 2972,
+            "cache_write_tokens": 0,
+            "cache_write_1h_tokens": 0,
+            "cache_read_tokens": 2560,
+            "output_tokens": 74,
+            "output_reasoning_tokens": 27,
+            "input_audio_tokens": 0,
+            "cache_audio_read_tokens": 0,
+            "output_audio_tokens": 0,
+            "audio_seconds": 0.0,
+            "details": {
+              "reasoning_tokens": 27
+            },
+            "cost": null
+          },
+          "model_name": "openai/gpt-oss-120b",
+          "model_id": null,
+          "timestamp": "2026-12-30T14:55:35.208036Z",
+          "request_timestamp": "2026-12-30T14:55:31.752425Z",
+          "duration": "PT3.455684S",
+          "kind": "response",
+          "provider_name": "groq",
+          "provider_url": "https://api.groq.com",
+          "pricing_provider": null,
+          "canonical_system": null,
+          "provider_details": {
+            "finish_reason": "tool_calls",
+            "timestamp": "2026-12-30T14:55:34Z",
+            "service_tier": "on_demand"
+          },
+          "provider_response_id": "chatcmpl-9cd79a6f-9216-4c48-9e09-84a34c809318",
+          "finish_reason": "tool_call",
+          "run_id": null,
+          "conversation_id": null,
+          "metadata": null,
+          "workspace_ref": null,
+          "history_digest": null,
+          "failed_attempts": null,
+          "state": "complete"
+        }
+      },
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-120b",
+        "sortie": "outils",
+        "duree_s": 4.57,
+        "enregistre_le": "2026-12-30",
+        "fin_du_prompt": "_resiliation, nb_clients_resilies\n- axes d'analyse : mode_paiement\nChaque mesure attendue doit apparaitre dans un visuel, et chaque axe dans au moins un visuel.",
+        "message": {
+          "parts": [
+            {
+              "tool_name": "ajouter_visuel",
+              "args": "{\"axe\":\"mode_paiement\",\"mesures\":[\"nb_clients_resilies\"],\"titre\":\"Number of churned customers by payment method\",\"type\":\"bar_chart\"}",
+              "tool_call_id": "fc_7dd4f013-8242-4ba6-9d98-c55a837e672f",
+              "tool_kind": null,
+              "ui_visibility": null,
+              "id": null,
+              "provider_name": null,
+              "provider_details": null,
+              "part_kind": "tool-call"
+            }
+          ],
+          "usage": {
+            "input_tokens": 3047,
+            "cache_write_tokens": 0,
+            "cache_write_1h_tokens": 0,
+            "cache_read_tokens": 2816,
+            "output_tokens": 76,
+            "output_reasoning_tokens": 26,
+            "input_audio_tokens": 0,
+            "cache_audio_read_tokens": 0,
+            "output_audio_tokens": 0,
+            "audio_seconds": 0.0,
+            "details": {
+              "reasoning_tokens": 26
+            },
+            "cost": null
+          },
+          "model_name": "openai/gpt-oss-120b",
+          "model_id": null,
+          "timestamp": "2026-12-30T14:55:39.795975Z",
+          "request_timestamp": "2026-12-30T14:55:35.222241Z",
+          "duration": "PT4.573856S",
+          "kind": "response",
+          "provider_name": "groq",
+          "provider_url": "https://api.groq.com",
+          "pricing_provider": null,
+          "canonical_system": null,
+          "provider_details": {
+            "finish_reason": "tool_calls",
+            "timestamp": "2026-12-30T14:55:39Z",
+            "service_tier": "on_demand"
+          },
+          "provider_response_id": "chatcmpl-f54b74af-7b9b-42ff-b79b-9ae081e4ad08",
+          "finish_reason": "tool_call",
+          "run_id": null,
+          "conversation_id": null,
+          "metadata": null,
+          "workspace_ref": null,
+          "history_digest": null,
+          "failed_attempts": null,
+          "state": "complete"
+        }
+      },
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-120b",
+        "sortie": "outils",
+        "duree_s": 1.48,
+        "enregistre_le": "2026-12-30",
+        "fin_du_prompt": "_resiliation, nb_clients_resilies\n- axes d'analyse : mode_paiement\nChaque mesure attendue doit apparaitre dans un visuel, et chaque axe dans au moins un visuel.",
+        "message": {
+          "parts": [
+            {
+              "content": "**Report Title:** Churn Analysis by Payment Method  \n**Reformulation:** Analysis of churn by the payment method used  \n\n**Visuals**  \n1. **Bar Chart** – *Churn rate by payment method* (measure: `taux_resiliation`, axis: `mode_paiement`)  \n2. **Bar Chart** – *Number of churned customers by payment method* (measure: `nb_clients_resilies`, axis: `mode_paiement`)  ",
+              "id": null,
+              "provider_name": null,
+              "provider_details": null,
+              "citations": null,
+              "part_kind": "text"
+            }
+          ],
+          "usage": {
+            "input_tokens": 0,
+            "cache_write_tokens": 0,
+            "cache_write_1h_tokens": 0,
+            "cache_read_tokens": 0,
+            "output_tokens": 0,
+            "output_reasoning_tokens": 0,
+            "input_audio_tokens": 0,
+            "cache_audio_read_tokens": 0,
+            "output_audio_tokens": 0,
+            "audio_seconds": 0.0,
+            "details": {},
+            "cost": null
+          },
+          "model_name": "openai/gpt-oss-120b",
+          "model_id": null,
+          "timestamp": "2026-12-30T14:55:41.297322Z",
+          "request_timestamp": "2026-12-30T14:55:39.818411Z",
+          "duration": "PT1.478956S",
+          "kind": "response",
+          "provider_name": "groq",
+          "provider_url": "https://api.groq.com",
+          "pricing_provider": null,
+          "canonical_system": null,
+          "provider_details": null,
+          "provider_response_id": null,
+          "finish_reason": "error",
+          "run_id": null,
+          "conversation_id": null,
+          "metadata": null,
+          "workspace_ref": null,
+          "history_digest": null,
+          "failed_attempts": null,
+          "state": "complete"
+        }
+      },
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-120b",
+        "sortie": "outils",
+        "duree_s": 26.55,
+        "enregistre_le": "2026-12-30",
+        "fin_du_prompt": "_resiliation, nb_clients_resilies\n- axes d'analyse : mode_paiement\nChaque mesure attendue doit apparaitre dans un visuel, et chaque axe dans au moins un visuel.",
+        "message": {
+          "parts": [
+            {
+              "tool_name": "terminer",
+              "args": "{\"reformulation\":\"Analysis of churn by the payment method used\",\"titre\":\"Churn Analysis by Payment Method\"}",
+              "tool_call_id": "fc_616d3824-c3c0-48fb-9d41-6fd30aac9089",
+              "tool_kind": null,
+              "ui_visibility": null,
+              "id": null,
+              "provider_name": null,
+              "provider_details": null,
+              "part_kind": "tool-call"
+            }
+          ],
+          "usage": {
+            "input_tokens": 3248,
+            "cache_write_tokens": 0,
+            "cache_write_1h_tokens": 0,
+            "cache_read_tokens": 0,
+            "output_tokens": 47,
+            "output_reasoning_tokens": 7,
+            "input_audio_tokens": 0,
+            "cache_audio_read_tokens": 0,
+            "output_audio_tokens": 0,
+            "audio_seconds": 0.0,
+            "details": {
+              "reasoning_tokens": 7
+            },
+            "cost": null
+          },
+          "model_name": "openai/gpt-oss-120b",
+          "model_id": null,
+          "timestamp": "2026-12-30T14:56:07.857806Z",
+          "request_timestamp": "2026-12-30T14:55:41.305884Z",
+          "duration": "PT26.551983S",
+          "kind": "response",
+          "provider_name": "groq",
+          "provider_url": "https://api.groq.com",
+          "pricing_provider": null,
+          "canonical_system": null,
+          "provider_details": {
+            "finish_reason": "tool_calls",
+            "timestamp": "2026-12-30T14:56:07Z",
+            "service_tier": "on_demand"
+          },
+          "provider_response_id": "chatcmpl-1c3541e2-aa6e-44da-a284-c5149db99185",
+          "finish_reason": "tool_call",
+          "run_id": null,
+          "conversation_id": null,
+          "metadata": null,
+          "workspace_ref": null,
+          "history_digest": null,
+          "failed_attempts": null,
+          "state": "complete"
+        }
+      }
+    ],
+    "c2b67e3cf6dd9a94": [
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-120b",
+        "sortie": "native",
+        "duree_s": 8.86,
+        "enregistre_le": "2026-12-30",
+        "fin_du_prompt": "ar mode_paiement) - 'Churn rate by payment method'\nvisuel 2 : bar_chart(nb_clients_resilies par mode_paiement) - 'Number of churned customers by payment method'",
+        "reponse": {
+          "correctifs": []
+        }
+      }
+    ]
+  }
+}

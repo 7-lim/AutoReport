@@ -1,0 +1,287 @@
+{
+  "format": 2,
+  "fixture": 4,
+  "nom": "revenu_par_type_internet",
+  "reponses": {
+    "bf6ce03cd6f6ab88": [
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-120b",
+        "sortie": "native",
+        "duree_s": 11.65,
+        "enregistre_le": "2026-12-30",
+        "fin_du_prompt": " les noms de champs restent ceux du dictionnaire, sans traduction.\n\nBESOIN METIER :\n\"\"\"Total revenue and average monthly charges by internet connection type.\"\"\"",
+        "reponse": {
+          "mesures": [
+            "revenu_total",
+            "arpu"
+          ],
+          "axes": [
+            "service_internet"
+          ],
+          "restrictions": [],
+          "ambiguites": [],
+          "hypotheses": []
+        }
+      }
+    ],
+    "f15da891399e029b": [
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-120b",
+        "sortie": "outils",
+        "duree_s": 9.71,
+        "enregistre_le": "2026-12-30",
+        "fin_du_prompt": "attendues : revenu_total, arpu\n- axes d'analyse : service_internet\nChaque mesure attendue doit apparaitre dans un visuel, et chaque axe dans au moins un visuel.",
+        "message": {
+          "parts": [
+            {
+              "tool_name": "ajouter_visuel",
+              "args": "{\"axe\":\"service_internet\",\"mesures\":[\"revenu_total\"],\"titre\":\"Total revenue by internet connection type\",\"type\":\"bar_chart\"}",
+              "tool_call_id": "fc_48583dc5-bf52-4c5c-a98b-b4ab77a0eae5",
+              "tool_kind": null,
+              "ui_visibility": null,
+              "id": null,
+              "provider_name": null,
+              "provider_details": null,
+              "part_kind": "tool-call"
+            }
+          ],
+          "usage": {
+            "input_tokens": 2636,
+            "cache_write_tokens": 0,
+            "cache_write_1h_tokens": 0,
+            "cache_read_tokens": 2304,
+            "output_tokens": 150,
+            "output_reasoning_tokens": 88,
+            "input_audio_tokens": 0,
+            "cache_audio_read_tokens": 0,
+            "output_audio_tokens": 0,
+            "audio_seconds": 0.0,
+            "details": {
+              "reasoning_tokens": 88
+            },
+            "cost": null
+          },
+          "model_name": "openai/gpt-oss-120b",
+          "model_id": null,
+          "timestamp": "2026-12-30T14:56:44.639178Z",
+          "request_timestamp": "2026-12-30T14:56:34.929831Z",
+          "duration": "PT9.709485S",
+          "kind": "response",
+          "provider_name": "groq",
+          "provider_url": "https://api.groq.com",
+          "pricing_provider": null,
+          "canonical_system": null,
+          "provider_details": {
+            "finish_reason": "tool_calls",
+            "timestamp": "2026-12-30T14:56:44Z",
+            "service_tier": "on_demand"
+          },
+          "provider_response_id": "chatcmpl-0fa41fec-97bf-43bb-bd07-32a367c0a578",
+          "finish_reason": "tool_call",
+          "run_id": null,
+          "conversation_id": null,
+          "metadata": null,
+          "workspace_ref": null,
+          "history_digest": null,
+          "failed_attempts": null,
+          "state": "complete"
+        }
+      },
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-120b",
+        "sortie": "outils",
+        "duree_s": 3.39,
+        "enregistre_le": "2026-12-30",
+        "fin_du_prompt": "attendues : revenu_total, arpu\n- axes d'analyse : service_internet\nChaque mesure attendue doit apparaitre dans un visuel, et chaque axe dans au moins un visuel.",
+        "message": {
+          "parts": [
+            {
+              "tool_name": "ajouter_visuel",
+              "args": "{\"axe\":\"service_internet\",\"mesures\":[\"arpu\"],\"titre\":\"Average Monthly Revenue (ARPU) by internet connection type\",\"type\":\"bar_chart\"}",
+              "tool_call_id": "fc_42c2fcdd-ec93-4187-b6aa-bab1d44b29ab",
+              "tool_kind": null,
+              "ui_visibility": null,
+              "id": null,
+              "provider_name": null,
+              "provider_details": null,
+              "part_kind": "tool-call"
+            }
+          ],
+          "usage": {
+            "input_tokens": 2707,
+            "cache_write_tokens": 0,
+            "cache_write_1h_tokens": 0,
+            "cache_read_tokens": 2560,
+            "output_tokens": 70,
+            "output_reasoning_tokens": 18,
+            "input_audio_tokens": 0,
+            "cache_audio_read_tokens": 0,
+            "output_audio_tokens": 0,
+            "audio_seconds": 0.0,
+            "details": {
+              "reasoning_tokens": 18
+            },
+            "cost": null
+          },
+          "model_name": "openai/gpt-oss-120b",
+          "model_id": null,
+          "timestamp": "2026-12-30T14:56:48.039129Z",
+          "request_timestamp": "2026-12-30T14:56:44.651334Z",
+          "duration": "PT3.387884S",
+          "kind": "response",
+          "provider_name": "groq",
+          "provider_url": "https://api.groq.com",
+          "pricing_provider": null,
+          "canonical_system": null,
+          "provider_details": {
+            "finish_reason": "tool_calls",
+            "timestamp": "2026-12-30T14:56:47Z",
+            "service_tier": "on_demand"
+          },
+          "provider_response_id": "chatcmpl-510b9cfe-8d68-42ed-82f6-2112c4e94e8a",
+          "finish_reason": "tool_call",
+          "run_id": null,
+          "conversation_id": null,
+          "metadata": null,
+          "workspace_ref": null,
+          "history_digest": null,
+          "failed_attempts": null,
+          "state": "complete"
+        }
+      },
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-120b",
+        "sortie": "outils",
+        "duree_s": 3.47,
+        "enregistre_le": "2026-12-30",
+        "fin_du_prompt": "attendues : revenu_total, arpu\n- axes d'analyse : service_internet\nChaque mesure attendue doit apparaitre dans un visuel, et chaque axe dans au moins un visuel.",
+        "message": {
+          "parts": [
+            {
+              "content": "{\n  \"titre\": \"Total Revenue and ARPU by Internet Connection Type\",\n  \"reformulation\": \"Show total revenue and average monthly revenue (ARPU) broken down by internet connection type.\"\n}",
+              "id": null,
+              "provider_name": null,
+              "provider_details": null,
+              "citations": null,
+              "part_kind": "text"
+            }
+          ],
+          "usage": {
+            "input_tokens": 0,
+            "cache_write_tokens": 0,
+            "cache_write_1h_tokens": 0,
+            "cache_read_tokens": 0,
+            "output_tokens": 0,
+            "output_reasoning_tokens": 0,
+            "input_audio_tokens": 0,
+            "cache_audio_read_tokens": 0,
+            "output_audio_tokens": 0,
+            "audio_seconds": 0.0,
+            "details": {},
+            "cost": null
+          },
+          "model_name": "openai/gpt-oss-120b",
+          "model_id": null,
+          "timestamp": "2026-12-30T14:56:51.525438Z",
+          "request_timestamp": "2026-12-30T14:56:48.052149Z",
+          "duration": "PT3.473325S",
+          "kind": "response",
+          "provider_name": "groq",
+          "provider_url": "https://api.groq.com",
+          "pricing_provider": null,
+          "canonical_system": null,
+          "provider_details": null,
+          "provider_response_id": null,
+          "finish_reason": "error",
+          "run_id": null,
+          "conversation_id": null,
+          "metadata": null,
+          "workspace_ref": null,
+          "history_digest": null,
+          "failed_attempts": null,
+          "state": "complete"
+        }
+      },
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-120b",
+        "sortie": "outils",
+        "duree_s": 23.6,
+        "enregistre_le": "2026-12-30",
+        "fin_du_prompt": "attendues : revenu_total, arpu\n- axes d'analyse : service_internet\nChaque mesure attendue doit apparaitre dans un visuel, et chaque axe dans au moins un visuel.",
+        "message": {
+          "parts": [
+            {
+              "tool_name": "terminer",
+              "args": "{\"reformulation\":\"Show total revenue and average monthly revenue (ARPU) broken down by internet connection type.\",\"titre\":\"Total Revenue and ARPU by Internet Connection Type\"}",
+              "tool_call_id": "fc_6069f728-3cae-461d-9bef-4fd4b5d90468",
+              "tool_kind": null,
+              "ui_visibility": null,
+              "id": null,
+              "provider_name": null,
+              "provider_details": null,
+              "part_kind": "tool-call"
+            }
+          ],
+          "usage": {
+            "input_tokens": 2846,
+            "cache_write_tokens": 0,
+            "cache_write_1h_tokens": 0,
+            "cache_read_tokens": 2560,
+            "output_tokens": 59,
+            "output_reasoning_tokens": 6,
+            "input_audio_tokens": 0,
+            "cache_audio_read_tokens": 0,
+            "output_audio_tokens": 0,
+            "audio_seconds": 0.0,
+            "details": {
+              "reasoning_tokens": 6
+            },
+            "cost": null
+          },
+          "model_name": "openai/gpt-oss-120b",
+          "model_id": null,
+          "timestamp": "2026-12-30T14:57:15.133269Z",
+          "request_timestamp": "2026-12-30T14:56:51.534902Z",
+          "duration": "PT23.598435S",
+          "kind": "response",
+          "provider_name": "groq",
+          "provider_url": "https://api.groq.com",
+          "pricing_provider": null,
+          "canonical_system": null,
+          "provider_details": {
+            "finish_reason": "tool_calls",
+            "timestamp": "2026-12-30T14:57:14Z",
+            "service_tier": "on_demand"
+          },
+          "provider_response_id": "chatcmpl-555cd72c-9b63-4456-b200-2d6ff88c2019",
+          "finish_reason": "tool_call",
+          "run_id": null,
+          "conversation_id": null,
+          "metadata": null,
+          "workspace_ref": null,
+          "history_digest": null,
+          "failed_attempts": null,
+          "state": "complete"
+        }
+      }
+    ],
+    "e8b0ba64aafbcce5": [
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-120b",
+        "sortie": "native",
+        "duree_s": 0.34,
+        "enregistre_le": "2026-12-30",
+        "fin_du_prompt": "et) - 'Total revenue by internet connection type'\nvisuel 2 : bar_chart(arpu par service_internet) - 'Average Monthly Revenue (ARPU) by internet connection type'",
+        "reponse": {
+          "correctifs": []
+        }
+      }
+    ]
+  }
+}

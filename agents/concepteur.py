@@ -18,6 +18,7 @@ from pydantic_ai import Agent, ModelRetry, RunContext, ToolOutput
 from agents import outils
 from agents.etat import EtatAgent
 from nlu.dictionary import DataDictionary
+from nlu.langue import consigne_langue
 from nlu.prompt import REGLE_CHOIX_VISUELS, REGLE_FILTRES, ROLE
 from nlu.schema import Operateur, RapportSpec, TypeVisuel
 
@@ -85,7 +86,7 @@ def instructions(dico: DataDictionary) -> str:
 
 def prompt_initial(besoin: str, analyse: str = "") -> str:
     """Premier message : le besoin, puis l'analyse de l'Analyste s'il y en a une."""
-    texte = f'BESOIN METIER A ANALYSER :\n"""{besoin.strip()}"""'
+    texte = f'{consigne_langue(besoin)}BESOIN METIER A ANALYSER :\n"""{besoin.strip()}"""'
     return f"{texte}\n\n{analyse}" if analyse else texte
 
 
@@ -98,6 +99,8 @@ def prompt_modification(demande: str, spec: RapportSpec) -> str:
     """Premier message du mode modification : le rapport actuel (deja dans le
     brouillon), puis la modification demandee."""
     return (
+        # la langue suit le rapport existant, pas la demande de modification
+        f"{consigne_langue(f'{spec.titre_rapport}. {spec.reformulation}')}"
         "MODIFICATION D'UN RAPPORT EXISTANT. Le brouillon contient deja ce rapport :\n"
         f"{outils.resume_spec(spec)}\n"
         f"reformulation : {spec.reformulation!r}\n\n"

@@ -22,6 +22,7 @@ from agents.etat import AnalyseBesoin, Ambiguite, EtatAgent, Hypothese
 from nlu import llm
 from nlu.config import Settings
 from nlu.dictionary import DataDictionary, Mesure, normaliser
+from nlu.langue import consigne_langue
 
 AGENT = "analyste"
 
@@ -43,6 +44,10 @@ _MOTS_VIDES = {
     "sur", "un", "une", "vs", "versus", "est", "sont", "qui", "que", "quel", "quels",
     "quelle", "quelles", "afficher", "montrer", "voir", "analyse", "analyser",
     "rapport", "suivi", "suivre", "comparer", "comparaison",
+    # besoin en anglais
+    "the", "of", "and", "by", "per", "for", "with", "in", "our", "their", "what", "which",
+    "is", "are", "show", "display", "compare", "each", "across", "how", "from", "to",
+    "report", "analysis", "analyze", "between",
 }
 
 ROLE = """\
@@ -148,6 +153,7 @@ def prompt_analyste(besoin: str, dico: DataDictionary) -> str:
         f"{outils.index_compact(dico)}\n\n"
         "NOTIONS DU DICTIONNAIRE PROCHES DU BESOIN :\n"
         f"{details}\n\n"
+        f"{consigne_langue(besoin)}"
         f'BESOIN METIER :\n"""{besoin.strip()}"""'
     )
 
@@ -173,13 +179,19 @@ def _cle(dico: DataDictionary, terme: str, *, mesure: bool) -> str | None:
 
 _RE_COLONNE = re.compile(r"'[^']+'\[([^\]]+)\]")
 #: "repartition des clients" : le nombre de clients, meme si le LLM l'oublie
-_RE_REPARTITION = re.compile(r"\b(repartition|distribution) (des |de nos |de )?clients?\b")
+_RE_REPARTITION = re.compile(
+    r"\b(repartition|distribution) (des |de nos |de )?clients?\b"
+    r"|\b(breakdown|distribution|split) of (our |the )?customers?\b"
+)
 #: mots qui situent le besoin dans le temps (texte normalise) ; sans eux, "evolution
 #: selon X" decrit X et un axe de type date n'est pas demande
 _RE_TEMPS = re.compile(
     r"\b(dates?|jours?|quotidien\w*|semaines?|hebdomadaires?|mois|mensuel\w*|trimestr\w*|"
     r"annees?|ans|annuel\w*|periodes?|temps|historique|tendances?|chronologi\w*|depuis|"
-    r"inscriptions?|(19|20)\d\d)\b"
+    r"inscriptions?|(19|20)\d\d|"
+    # besoin en anglais
+    r"days?|daily|weeks?|weekly|months?|monthly|quarters?|quarterly|years?|yearly|"
+    r"annual\w*|period\w*|time|trends?|since|history|signups?|over time)\b"
 )
 _RE_COMPTAGE = re.compile(r"^\s*COUNTROWS\s*\(\s*'[^']+'\s*\)\s*$", re.IGNORECASE)
 

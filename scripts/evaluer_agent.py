@@ -104,6 +104,9 @@ JEUX: dict[str, Jeu] = {
         champs=FIXTURES_DIR / "telecomchurn" / "champs_modele.txt",
         sous_dossier="telecomchurn",
     ),
+    # 5 besoins Telco ecrits en anglais, memes specs attendues : le rapport suit la
+    # langue du besoin (nlu/langue.py)
+    "telco-en": Jeu(besoins=FIXTURES_DIR / "telco_en", sous_dossier="telco_en"),
     # memes besoins, mais le modele Power BI lu directement (structure seule, sans CSV)
     "telecomchurn-modele": Jeu(
         besoins=FIXTURES_DIR / "telecomchurn",
@@ -1177,8 +1180,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument(
         "--jeu", choices=tuple(JEUX), default=JEU_DEFAUT,
         help="jeu de besoins des modes pipeline, correction et agent : telco (defaut, une "
-        "table), telecomchurn (plusieurs tables, dictionnaire JSON) ou telecomchurn-modele "
-        "(memes besoins, modele Power BI lu directement)",
+        "table), telecomchurn (plusieurs tables, dictionnaire JSON) , telecomchurn-modele "
+        "(memes besoins, modele Power BI lu directement) ou telco-en (5 besoins Telco en "
+        "anglais)",
     )
     p.add_argument(
         "--champs-modele", metavar="SOURCE", default=None,

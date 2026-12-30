@@ -2,7 +2,7 @@
 name: matrix
 description: Croiser deux dimensions dans un tableau croise (lignes x colonnes) pour une ou plusieurs mesures.
 regle: RARE. Tableau croise : axe en lignes, legende en colonnes, une ou plusieurs mesures. Seulement si le besoin demande explicitement un tableau croise ; sinon prefere bar_chart avec legende.
-declencheurs: tableau croise, matrice, matrix
+declencheurs: tableau croise, matrice, matrix, pivot
 ---
 
 # matrix (visuel PBIR `pivotTable`)

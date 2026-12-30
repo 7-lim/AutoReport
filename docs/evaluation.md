@@ -493,6 +493,28 @@ pour le binding. Les enregistrements sont dans `tests/enregistrements/telecomchu
 - Coût de l'enregistrement : 42 appels Groq (33, puis 6 pour l'essai du seul contrôle de
   légende, puis 3), aucun repli sur Gemini.
 
+## Suivi (2026-12-30) : le rapport suit la langue du besoin
+
+`nlu/langue.py` détecte la langue du besoin (mots outils français, anglais ou d'autres
+langues ; aucun appel LLM). Un besoin français garde des prompts identiques, octet pour
+octet : tous les enregistrements ci-dessus se rejouent sans changement. Pour une autre
+langue, une ligne demande d'écrire les textes affichés (titre, reformulation, titres des
+visuels, questions, hypothèses) dans cette langue ; les noms de champs restent ceux du
+modèle.
+
+`python scripts/evaluer_agent.py --mode agent --jeu telco-en` : 5 besoins Telco (01, 02,
+03, 04, 06) écrits en anglais, mêmes specs attendues, dictionnaire Telco en français.
+Enregistré le 2026-12-30 sur Groq (`openai/gpt-oss-120b`, 30 appels).
+
+| Langue du besoin | Specs valides | Binding | PBIR | Pertinence KPIs / dimensions / visuels | Appels |
+| --- | --- | --- | --- | --- | --- |
+| Français (mêmes 5 besoins, jeu `telco`) | 5/5 | 5/5 | 5/5 | 0,87 / 1,00 / 1,00 | 30 |
+| Anglais (`telco-en`) | 5/5 | 5/5 | 5/5 | 0,87 / 1,00 / 1,00 | 30 |
+
+Les titres sortent en anglais (« Churn rate by payment method ») et les mesures gardent
+leur nom du modèle (« Taux de resiliation »). Seul écart, le même qu'en français : 03 lit
+« churn » comme le nombre de clients résiliés plutôt que le nombre de clients (KPIs 0,33).
+
 ## Historique : mesures Gemini (août 2026)
 
 Avant le harnais, l'ancien script `score_extraction.py` (10 appels réels, remplacé

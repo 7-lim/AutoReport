@@ -13,8 +13,9 @@ files in [docs/architecture.md](docs/architecture.md), evaluation figures in
 [docs/evaluation.md](docs/evaluation.md), demo walkthrough in
 [docs/demo_script.md](docs/demo_script.md).
 
-> The code base, CLI options and generated reports are in French: identifiers such as
+> The code base, CLI options and traces are in French: identifiers such as
 > `concepteur` (Designer), `critique` (Critic) or `--modele-semantique` are kept as is.
+> The report itself follows the language of the need (see [Language](#language)).
 
 ## How it works
 
@@ -106,15 +107,29 @@ DIVIDE(CALCULATE(COUNTROWS('Clients'), 'Clients'[contrat] = "Mensuel"), [Nombre 
 | Analyst, Designer and Critic agents (`agents/`, default mode) | 10 Telco needs: 10/10 valid, relevance 0.93 / 1.00 / 1.00 (vs 0.78 / 0.90 / 0.60 with a single call) |
 | Power BI model read directly (`--modele-semantique`) | 8 needs on 3 tables: 8/8, 0.92 / 1.00 / 1.00 |
 | JSON data dictionary (`--dictionnaire`), as an alternative | 8 needs on 3 tables: 8/8, 1.00 / 1.00 / 1.00 |
+| Reports in the language of the need (`nlu/langue.py`) | 5 Telco needs in English: 5/5, 0.87 / 1.00 / 1.00, same as in French |
 | Editing an existing report (`--modifier`) | 6/6 requests applied, the rest untouched |
 | Measure agent: DAX proposed for missing KPIs (`--mesures`) | 7/8, validated on Power BI Desktop (MCP, read-only) |
 | 9 visual types, filters and multiple pages (`skills/`) | valid against the Microsoft PBIR schemas |
 | Several LLM providers with fallback: Groq, then Gemini (`nlu/llm.py`) | budget of 10 calls per report |
 | Local web interface (`python -m interface`) | generate, edit, evaluate without the command line |
-| Tests and checks (`pytest`, `scripts/verifier.py`) | 627 tests without network, on every push (GitHub Actions) |
+| Tests and checks (`pytest`, `scripts/verifier.py`) | 660 tests without network, on every push (GitHub Actions) |
 
 Relevance is the overlap (Jaccard index) between what the agents choose and a reference
 answer written by hand, for KPIs / dimensions / visuals.
+
+## Language
+
+The need can be written in any language the LLM understands. AutoReport detects it
+(`nlu/langue.py`, no LLM call) and the agents write every displayed text in that language:
+report title, visual titles, the Analyst's questions and assumptions. Field and measure
+names stay the ones of the model. A French need keeps exactly the same prompts as before,
+so all recorded evaluations still replay. Edit mode keeps the language of the existing
+report, and proposed DAX measures follow the language of the model's measures.
+
+```bash
+python -m generator "Churn rate by contract type, with the average monthly revenue." --sortie out/
+```
 
 ## Installation
 
@@ -182,7 +197,7 @@ From the cheapest check to the most expensive:
 | --- | --- | --- |
 | 1 | `pytest` suite (LLM simulated) | 0 calls |
 | 2 | Microsoft PBIR schemas on the test needs (`-m pbir_schema`) | 0 calls (schemas downloaded once) |
-| 3 | Replay of every evaluation (pipeline, correction, agent, agent on TelecomChurn with the dictionary and with the model read directly, edit, measures), each compared with its reference score: any drop is a failure | 0 calls |
+| 3 | Replay of every evaluation (pipeline, correction, agent, agent on TelecomChurn with the dictionary and with the model read directly, agent on English needs, edit, measures), each compared with its reference score: any drop is a failure | 0 calls |
 | 4 | `--live N`: N needs in agent mode with real calls (spec, binding, schemas) | ~5 calls per need |
 | 5 | `--desktop NAME`: replayed measures validated on the open model (`Validate` only) | 0 LLM calls |
 
@@ -371,6 +386,7 @@ python scripts/evaluer_agent.py --mode pipeline   # evaluation on the 10 needs, 
 python scripts/evaluer_agent.py --mode agent      # same for agent mode
 python scripts/evaluer_agent.py --mode agent --jeu telecomchurn   # 8 needs on the multi-table model
 python scripts/evaluer_agent.py --mode agent --jeu telecomchurn-modele   # the same, model read directly
+python scripts/evaluer_agent.py --mode agent --jeu telco-en   # 5 Telco needs written in English
 python scripts/evaluer_agent.py --mode modification   # 6 edit requests, replayed
 python scripts/evaluer_agent.py --mode mesures        # measure agent, 8 cases replayed (3 multi-table)
 AUTOREPORT_TEST_MCP_DESKTOP=auto pytest -m mcp_powerbi   # DAX validated on a real Power BI Desktop

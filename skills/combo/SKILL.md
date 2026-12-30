@@ -2,7 +2,7 @@
 name: combo
 description: Lire deux mesures d'unites differentes sur le meme axe (colonnes + courbe).
 regle: RARE. Deux mesures d'unites differentes sur le meme axe : mesures = colonnes puis courbe (axe obligatoire). Seulement si le besoin le dit en toutes lettres ("dans le meme graphique", "combine", "double axe") ; "avec", "et", "associe" ne suffisent pas : un bar_chart par mesure.
-declencheurs: meme graphique, combin, double axe, superpos, combo
+declencheurs: meme graphique, combin, double axe, superpos, combo, same chart, dual axis, two axes
 ---
 
 # combo (visuel PBIR `lineStackedColumnComboChart`)
