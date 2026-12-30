@@ -2,8 +2,11 @@
 
 [![tests](https://github.com/7-lim/AutoReport/actions/workflows/tests.yml/badge.svg)](https://github.com/7-lim/AutoReport/actions/workflows/tests.yml)
 
-Transformer un **besoin métier écrit en français** en une **première ébauche de
-rapport Power BI** (couche PBIR), relue ensuite par l'équipe Power BI.
+Un **système multi-agents** qui transforme un **besoin métier écrit en français** en un
+**rapport Power BI** prêt à ouvrir dans Power BI Desktop (format PBIR). Des agents IA
+analysent le besoin, construisent le rapport par outils, le vérifient et le corrigent
+eux-mêmes, en s'appuyant sur le **modèle sémantique Power BI** comme source de vérité.
+L'équipe Power BI garde la main : elle relit le rapport et le publie.
 
 Cadrage : [docs/cadrage.md](docs/cadrage.md). Flux, dossiers et rôle des fichiers :
 [docs/architecture.md](docs/architecture.md). Chiffres d'évaluation :
