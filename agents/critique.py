@@ -32,6 +32,7 @@ from agents.etat import AnalyseBesoin
 from nlu import llm
 from nlu.config import Settings
 from nlu.dictionary import DataDictionary, normaliser
+from nlu.langue import consigne_langue
 from nlu.schema import RapportSpec, TypeVisuel
 from nlu.validation import ResultatValidation, valider_spec
 from skills import charger_skill, skills_visuels
@@ -157,7 +158,7 @@ def regles_revue(spec: RapportSpec, dico: DataDictionary) -> list[str]:
         if techniques:
             correctifs.append(
                 f"visuel {_num(i)} : cle technique dans le titre ({', '.join(techniques)}) "
-                "-> titre en francais avec les libelles (\"<mesure> par <axe>\")"
+                "-> titre lisible avec les libelles (\"<mesure> par <axe>\")"
             )
         if v.type in skills and not skills[v.type].unites_mixtes and len(v.mesures) > 1:
             familles = {_famille(dico, m) for m in v.mesures}
@@ -343,6 +344,7 @@ def prompt_revue(besoin: str, analyse: str, spec: RapportSpec, dico: DataDiction
         f"{CONSIGNES_REVUE}\n"
         f"GRILLE DE RELECTURE :\n{_grille_revue()}\n\n"
         f"INDEX DU DICTIONNAIRE :\n{outils.index_compact(dico)}\n\n"
+        f"{consigne_langue(besoin)}"
         f'BESOIN METIER :\n"""{besoin.strip()}"""\n\n'
         + (f"{analyse}\n\n" if analyse else "")
         + f"BROUILLON A RELIRE :\n{outils.resume_spec(spec)}"

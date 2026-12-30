@@ -27,6 +27,7 @@ from pydantic import BaseModel, Field
 from nlu import llm
 from nlu.config import Settings
 from nlu.dictionary import DataDictionary, normaliser
+from nlu.langue import consigne_langue_mesures
 from nlu.schema import RapportSpec
 
 AGENT = "mesures"
@@ -288,6 +289,7 @@ def prompt_mesures(besoin: str, dico: DataDictionary, spec: RapportSpec | None =
         "MODELE (source de verite) :\n"
         f"{contexte_dictionnaire(dico)}\n\n"
         f"{rapport}"
+        f"{consigne_langue_mesures([m.nom for m in dico.mesures])}"
         f'BESOIN METIER :\n"""{besoin.strip()}"""'
     )
 
@@ -417,7 +419,7 @@ def _valeurs(dico: DataDictionary, expr: str, structure: StructureModele) -> lis
     return erreurs
 
 
-_RE_AXE = re.compile(r"\b(?:par|selon|suivant)\s+((?:[\w']+\s*){1,5})")
+_RE_AXE = re.compile(r"\b(?:par|selon|suivant|by|per)\s+((?:[\w']+\s*){1,5})")
 
 
 def _axe_cite(texte: str, dico: DataDictionary) -> str | None:

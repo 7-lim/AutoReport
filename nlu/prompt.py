@@ -10,6 +10,7 @@ Le prompt donne au LLM :
 from __future__ import annotations
 
 from nlu.dictionary import DataDictionary
+from nlu.langue import consigne_langue
 from skills import obtenir_skill
 
 #: role de l'assistant (commun au pipeline et a l'agent Concepteur)
@@ -70,6 +71,7 @@ def construire_prompt(description_metier: str, dico: DataDictionary) -> str:
         f"{INSTRUCTIONS_SYSTEME}\n\n"
         "DICTIONNAIRE DE DONNEES (source de verite, ne rien inventer) :\n"
         f"{dico.to_prompt_json()}\n\n"
+        f"{consigne_langue(description_metier)}"
         "BESOIN METIER A ANALYSER :\n"
         f'"""{description_metier.strip()}"""\n\n'
         "Produis la specification de rapport au format JSON."
