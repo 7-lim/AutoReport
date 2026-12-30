@@ -1,0 +1,350 @@
+{
+  "format": 2,
+  "fixture": 1,
+  "nom": "churn_par_type_de_contrat",
+  "reponses": {
+    "93287573c301b13c": [
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-120b",
+        "sortie": "native",
+        "duree_s": 1.19,
+        "enregistre_le": "2026-12-30",
+        "fin_du_prompt": " les noms de champs restent ceux du dictionnaire, sans traduction.\n\nBESOIN METIER :\n\"\"\"Churn rate by contract type, with the related average monthly revenue.\"\"\"",
+        "reponse": {
+          "mesures": [
+            "taux_resiliation",
+            "arpu"
+          ],
+          "axes": [
+            "contrat"
+          ],
+          "restrictions": [],
+          "ambiguites": [],
+          "hypotheses": []
+        }
+      }
+    ],
+    "b0484cde30e8f01e": [
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-120b",
+        "sortie": "outils",
+        "duree_s": 0.67,
+        "enregistre_le": "2026-12-30",
+        "fin_du_prompt": "ures attendues : taux_resiliation, arpu\n- axes d'analyse : contrat\nChaque mesure attendue doit apparaitre dans un visuel, et chaque axe dans au moins un visuel.",
+        "message": {
+          "parts": [
+            {
+              "tool_name": "ajouter_visuel",
+              "args": "{\"axe\":\"contrat\",\"mesures\":[\"taux_resiliation\",\"arpu\"],\"titre\":\"Churn Rate and ARPU by Contract Type\",\"type\":\"combo\"}",
+              "tool_call_id": "fc_0e0cb993-8a5f-4df9-a8c3-b4dcce4271ef",
+              "tool_kind": null,
+              "ui_visibility": null,
+              "id": null,
+              "provider_name": null,
+              "provider_details": null,
+              "part_kind": "tool-call"
+            }
+          ],
+          "usage": {
+            "input_tokens": 2638,
+            "cache_write_tokens": 0,
+            "cache_write_1h_tokens": 0,
+            "cache_read_tokens": 0,
+            "output_tokens": 167,
+            "output_reasoning_tokens": 99,
+            "input_audio_tokens": 0,
+            "cache_audio_read_tokens": 0,
+            "output_audio_tokens": 0,
+            "audio_seconds": 0.0,
+            "details": {
+              "reasoning_tokens": 99
+            },
+            "cost": null
+          },
+          "model_name": "openai/gpt-oss-120b",
+          "model_id": null,
+          "timestamp": "2026-12-30T14:53:41.754053Z",
+          "request_timestamp": "2026-12-30T14:53:41.088053Z",
+          "duration": "PT0.666326S",
+          "kind": "response",
+          "provider_name": "groq",
+          "provider_url": "https://api.groq.com",
+          "pricing_provider": null,
+          "canonical_system": null,
+          "provider_details": {
+            "finish_reason": "tool_calls",
+            "timestamp": "2026-12-30T14:53:41Z",
+            "service_tier": "on_demand"
+          },
+          "provider_response_id": "chatcmpl-046ae152-8323-43c5-8672-1b8410dc52ae",
+          "finish_reason": "tool_call",
+          "run_id": null,
+          "conversation_id": null,
+          "metadata": null,
+          "workspace_ref": null,
+          "history_digest": null,
+          "failed_attempts": null,
+          "state": "complete"
+        }
+      },
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-120b",
+        "sortie": "outils",
+        "duree_s": 0.34,
+        "enregistre_le": "2026-12-30",
+        "fin_du_prompt": "ures attendues : taux_resiliation, arpu\n- axes d'analyse : contrat\nChaque mesure attendue doit apparaitre dans un visuel, et chaque axe dans au moins un visuel.",
+        "message": {
+          "parts": [
+            {
+              "tool_name": "ajouter_visuel",
+              "args": "{\"axe\":\"contrat\",\"mesures\":[\"taux_resiliation\"],\"titre\":\"Churn Rate by Contract Type\",\"type\":\"bar_chart\"}",
+              "tool_call_id": "fc_bb9d0154-c6d7-4400-8695-7f947248ef09",
+              "tool_kind": null,
+              "ui_visibility": null,
+              "id": null,
+              "provider_name": null,
+              "provider_details": null,
+              "part_kind": "tool-call"
+            }
+          ],
+          "usage": {
+            "input_tokens": 2770,
+            "cache_write_tokens": 0,
+            "cache_write_1h_tokens": 0,
+            "cache_read_tokens": 0,
+            "output_tokens": 71,
+            "output_reasoning_tokens": 23,
+            "input_audio_tokens": 0,
+            "cache_audio_read_tokens": 0,
+            "output_audio_tokens": 0,
+            "audio_seconds": 0.0,
+            "details": {
+              "reasoning_tokens": 23
+            },
+            "cost": null
+          },
+          "model_name": "openai/gpt-oss-120b",
+          "model_id": null,
+          "timestamp": "2026-12-30T14:53:42.367013Z",
+          "request_timestamp": "2026-12-30T14:53:42.023159Z",
+          "duration": "PT0.3441S",
+          "kind": "response",
+          "provider_name": "groq",
+          "provider_url": "https://api.groq.com",
+          "pricing_provider": null,
+          "canonical_system": null,
+          "provider_details": {
+            "finish_reason": "tool_calls",
+            "timestamp": "2026-12-30T14:53:41Z",
+            "service_tier": "on_demand"
+          },
+          "provider_response_id": "chatcmpl-ed36b04c-06a5-463f-8b13-fa514bafac32",
+          "finish_reason": "tool_call",
+          "run_id": null,
+          "conversation_id": null,
+          "metadata": null,
+          "workspace_ref": null,
+          "history_digest": null,
+          "failed_attempts": null,
+          "state": "complete"
+        }
+      },
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-120b",
+        "sortie": "outils",
+        "duree_s": 15.52,
+        "enregistre_le": "2026-12-30",
+        "fin_du_prompt": "ures attendues : taux_resiliation, arpu\n- axes d'analyse : contrat\nChaque mesure attendue doit apparaitre dans un visuel, et chaque axe dans au moins un visuel.",
+        "message": {
+          "parts": [
+            {
+              "tool_name": "ajouter_visuel",
+              "args": "{\"axe\":\"contrat\",\"mesures\":[\"arpu\"],\"titre\":\"Average Monthly Revenue (ARPU) by Contract Type\",\"type\":\"bar_chart\"}",
+              "tool_call_id": "fc_fb936236-23da-497b-bc79-66a61e2e993d",
+              "tool_kind": null,
+              "ui_visibility": null,
+              "id": null,
+              "provider_name": null,
+              "provider_details": null,
+              "part_kind": "tool-call"
+            }
+          ],
+          "usage": {
+            "input_tokens": 2840,
+            "cache_write_tokens": 0,
+            "cache_write_1h_tokens": 0,
+            "cache_read_tokens": 2560,
+            "output_tokens": 65,
+            "output_reasoning_tokens": 15,
+            "input_audio_tokens": 0,
+            "cache_audio_read_tokens": 0,
+            "output_audio_tokens": 0,
+            "audio_seconds": 0.0,
+            "details": {
+              "reasoning_tokens": 15
+            },
+            "cost": null
+          },
+          "model_name": "openai/gpt-oss-120b",
+          "model_id": null,
+          "timestamp": "2026-12-30T14:53:57.926529Z",
+          "request_timestamp": "2026-12-30T14:53:42.411731Z",
+          "duration": "PT15.515052S",
+          "kind": "response",
+          "provider_name": "groq",
+          "provider_url": "https://api.groq.com",
+          "pricing_provider": null,
+          "canonical_system": null,
+          "provider_details": {
+            "finish_reason": "tool_calls",
+            "timestamp": "2026-12-30T14:53:57Z",
+            "service_tier": "on_demand"
+          },
+          "provider_response_id": "chatcmpl-748c8572-9fbf-4d62-8dc6-e4fd3e8d34fc",
+          "finish_reason": "tool_call",
+          "run_id": null,
+          "conversation_id": null,
+          "metadata": null,
+          "workspace_ref": null,
+          "history_digest": null,
+          "failed_attempts": null,
+          "state": "complete"
+        }
+      },
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-120b",
+        "sortie": "outils",
+        "duree_s": 4.41,
+        "enregistre_le": "2026-12-30",
+        "fin_du_prompt": "ures attendues : taux_resiliation, arpu\n- axes d'analyse : contrat\nChaque mesure attendue doit apparaitre dans un visuel, et chaque axe dans au moins un visuel.",
+        "message": {
+          "parts": [
+            {
+              "content": "{\n  \"titre\": \"Churn Rate and ARPU by Contract Type\",\n  \"reformulation\": \"Churn rate and average monthly revenue (ARPU) broken down by contract type.\"\n}",
+              "id": null,
+              "provider_name": null,
+              "provider_details": null,
+              "citations": null,
+              "part_kind": "text"
+            }
+          ],
+          "usage": {
+            "input_tokens": 0,
+            "cache_write_tokens": 0,
+            "cache_write_1h_tokens": 0,
+            "cache_read_tokens": 0,
+            "output_tokens": 0,
+            "output_reasoning_tokens": 0,
+            "input_audio_tokens": 0,
+            "cache_audio_read_tokens": 0,
+            "output_audio_tokens": 0,
+            "audio_seconds": 0.0,
+            "details": {},
+            "cost": null
+          },
+          "model_name": "openai/gpt-oss-120b",
+          "model_id": null,
+          "timestamp": "2026-12-30T14:54:02.382357Z",
+          "request_timestamp": "2026-12-30T14:53:57.967587Z",
+          "duration": "PT4.414883S",
+          "kind": "response",
+          "provider_name": "groq",
+          "provider_url": "https://api.groq.com",
+          "pricing_provider": null,
+          "canonical_system": null,
+          "provider_details": null,
+          "provider_response_id": null,
+          "finish_reason": "error",
+          "run_id": null,
+          "conversation_id": null,
+          "metadata": null,
+          "workspace_ref": null,
+          "history_digest": null,
+          "failed_attempts": null,
+          "state": "complete"
+        }
+      },
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-120b",
+        "sortie": "outils",
+        "duree_s": 25.5,
+        "enregistre_le": "2026-12-30",
+        "fin_du_prompt": "ures attendues : taux_resiliation, arpu\n- axes d'analyse : contrat\nChaque mesure attendue doit apparaitre dans un visuel, et chaque axe dans au moins un visuel.",
+        "message": {
+          "parts": [
+            {
+              "tool_name": "terminer",
+              "args": "{\"reformulation\":\"Churn rate and average monthly revenue (ARPU) broken down by contract type.\",\"titre\":\"Churn Rate and ARPU by Contract Type\"}",
+              "tool_call_id": "fc_c3dc597b-1bd9-4230-9ff4-4027622fab0f",
+              "tool_kind": null,
+              "ui_visibility": null,
+              "id": null,
+              "provider_name": null,
+              "provider_details": null,
+              "part_kind": "tool-call"
+            }
+          ],
+          "usage": {
+            "input_tokens": 2974,
+            "cache_write_tokens": 0,
+            "cache_write_1h_tokens": 0,
+            "cache_read_tokens": 2816,
+            "output_tokens": 61,
+            "output_reasoning_tokens": 12,
+            "input_audio_tokens": 0,
+            "cache_audio_read_tokens": 0,
+            "output_audio_tokens": 0,
+            "audio_seconds": 0.0,
+            "details": {
+              "reasoning_tokens": 12
+            },
+            "cost": null
+          },
+          "model_name": "openai/gpt-oss-120b",
+          "model_id": null,
+          "timestamp": "2026-12-30T14:54:27.918882Z",
+          "request_timestamp": "2026-12-30T14:54:02.414493Z",
+          "duration": "PT25.504588S",
+          "kind": "response",
+          "provider_name": "groq",
+          "provider_url": "https://api.groq.com",
+          "pricing_provider": null,
+          "canonical_system": null,
+          "provider_details": {
+            "finish_reason": "tool_calls",
+            "timestamp": "2026-12-30T14:54:27Z",
+            "service_tier": "on_demand"
+          },
+          "provider_response_id": "chatcmpl-95482557-edb6-4556-8d7a-5be510228b82",
+          "finish_reason": "tool_call",
+          "run_id": null,
+          "conversation_id": null,
+          "metadata": null,
+          "workspace_ref": null,
+          "history_digest": null,
+          "failed_attempts": null,
+          "state": "complete"
+        }
+      }
+    ],
+    "7718beeb904a03ad": [
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-120b",
+        "sortie": "native",
+        "duree_s": 0.54,
+        "enregistre_le": "2026-12-30",
+        "fin_du_prompt": "r_chart(taux_resiliation par contrat) - 'Churn Rate by Contract Type'\nvisuel 2 : bar_chart(arpu par contrat) - 'Average Monthly Revenue (ARPU) by Contract Type'",
+        "reponse": {
+          "correctifs": []
+        }
+      }
+    ]
+  }
+}

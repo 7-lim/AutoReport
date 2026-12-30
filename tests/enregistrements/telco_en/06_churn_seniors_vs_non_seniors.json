@@ -1,0 +1,169 @@
+{
+  "format": 2,
+  "fixture": 6,
+  "nom": "churn_seniors_vs_non_seniors",
+  "reponses": {
+    "44757d16cceea22b": [
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-120b",
+        "sortie": "native",
+        "duree_s": 0.48,
+        "enregistre_le": "2026-12-30",
+        "fin_du_prompt": "t les noms de champs restent ceux du dictionnaire, sans traduction.\n\nBESOIN METIER :\n\"\"\"Comparison of the churn rate between senior and non-senior customers.\"\"\"",
+        "reponse": {
+          "mesures": [
+            "taux_resiliation"
+          ],
+          "axes": [
+            "senior"
+          ],
+          "restrictions": [],
+          "ambiguites": [],
+          "hypotheses": []
+        }
+      }
+    ],
+    "652e34241fd30bd0": [
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-120b",
+        "sortie": "outils",
+        "duree_s": 8.63,
+        "enregistre_le": "2026-12-30",
+        "fin_du_prompt": ":\n- mesures attendues : taux_resiliation\n- axes d'analyse : senior\nChaque mesure attendue doit apparaitre dans un visuel, et chaque axe dans au moins un visuel.",
+        "message": {
+          "parts": [
+            {
+              "tool_name": "ajouter_visuel",
+              "args": "{\"axe\":\"senior\",\"mesures\":[\"taux_resiliation\"],\"titre\":\"Churn Rate by Senior Status\",\"type\":\"bar_chart\"}",
+              "tool_call_id": "fc_f146735a-4592-4486-878a-538ada0b2edc",
+              "tool_kind": null,
+              "ui_visibility": null,
+              "id": null,
+              "provider_name": null,
+              "provider_details": null,
+              "part_kind": "tool-call"
+            }
+          ],
+          "usage": {
+            "input_tokens": 2635,
+            "cache_write_tokens": 0,
+            "cache_write_1h_tokens": 0,
+            "cache_read_tokens": 2304,
+            "output_tokens": 119,
+            "output_reasoning_tokens": 57,
+            "input_audio_tokens": 0,
+            "cache_audio_read_tokens": 0,
+            "output_audio_tokens": 0,
+            "audio_seconds": 0.0,
+            "details": {
+              "reasoning_tokens": 57
+            },
+            "cost": null
+          },
+          "model_name": "openai/gpt-oss-120b",
+          "model_id": null,
+          "timestamp": "2026-12-30T14:57:31.016138Z",
+          "request_timestamp": "2026-12-30T14:57:22.385610Z",
+          "duration": "PT8.630618S",
+          "kind": "response",
+          "provider_name": "groq",
+          "provider_url": "https://api.groq.com",
+          "pricing_provider": null,
+          "canonical_system": null,
+          "provider_details": {
+            "finish_reason": "tool_calls",
+            "timestamp": "2026-12-30T14:57:30Z",
+            "service_tier": "on_demand"
+          },
+          "provider_response_id": "chatcmpl-c7640f35-82e2-482e-be3d-49d8ebb33ebe",
+          "finish_reason": "tool_call",
+          "run_id": null,
+          "conversation_id": null,
+          "metadata": null,
+          "workspace_ref": null,
+          "history_digest": null,
+          "failed_attempts": null,
+          "state": "complete"
+        }
+      },
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-120b",
+        "sortie": "outils",
+        "duree_s": 3.37,
+        "enregistre_le": "2026-12-30",
+        "fin_du_prompt": ":\n- mesures attendues : taux_resiliation\n- axes d'analyse : senior\nChaque mesure attendue doit apparaitre dans un visuel, et chaque axe dans au moins un visuel.",
+        "message": {
+          "parts": [
+            {
+              "tool_name": "terminer",
+              "args": "{\"reformulation\":\"Comparison of the churn rate between senior and non-senior customers\",\"titre\":\"Churn Rate Comparison by Senior Status\"}",
+              "tool_call_id": "fc_f3db9a31-25aa-4faa-aac4-5dc53252dea8",
+              "tool_kind": null,
+              "ui_visibility": null,
+              "id": null,
+              "provider_name": null,
+              "provider_details": null,
+              "part_kind": "tool-call"
+            }
+          ],
+          "usage": {
+            "input_tokens": 2705,
+            "cache_write_tokens": 0,
+            "cache_write_1h_tokens": 0,
+            "cache_read_tokens": 2560,
+            "output_tokens": 62,
+            "output_reasoning_tokens": 19,
+            "input_audio_tokens": 0,
+            "cache_audio_read_tokens": 0,
+            "output_audio_tokens": 0,
+            "audio_seconds": 0.0,
+            "details": {
+              "reasoning_tokens": 19
+            },
+            "cost": null
+          },
+          "model_name": "openai/gpt-oss-120b",
+          "model_id": null,
+          "timestamp": "2026-12-30T14:57:34.395505Z",
+          "request_timestamp": "2026-12-30T14:57:31.028544Z",
+          "duration": "PT3.367031S",
+          "kind": "response",
+          "provider_name": "groq",
+          "provider_url": "https://api.groq.com",
+          "pricing_provider": null,
+          "canonical_system": null,
+          "provider_details": {
+            "finish_reason": "tool_calls",
+            "timestamp": "2026-12-30T14:57:33Z",
+            "service_tier": "on_demand"
+          },
+          "provider_response_id": "chatcmpl-0705038f-ed12-4ef9-a1db-80042634f2bd",
+          "finish_reason": "tool_call",
+          "run_id": null,
+          "conversation_id": null,
+          "metadata": null,
+          "workspace_ref": null,
+          "history_digest": null,
+          "failed_attempts": null,
+          "state": "complete"
+        }
+      }
+    ],
+    "20e1535b1b852b6d": [
+      {
+        "fournisseur": "groq",
+        "modele": "openai/gpt-oss-120b",
+        "sortie": "native",
+        "duree_s": 0.44,
+        "enregistre_le": "2026-12-30",
+        "fin_du_prompt": "visuel.\n\nBROUILLON A RELIRE :\ntitre : 'Churn Rate Comparison by Senior Status'\nvisuel 1 : bar_chart(taux_resiliation par senior) - 'Churn Rate by Senior Status'",
+        "reponse": {
+          "correctifs": []
+        }
+      }
+    ]
+  }
+}

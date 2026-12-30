@@ -85,6 +85,7 @@ REFERENCES: tuple[Reference, ...] = (
     Reference("agent", valides=10, pertinence=(0.93, 1.00, 1.00)),
     Reference("agent", jeu="telecomchurn", valides=8, pertinence=(1.00, 1.00, 1.00)),
     Reference("agent", jeu="telecomchurn-modele", valides=8, pertinence=(0.92, 1.00, 1.00)),
+    Reference("agent", jeu="telco-en", valides=5, pertinence=(0.87, 1.00, 1.00)),
     Reference("modification", modifications=6),
     Reference("mesures", mesures=7),
 )
