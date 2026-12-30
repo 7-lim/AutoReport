@@ -113,7 +113,7 @@ DIVIDE(CALCULATE(COUNTROWS('Clients'), 'Clients'[contrat] = "Mensuel"), [Nombre 
 | 9 visual types, filters and multiple pages (`skills/`) | valid against the Microsoft PBIR schemas |
 | Several LLM providers with fallback: Groq, then Gemini (`nlu/llm.py`) | budget of 10 calls per report |
 | Local web interface (`python -m interface`) | generate, edit, evaluate without the command line |
-| Tests and checks (`pytest`, `scripts/verifier.py`) | 627 tests without network, on every push (GitHub Actions) |
+| Tests and checks (`pytest`, `scripts/verifier.py`) | 660 tests without network, on every push (GitHub Actions) |
 
 Relevance is the overlap (Jaccard index) between what the agents choose and a reference
 answer written by hand, for KPIs / dimensions / visuals.
