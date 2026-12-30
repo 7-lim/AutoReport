@@ -2,7 +2,7 @@
 
 [![tests](https://github.com/7-lim/AutoReport/actions/workflows/tests.yml/badge.svg)](https://github.com/7-lim/AutoReport/actions/workflows/tests.yml)
 
-Un **système multi-agents** qui transforme un **besoin métier écrit en français** en un
+Un **système multi-agents** qui transforme un **besoin métier écrit en langage naturel** en un
 **rapport Power BI** prêt à ouvrir dans Power BI Desktop (format PBIR). Des agents IA
 analysent le besoin, construisent le rapport par outils, le vérifient et le corrigent
 eux-mêmes, en s'appuyant sur le **modèle sémantique Power BI** comme source de vérité.
@@ -22,7 +22,7 @@ sont acceptés.
 
 ```mermaid
 flowchart LR
-    B["Besoin métier<br/>(français)"] --> A["Analyste<br/>mesures, axes, hypothèses"]
+    B["Besoin métier<br/>(langage naturel)"] --> A["Analyste<br/>mesures, axes, hypothèses"]
     A --> C["Concepteur<br/>construit la spec par outils"]
     C --> K["Critique<br/>contrôles déterministes<br/>puis une revue LLM"]
     K -->|"correctifs (3 boucles au plus)"| C
@@ -45,7 +45,7 @@ sequenceDiagram
     participant L as LLM (Groq, secours Gemini)
     participant G as Générateur
 
-    U->>O: besoin en français
+    U->>O: besoin en langage naturel
     O->>A: analyser le besoin
     A->>L: 1 appel, sortie structurée
     L-->>A: mesures, axes, ambiguïtés
