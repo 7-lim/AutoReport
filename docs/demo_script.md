@@ -89,7 +89,7 @@ python scripts/evaluer_agent.py --mode agent
 
 Rejoue sans réseau les réponses enregistrées sur les 10 besoins de référence :
 10/10 specs valides, pertinence 0,93 / 1,00 / 1,00 (KPI / dimensions / visuels) contre
-0,78 / 0,90 / 0,60 pour l'ancien pipeline en un appel. Le badge du README montre la
+0,78 / 0,90 / 0,60 pour le mode pipeline en un appel. Le badge du README montre la
 suite de tests lancée à chaque push.
 
 ## 8. Limites (1 min)
@@ -108,4 +108,4 @@ suite de tests lancée à chaque push.
 - Power BI Desktop fermé ou licence non acceptée : les mesures sont marquées « non
   validée sur le modèle », la commande ne plante pas.
 
-Chiffres détaillés et historique : [evaluation.md](evaluation.md).
+Chiffres détaillés : [evaluation.md](evaluation.md).
