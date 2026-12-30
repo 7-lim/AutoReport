@@ -14,7 +14,8 @@ Cadrage : [docs/cadrage.md](docs/cadrage.md). Flux, dossiers et rôle des fichie
 
 Des agents spécialisés se partagent le travail. Le LLM ne fait que choisir des outils
 et remplir des champs ; le JSON PBIR est toujours écrit par le code Python, et seuls
-les concepts du dictionnaire de données sont acceptés.
+les champs du modèle Power BI (lu directement, ou décrit par un dictionnaire de données)
+sont acceptés.
 
 ```mermaid
 flowchart LR
@@ -92,31 +93,19 @@ Part des clients en contrat mensuel =
 DIVIDE(CALCULATE(COUNTROWS('Clients'), 'Clients'[contrat] = "Mensuel"), [Nombre de clients])
 ```
 
-## État d'avancement
+## Fonctionnalités
 
-| Brique | État |
+| Fonctionnalité | Résultat |
 | --- | --- |
-| Dataset Telco francisé (`scripts/franciser_dataset.py` → `data/telco_churn_fr.csv`) | fait |
-| Dictionnaire de données FR : concepts + `alias` + `synonymes` + DAX (`data_dictionary/`) | fait |
-| Jeu de test : 10 besoins métier + specs attendues (`tests/fixtures/`) | fait |
-| Compréhension IA : prompt FR + schéma strict + validation (`nlu/`) | fait |
-| Extraction LLM multi-fournisseurs : Groq (principal), Gemini (secours), via Pydantic AI (`nlu/llm.py`) | fait |
-| Boucle d'auto-correction de la spec (`nlu/correction.py`, `--corriger`) | fait |
-| Mode agent : Concepteur + Critique (`agents/`, mode par défaut) | fait |
-| Mode modification d'un rapport existant (`--modifier`, `generator/lecture.py`) | fait |
-| Agent des mesures : DAX proposé pour les KPI absents du dictionnaire (`--mesures`, `agents/mesures.py`), modèles à une ou plusieurs tables | fait |
-| Validation de ce DAX sur le modèle ouvert dans Power BI Desktop (serveur MCP, `--modele-desktop`) | fait, testé sur Power BI Desktop (2026-12-28) |
-| Réconciliation concept ↔ nom de colonne réel (`nlu/binding.py`) | fait |
-| Templates PBIR + génération du dossier `<Nom>.Report/` (`generator/`) | fait |
-| Conformité aux schémas PBIR Microsoft (`scripts/valider_pbir.py`) | vérifiée |
-| Ouverture dans Power BI Desktop (fixture 1, 2 visuels, vraies valeurs) | vérifiée |
-| Modèle sémantique TelecomChurn multi-table (clients, usage, operateurs + relations) | fait |
-| Évaluation du mode agent sur TelecomChurn (8 besoins, `--jeu telecomchurn`) | 8/8, pertinence 1,00 / 1,00 / 1,00 |
-| Modèle Power BI lu directement, sans dictionnaire JSON (`--modele-semantique`, `--jeu telecomchurn-modele`) | 8/8, pertinence 0,92 / 1,00 / 1,00 |
-| Génération avec dictionnaire JSON personnalisé (`--dictionnaire`) | fait |
-| Projections PBIR multi-tables avec entités réelles | fait |
-| Intégration continue : suite de tests sans réseau à chaque push (GitHub Actions) | fait |
-| Interface web (Streamlit, `python -m interface`) : générer, modifier, évaluer, construire un dictionnaire | fait |
+| Agents Analyste, Concepteur, Critique (`agents/`, mode par défaut) | 10 besoins Telco : 10/10 valides, pertinence 0,93 / 1,00 / 1,00 (contre 0,78 / 0,90 / 0,60 en un seul appel) |
+| Modèle Power BI lu directement (`--modele-semantique`) | 8 besoins sur 3 tables : 8/8, 0,92 / 1,00 / 1,00 |
+| Dictionnaire de données JSON (`--dictionnaire`), en alternative | 8 besoins sur 3 tables : 8/8, 1,00 / 1,00 / 1,00 |
+| Modification d'un rapport existant (`--modifier`) | 6/6 demandes appliquées, le reste intact |
+| Agent des mesures : DAX proposé pour les KPI absents (`--mesures`) | 7/8, validé sur Power BI Desktop (MCP, lecture seule) |
+| 9 types de visuels, filtres et plusieurs pages (`skills/`) | conformes aux schémas PBIR Microsoft |
+| Plusieurs fournisseurs LLM avec repli : Groq, puis Gemini (`nlu/llm.py`) | budget de 10 appels par rapport |
+| Interface web locale (`python -m interface`) | générer, modifier, évaluer sans ligne de commande |
+| Tests et vérification (`pytest`, `scripts/verifier.py`) | 627 tests sans réseau, à chaque push (GitHub Actions) |
 
 ## Installation
 
@@ -144,7 +133,7 @@ python -m interface        # ouvre http://localhost:8501 dans le navigateur
 
 | Page | Ce qu'elle fait |
 | --- | --- |
-| Nouveau rapport | Choisir un dictionnaire (Telco, TelecomChurn, ou un dictionnaire construit), écrire le besoin ou cliquer un exemple, générer. Les questions de l'Analyste s'affichent en boutons, les étapes de l'agent au fil de l'eau ; ensuite la trace, la spec, les mesures proposées et le `.Report` en zip. |
+| Nouveau rapport | Choisir une source (un modèle `.SemanticModel` du projet, ou un dictionnaire : Telco, TelecomChurn, construit), écrire le besoin ou cliquer un exemple, générer. Les questions de l'Analyste s'affichent en boutons, les étapes de l'agent au fil de l'eau ; ensuite la trace, la spec, les mesures proposées et le `.Report` en zip. |
 | Modifier un rapport | Choisir un rapport de `out/`, écrire la modification ; l'ancienne version est gardée en `.Report.bak`. |
 | Évaluation | Rejouer les évaluations (aucun appel) et voir les scores par besoin face aux références. |
 | Dictionnaire | Déposer des CSV (et/ou un dossier `.SemanticModel`) pour construire un dictionnaire, réutilisable aussitôt. |
@@ -201,8 +190,8 @@ python -m generator --fixture 1 --sortie out/ --mode pipeline   # une seule extr
 
 Le mode agent (décrit plus bas) est le défaut : 4 à 10 appels LLM par rapport, pour une
 meilleure pertinence sur les 10 besoins de test (0,93 / 1,00 / 1,00 contre 0,78 / 0,90 /
-0,60 en pipeline, `docs/evaluation.md`). `--mode pipeline` garde l'ancien chemin en une
-extraction, utile quand le quota du jour est presque épuisé.
+0,60 en pipeline, `docs/evaluation.md`). `--mode pipeline` fait une seule
+extraction (un appel), utile quand le quota du jour est presque épuisé.
 
 Produit `out/<Nom>.Report/` (couche rapport PBIR) + `out/<Nom>.trace.md`. Placer ce
 dossier à côté de `<modèle>.SemanticModel/`, puis ouvrir
@@ -309,7 +298,8 @@ modèle ouvert dans Power BI Desktop, par le serveur MCP Power BI Modeling de Mi
   AutoReport ne l'accepte jamais à votre place. Sans elle, sans Node.js ou sans Desktop
   ouvert, les propositions sont simplement marquées « non validée sur le modèle ».
 
-Pour un modèle différent, fournir son dictionnaire et son nom PBIP :
+Pour un modèle différent, fournir son dossier `.SemanticModel` (voir plus haut), ou son
+dictionnaire et son nom PBIP :
 
 ```powershell
 python -m generator `
@@ -320,9 +310,8 @@ python -m generator `
   --modele TelecomChurn
 ```
 
-Le texte métier doit correspondre aux concepts présents dans le dictionnaire utilisé.
-Les fixtures historiques concernent le modèle Telco et ne sont pas interchangeables
-avec le modèle TelecomChurn.
+Le texte métier doit correspondre aux concepts présents dans le modèle utilisé. Les
+10 besoins de test (`--fixture N`) visent le modèle Telco, pas TelecomChurn.
 
 ### Construire un dictionnaire depuis un modèle ou des CSV
 
@@ -349,7 +338,7 @@ Les fichiers `*_dictionary.draft.json` et `*_dictionary.rapport.md` sont destin�
 
 ### Evaluer la qualité du dictionnaire généré
 
-Le scoreur compare un dictionnaire généré à une référence de référence (par défaut
+Le scoreur compare un dictionnaire généré à un dictionnaire de référence (par défaut
 `data_dictionary/telco_dictionary.json`) et mesure la couverture des dimensions,
 des mesures et des tables :
 
@@ -376,6 +365,7 @@ pytest -m live         # + score de pertinence sur 10 vrais appels (clés requis
 python scripts/evaluer_agent.py --mode pipeline   # évaluation sur les 10 besoins, rejouée sans réseau
 python scripts/evaluer_agent.py --mode agent      # idem pour le mode agent
 python scripts/evaluer_agent.py --mode agent --jeu telecomchurn   # 8 besoins sur le modèle à plusieurs tables
+python scripts/evaluer_agent.py --mode agent --jeu telecomchurn-modele   # les mêmes, modèle lu directement
 python scripts/evaluer_agent.py --mode modification   # 6 demandes de modification, rejouées
 python scripts/evaluer_agent.py --mode mesures        # agent des mesures, 8 cas rejoués (3 sur plusieurs tables)
 AUTOREPORT_TEST_MCP_DESKTOP=auto pytest -m mcp_powerbi   # DAX validé sur un vrai Power BI Desktop
@@ -384,19 +374,19 @@ PBIR_SCHEMA_VALIDATION=1 pytest -m pbir_schema   # conformité PBIR (réseau + j
 ```
 
 Quotas gratuits (décembre 2026) : Groq ~100 requêtes/jour et 8 000 jetons/minute par
-modèle ; Gemini **20 requêtes/jour et par modèle**. Harnais d'évaluation, enregistrements,
-chiffres de référence et historique des mesures Gemini :
+modèle ; Gemini **20 requêtes/jour et par modèle**. Harnais d'évaluation, enregistrements et
+chiffres de référence :
 [docs/evaluation.md](docs/evaluation.md).
 
 ## Principe de conception
 
-Le **dictionnaire de données** est spécifique à un modèle sémantique. Un même
-dictionnaire peut alimenter plusieurs rapports sur ce modèle ; changer de modèle
-implique de fournir ou reconstruire son dictionnaire approuvé. Le code, les
-skills et le générateur restent génériques.
+Le **modèle sémantique Power BI** est la source de vérité : AutoReport le lit
+directement (`--modele-semantique`), ou passe par un dictionnaire de données JSON
+approuvé (`--dictionnaire`). Changer de modèle ne demande aucun changement de code :
+les agents, les skills et le générateur restent génériques.
 
 - Le LLM raisonne sur des **clés canoniques** et ne peut produire que des champs du
-  dictionnaire (garde-fou anti-hallucination).
+  modèle (garde-fou anti-hallucination).
 - Les **noms techniques réels varient** d'une table à l'autre (`prix` vs `prix_eur`…).
   Chaque concept liste ses `alias` ; `nlu/binding.py` rapproche les colonnes du
   modèle ouvert des concepts (exact → normalisé → approché) et signale les

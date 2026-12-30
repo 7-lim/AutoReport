@@ -297,7 +297,7 @@ python -m nlu --fixture 1 --champs-modele data/telco_churn_fr.csv
 # Génération d'un rapport par les agents (Analyste, Concepteur + Critique ; défaut)
 python -m generator --fixture 1 --sortie out/ --nom "Churn contrat"
 
-# Génération en une seule extraction (ancien pipeline, un appel LLM)
+# Génération en une seule extraction (mode pipeline, un appel LLM)
 python -m generator --fixture 1 --sortie out/ --mode pipeline
 
 # Modification d'un rapport généré (ancienne version dans <Nom>.Report.bak/)
